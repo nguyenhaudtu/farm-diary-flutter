@@ -4,6 +4,27 @@ Sổ nhật ký vườn điện tử **miễn phí, mã nguồn mở**, làm cho
 
 > *English summary:* Farm Diary is a free, open-source, offline-first farm journal (built for durian orchards in Vietnam). Data stays on your device and syncs to **your own** Google Sheet via Apps Script — there is no third-party server. Vietnamese and English UI. License: GPL-3.0.
 
+## Ảnh chụp màn hình
+
+**Điện thoại**
+
+<p>
+  <img src="docs/screenshots/phone-nhat-ky.jpg" width="19%" alt="Nhật ký theo tháng">
+  <img src="docs/screenshots/phone-kho.jpg" width="19%" alt="Kho phân thuốc">
+  <img src="docs/screenshots/phone-thong-ke.jpg" width="19%" alt="Thống kê chi phí">
+  <img src="docs/screenshots/phone-thu-vien.jpg" width="19%" alt="Thư viện ảnh">
+  <img src="docs/screenshots/phone-cai-dat.jpg" width="19%" alt="Cài đặt">
+</p>
+
+**Máy tính / máy tính bảng (giao diện tối)**
+
+<p>
+  <img src="docs/screenshots/desktop-hom-nay.png" width="49%" alt="Hôm nay">
+  <img src="docs/screenshots/desktop-nhat-ky.png" width="49%" alt="Lịch nhật ký">
+  <img src="docs/screenshots/desktop-cam-nang.png" width="49%" alt="Cẩm nang">
+  <img src="docs/screenshots/desktop-ky-niem.png" width="49%" alt="Kỷ niệm">
+</p>
+
 ## Tính năng
 
 - **Hôm nay:** thời tiết theo tọa độ vườn, ca cần làm, nhắc việc, thống kê nhanh.
