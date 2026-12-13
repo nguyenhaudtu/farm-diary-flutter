@@ -1,3 +1,7 @@
+## 2.21.0 (66)
+- Farm Diary thành dự án mã nguồn mở (giấy phép GPL-3.0) trên GitHub: ai cũng xem được mã, báo lỗi và tải bản cài.
+- Cập nhật tự động lấy bản mới từ GitHub Releases (dùng được cho mọi người), vẫn hỏi thêm thư mục APK trên Drive nếu đã kết nối Apps Script.
+- Ủng hộ tác giả: lần mở app đầu tiên mỗi ngày hiện mã QR ủng hộ; bấm "Tôi đã ủng hộ" thì không nhắc nữa. Xem lại ở Cài đặt › Ứng dụng › Ủng hộ tác giả.
 ## 2.20.0 (65)
 - Widget màn hình chính (Android): giữ tay lên màn hình chính › Tiện ích › Farm Diary để thêm.
 - Thống kê tháng: Chi phí, Tiền công, Còn nợ (đỏ khi còn nợ), Ca đã làm trong tháng này; bấm mở trang Thống kê.

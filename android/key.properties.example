@@ -1,0 +1,6 @@
+# Chép file này thành android/key.properties rồi điền thông tin khóa ký của bạn.
+# KHÔNG đưa key.properties hay file .jks lên git.
+storeFile=../app/your-release-key.jks
+storePassword=
+keyAlias=
+keyPassword=

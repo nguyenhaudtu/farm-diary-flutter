@@ -79,3 +79,8 @@
 - **Thêm nhanh** (4×1): 3 nút Thêm ca / Phân thuốc / Vật tư, mở thẳng form tương ứng (giống nút +).
 - **Hôm nay** (4×3, kéo cao được): icon thời tiết (nắng / mây / mưa), thứ và ngày, mưa (mm, %) và nhiệt độ; dòng "n ca · còn k chưa xong"; tối đa 6 ca trong ngày (Đang làm → Chưa làm → Đã làm), mỗi ca hiện tên, loại việc · lô và trạng thái màu; quá 6 ca hiện "+n ca khác". Bấm một ca mở chi tiết ca, bấm phần còn lại mở Hôm nay.
 - Bấm widget mở app theo đường dẫn `farmdiary://widget/...` (`add/shift|drug|supply`, `stats`, `today`, `shift?id=`); app đóng các bảng đang mở rồi thực hiện lệnh.
+
+## 7. Ủng hộ tác giả (từ 2.21.0)
+- Lần mở app đầu tiên mỗi ngày (kể cả quay lại app sang ngày mới) mở bảng **Ủng hộ Farm Diary**: lời cảm ơn, ảnh mã QR, ngân hàng · chủ tài khoản, nút **Lưu mã QR** (bảng chia sẻ / lưu ảnh), **Để sau** và **Tôi đã ủng hộ**. Bấm Tôi đã ủng hộ → không nhắc nữa (`ui.donate.done`, chỉ lưu trên máy; không kiểm tra được giao dịch). Các lần mở sau trong ngày không nhắc (`ui.donate.day`).
+- Bảng chờ 5 giây sau khi mở và chờ tới khi không còn hộp thoại / form nào khác đang mở (Có gì mới, Cập nhật…).
+- Thông tin lấy từ `assets/donates/donate.json` (`bank`, `holder`, `account` tùy chọn để hiện nút Chép, `qr`). Cài đặt › Ứng dụng › **Ủng hộ tác giả** mở lại bảng bất cứ lúc nào.

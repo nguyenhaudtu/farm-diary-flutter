@@ -30,6 +30,13 @@ final updateCheckerProvider = Provider<UpdateChecker>((ref) {
   return UpdateChecker(client: c);
 });
 
+/// Nguồn GitHub Releases (test ghi đè).
+final releaseCheckerProvider = Provider<UpdateSource>((ref) {
+  final c = http.Client();
+  ref.onDispose(c.close);
+  return GitHubReleaseChecker(client: c);
+});
+
 final otaInstallerProvider =
     Provider<OtaInstaller>((ref) => PluginOtaInstaller());
 
@@ -99,11 +106,14 @@ class UpdateController extends Notifier<UpdateState> {
     state = state.copyWith(checking: true, error: '', upToDate: false);
     try {
       final build = await ref.read(appBuildProvider.future);
-      // Có cấu hình Apps Script → lấy APK từ thư mục Drive; chưa có → version.json cũ.
+      // Bản công khai trên GitHub Releases; có cấu hình Apps Script thì hỏi
+      // thêm thư mục APK trên Drive. Chọn bản mới nhất.
       final cfg = await ref.read(syncServiceProvider.notifier).config();
-      final UpdateSource source = cfg.url.trim().isNotEmpty
-          ? DriveUpdateChecker(ref.read(syncTransportFactoryProvider)(cfg))
-          : ref.read(updateCheckerProvider);
+      final UpdateSource source = MultiUpdateSource([
+        ref.read(releaseCheckerProvider),
+        if (cfg.url.trim().isNotEmpty)
+          DriveUpdateChecker(ref.read(syncTransportFactoryProvider)(cfg)),
+      ]);
       final info = await source.check(build.build);
       state = state.copyWith(
         checking: false,

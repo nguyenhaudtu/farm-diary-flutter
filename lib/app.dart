@@ -18,6 +18,7 @@ import 'ui/shell/route_depth.dart';
 import 'ui/widgets/keyboard_guard.dart';
 import 'ui/widgets/keyboard_scope.dart';
 import 'ui/shell/day_reminder.dart';
+import 'ui/shell/donate.dart';
 import 'ui/shell/home_widget_host.dart';
 import 'ui/shell/update_dialog.dart';
 import 'ui/shell/web_theme_color.dart';
@@ -81,7 +82,7 @@ class FarmDiaryApp extends ConsumerWidget {
       home: const OnboardingHost(
           child: UpdateHost(
               child: DayReminderHost(
-                  child: HomeWidgetHost(child: AppShell())))),
+                  child: HomeWidgetHost(child: DonateHost(child: AppShell()))))),
     );
   }
 }

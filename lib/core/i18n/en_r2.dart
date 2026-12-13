@@ -740,4 +740,29 @@ const Map<String, String> enR2 = {
   'Bảo hộ': 'Protective gear',
   'Nhiên liệu': 'Fuel',
   'Dây treo trái': 'Fruit hanging rope',
+  // Widget màn hình chính, ủng hộ (2.20–2.21).
+  'Tiền công': 'Wages',
+  'Hôm nay chưa có ca': 'No shifts today',
+  '{0} ca · đã xong': '{0} shifts · all done',
+  '{0} ca · còn {1} chưa xong': '{0} shifts · {1} not done',
+  '+{0} ca khác': '+{0} more shifts',
+  'Chưa có thời tiết': 'No weather yet',
+  'Mưa {0} mm': 'Rain {0} mm',
+  'Không mưa': 'No rain',
+  'Ủng hộ Farm Diary': 'Support Farm Diary',
+  'Farm Diary miễn phí và mã nguồn mở. Nếu app giúp ích cho vườn của bạn, một ly cà phê ủng hộ sẽ giúp tác giả có thêm thời gian sửa lỗi và làm tính năng mới. Cảm ơn bạn!':
+      'Farm Diary is free and open source. If it helps your farm, a coffee-sized donation gives the author more time to fix bugs and build new features. Thank you!',
+  'Không lưu được mã QR: {0}': 'Could not save the QR code: {0}',
+  'Đã chép số tài khoản.': 'Account number copied.',
+  'Mở app ngân hàng, chọn Quét mã QR rồi chọn ảnh đã lưu.':
+      'Open your banking app, choose Scan QR, then pick the saved image.',
+  'Lưu mã QR': 'Save QR code',
+  'Cảm ơn bạn đã ủng hộ!': 'Thank you for your support!',
+  'Tôi đã ủng hộ': 'I have donated',
+  'Cảm ơn bạn đã ủng hộ! App sẽ không nhắc nữa.':
+      'Thank you for your support! The app will not remind you again.',
+  'App nhắc ủng hộ ở lần mở đầu tiên mỗi ngày, cho tới khi bạn bấm "Tôi đã ủng hộ".':
+      'The app shows a support reminder on the first launch each day until you tap "I have donated".',
+  'Xem mã QR ủng hộ': 'Show donation QR code',
+  'Ủng hộ tác giả': 'Support the author',
 };

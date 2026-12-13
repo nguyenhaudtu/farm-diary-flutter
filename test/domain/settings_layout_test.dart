@@ -72,7 +72,7 @@ void main() {
       });
       final ids = l.arrange(SettingsTab.app).map((e) => e.id).toList();
       expect(ids.take(2), ['demo', 'format']);
-      expect(ids.length, 6);
+      expect(ids.length, 7);
     });
   });
 

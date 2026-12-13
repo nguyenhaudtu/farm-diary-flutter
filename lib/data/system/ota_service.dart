@@ -83,6 +83,87 @@ class DriveUpdateChecker implements UpdateSource {
   }
 }
 
+/// Nguồn GitHub Releases (bản phát hành công khai): đọc release mới nhất,
+/// lấy file `farmdiary-<build>.apk` đính kèm và ghi chú của release.
+class GitHubReleaseChecker implements UpdateSource {
+  GitHubReleaseChecker({http.Client? client, this.repo = defaultRepo})
+      : _client = client ?? http.Client();
+
+  static const defaultRepo = 'nguyenhaudtu/farm-diary-flutter';
+
+  /// Tên file APK đính kèm release: `farmdiary-66.apk` → build 66.
+  static final _apkName = RegExp(r'^farmdiary-(\d+)\.apk$');
+
+  final http.Client _client;
+  final String repo;
+
+  Uri get url => Uri.https('api.github.com', '/repos/$repo/releases/latest');
+
+  /// Đọc JSON của API `releases/latest`; null nếu không có APK hợp lệ.
+  static AppUpdateInfo? parse(String text) {
+    try {
+      final j = jsonDecode(text);
+      if (j is! Map) return null;
+      for (final a in (j['assets'] as List? ?? const [])) {
+        if (a is! Map) continue;
+        final m = _apkName.firstMatch('${a['name'] ?? ''}');
+        final link = '${a['browser_download_url'] ?? ''}';
+        if (m == null || link.isEmpty) continue;
+        final tag = '${j['tag_name'] ?? ''}';
+        return AppUpdateInfo(
+          version: tag.startsWith('v') ? tag.substring(1) : tag,
+          build: int.parse(m.group(1)!),
+          apk: link,
+          notes: '${j['body'] ?? ''}'.trim(),
+        );
+      }
+      return null;
+    } on Object {
+      return null;
+    }
+  }
+
+  @override
+  Future<AppUpdateInfo?> check(int currentBuild) async {
+    final res = await _client.get(url, headers: const {
+      'Accept': 'application/vnd.github+json',
+    }).timeout(const Duration(seconds: 15));
+    if (res.statusCode == 404) return null; // Chưa có bản phát hành.
+    if (res.statusCode != 200) {
+      throw Exception('GitHub trả mã ${res.statusCode}.');
+    }
+    final info = parse(utf8.decode(res.bodyBytes));
+    return info != null && info.build > currentBuild ? info : null;
+  }
+}
+
+/// Hỏi nhiều nguồn, chọn bản có build cao nhất. Chỉ báo lỗi khi mọi nguồn lỗi.
+class MultiUpdateSource implements UpdateSource {
+  MultiUpdateSource(this.sources);
+
+  final List<UpdateSource> sources;
+
+  @override
+  Future<AppUpdateInfo?> check(int currentBuild) async {
+    AppUpdateInfo? best;
+    Object? firstError;
+    var ok = 0;
+    for (final s in sources) {
+      try {
+        final info = await s.check(currentBuild);
+        ok++;
+        if (info != null && (best == null || info.build > best.build)) {
+          best = info;
+        }
+      } on Object catch (e) {
+        firstError ??= e;
+      }
+    }
+    if (ok == 0 && firstError != null) throw firstError;
+    return best;
+  }
+}
+
 /// Kiểm tra bản mới: so `build` với bản đang cài.
 class UpdateChecker implements UpdateSource {
   UpdateChecker({http.Client? client, Uri? source})

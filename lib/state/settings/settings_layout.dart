@@ -51,6 +51,8 @@ const settingsEntries = <SettingsEntry>[
       'ngày tháng tiền tệ dấu chấm nghìn rút gọn'),
   SettingsEntry('demo', SettingsTab.app, 'Dữ liệu mẫu', Icons.dataset_outlined,
       'nạp dữ liệu mẫu thử demo'),
+  SettingsEntry('donate', SettingsTab.app, 'Ủng hộ tác giả',
+      Icons.volunteer_activism_outlined, 'ủng hộ donate mã qr chuyển khoản cà phê'),
   SettingsEntry('guide', SettingsTab.connect, 'Hướng dẫn kết nối',
       Icons.menu_book_outlined,
       'hướng dẫn người mới bắt đầu kết nối google sheets apps script từng bước'),

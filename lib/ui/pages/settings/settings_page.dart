@@ -7,6 +7,7 @@ import '../../../state/settings/settings_layout.dart';
 import '../../../domain/models/stock_item.dart';
 import '../../forms/form_kit.dart';
 import '../../widgets/glass.dart';
+import '../../shell/donate.dart';
 import '../../shell/shell_tools.dart';
 import 'app_sections.dart';
 import 'connect_sections.dart';
@@ -44,6 +45,7 @@ Widget settingsBody(String id) => switch (id) {
       'images' => const ImagesSection(),
       'backup' => const BackupSection(),
       'update' => const UpdateSection(),
+      'donate' => const DonateSection(),
       'plots' => const PlotsSection(),
       'location' => const LocationSection(),
       'trees' => const TreesSection(),

@@ -54,6 +54,7 @@ import 'package:farm_diary/ui/pages/today/today_page.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:farm_diary/ui/shell/day_reminder.dart';
 import 'package:farm_diary/ui/shell/home_widget_host.dart';
+import 'package:farm_diary/ui/shell/donate.dart';
 import 'package:farm_diary/ui/shell/pill_nav_bar.dart';
 import 'package:farm_diary/ui/shell/quick_add.dart';
 import 'package:farm_diary/ui/shell/side_rail.dart';
@@ -117,6 +118,7 @@ void main() {
           appDatabaseProvider.overrideWithValue(db),
           dayReminderEnabledProvider.overrideWithValue(false),
           homeWidgetEnabledProvider.overrideWithValue(false),
+          donatePromptEnabledProvider.overrideWithValue(false),
           keyboardGuardEnabledProvider.overrideWithValue(false),
           systemNotificationsEnabledProvider.overrideWithValue(false),
           otaAutoCheckProvider.overrideWithValue(false),
@@ -903,6 +905,7 @@ void main() {
             appDatabaseProvider.overrideWithValue(db),
             dayReminderEnabledProvider.overrideWithValue(false),
           homeWidgetEnabledProvider.overrideWithValue(false),
+          donatePromptEnabledProvider.overrideWithValue(false),
             systemNotificationsEnabledProvider.overrideWithValue(false),
             otaAutoCheckProvider.overrideWithValue(false),
             onboardingAutoProvider.overrideWithValue(false),

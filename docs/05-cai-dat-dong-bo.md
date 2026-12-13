@@ -66,7 +66,7 @@
 - **Thời tiết (Open-Meteo):** Lấy nhiệt độ hiện tại, dự báo 7 ngày, giờ bình minh/hoàng hôn, giờ nắng đỉnh điểm + chỉ số UV, khung giờ có mưa + lượng mưa (mm) + xác suất (%). Lưu cache cục bộ 30–45 phút để dùng khi mất mạng.
 - **Âm lịch & Tiết khí:** Tính toán cục bộ trên máy theo thuật toán Hồ Ngọc Đức (múi giờ `+7`), không cần mạng: ngày/tháng âm lịch, Can Chi năm/tháng/ngày, ngày mùng 1/rằm, tiết khí hiện tại và đếm ngược số ngày tới tiết khí kế tiếp.
 - **Cập nhật OTA trên Android (`ota_update`):**
-  - Đọc tệp `https://farm-diary.pages.dev/app/version.json` (`{version, build, apk, notes}`) sau khi khởi động 3 giây;
+  - Sau khi khởi động 3 giây hỏi **GitHub Releases** (`api.github.com/repos/nguyenhaudtu/farm-diary-flutter/releases/latest`, APK đính kèm tên `farmdiary-<build>.apk`, ghi chú = nội dung release) và, nếu đã cấu hình Apps Script, thư mục APK trên Drive (`appUpdate`). Chọn bản có `build` cao nhất; một nguồn lỗi thì bỏ qua (2.21.0);
   - Khi có `build` cao hơn bản đang cài, hiển thị hộp thoại thông báo thay đổi → tải file APK có thanh tiến trình → gọi trình cài đặt gói của Android (`REQUEST_INSTALL_PACKAGES` + `OtaUpdateFileProvider`) để cài đè giữ nguyên toàn bộ dữ liệu cục bộ.
 - **Cập nhật widget màn hình chính (Android, `home_widget`):**
   - App đang mở: khi ca, công, trả công, chi phí, khoản chi, thời tiết hoặc ngôn ngữ đổi → gom 2 giây rồi ghi khóa `w.*` (chuỗi đã định dạng) và vẽ lại 3 widget; khi thoát ra màn hình chính / quay lại app thì cập nhật ngay.
