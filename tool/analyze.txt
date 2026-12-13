@@ -1,0 +1,57 @@
+﻿Analyzing farm_diary_flutter...                                 
+
+warning - Duplicate import. Try removing all but one import of the library - lib\core\format\vn_format.dart:4:8 - duplicate_import
+warning - Unused import: '../../core/i18n/i18n.dart'. Try removing the import directive - lib\core\theme\app_palette.dart:2:8 - unused_import
+warning - Unused import: '../../core/i18n/i18n.dart'. Try removing the import directive - lib\domain\services\shift_form_rules.dart:3:8 - unused_import
+warning - Unused import: '../core/i18n/i18n.dart'. Try removing the import directive - lib\state\item_groups.dart:8:8 - unused_import
+warning - Unused import: '../core/i18n/i18n.dart'. Try removing the import directive - lib\state\today_stats.dart:5:8 - unused_import
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\details\item_images.dart:511:38 - prefer_const_constructors
+   info - Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration - lib\ui\details\master_detail.dart:38:3 - prefer_const_constructors_in_immutables
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\details\shift_detail.dart:653:22 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\details\shift_detail.dart:668:22 - prefer_const_constructors
+   info - Constructors in '@immutable' classes should be declared as 'const'. Try adding 'const' to the constructor declaration - lib\ui\forms\form_kit.dart:90:3 - prefer_const_constructors_in_immutables
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\forms\recipe_form.dart:220:22 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\forms\recipe_form.dart:415:27 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\forms\shift_form.dart:1040:18 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\forms\shift_form.dart:1079:20 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\forms\shift_form.dart:1107:18 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\forms\stock_actions.dart:396:27 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\pages\diary\diary_page.dart:151:32 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\pages\diary\diary_page.dart:444:20 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\pages\library\library_page.dart:30:15 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\pages\library\photo_info.dart:88:18 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\pages\library\photo_info.dart:174:18 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\pages\misc\recipes_page.dart:78:43 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\pages\misc\recipes_page.dart:80:39 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\pages\misc\recipes_page.dart:189:27 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\pages\misc\recipes_page.dart:201:22 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\pages\misc\recipes_page.dart:209:22 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\pages\money\money_stats.dart:628:22 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\pages\settings\app_sections.dart:42:21 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\pages\settings\app_sections.dart:47:21 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\pages\settings\app_sections.dart:52:21 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\pages\settings\app_sections.dart:129:13 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\pages\settings\app_sections.dart:129:44 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\pages\settings\app_sections.dart:163:21 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\pages\settings\app_sections.dart:168:21 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\pages\settings\app_sections.dart:191:21 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\pages\settings\app_sections.dart:196:21 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\pages\settings\app_sections.dart:486:20 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\pages\settings\app_sections.dart:515:21 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\pages\settings\connect_sections.dart:297:22 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\pages\settings\connect_sections.dart:478:23 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\pages\settings\connect_sections.dart:479:13 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\pages\settings\connect_sections.dart:481:24 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\pages\settings\connect_sections.dart:482:23 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\pages\settings\settings_page.dart:157:31 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\pages\settings\settings_page.dart:159:27 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\pages\settings\settings_page.dart:340:40 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation - lib\ui\pages\settings\settings_page.dart:362:42 - prefer_const_constructors
+
+flutter : 47 issues found. (ran in 3.0s)
+At line:8 char:1
++ flutter analyze 2>&1 | Out-File tool\analyze.txt -Encoding utf8
++ ~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (47 issues found. (ran in 3.0s):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 

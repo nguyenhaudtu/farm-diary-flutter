@@ -1,0 +1,9 @@
+targets:
+  $default:
+    builders:
+      drift_dev:
+        options:
+          # Ngày lưu dạng text ISO-8601 (giờ địa phương) — dễ đọc, không lệch múi giờ.
+          store_date_time_values_as_text: true
+          # Tên bảng/cột snake_case trong SQLite.
+          case_from_dart_to_sql: snake_case

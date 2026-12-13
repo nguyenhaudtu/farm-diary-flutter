@@ -1,0 +1,67 @@
+name: farm_diary
+description: "Farm Diary â€“ Nháº­t kÃ½ nÃ´ng nghiá»‡p (quáº£n lÃ½ vÆ°á»n sáº§u riÃªng), offline-first."
+publish_to: 'none'
+version: 2.20.0+65
+
+environment:
+  sdk: ^3.6.0
+  flutter: ">=3.47.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+  # State management
+  flutter_riverpod: ^3.0.0
+
+  # Äá»‹nh dáº¡ng sá»‘ / tiá»n / ngÃ y (phiÃªn báº£n do flutter_localizations ghim)
+  intl: any
+
+  # LÆ°u cÃ i Ä‘áº·t nháº¹ (giao diá»‡n, mÃ u, vuá»‘t chuyá»ƒn trang)
+  shared_preferences: ^2.3.0
+
+  # Material / Cupertino (tÃ¡ch khá»i SDK tá»« Flutter 3.47)
+  material_ui: ^1.11.1
+  cupertino_ui: ^1.1.7
+
+  # Offline-first database: Drift + SQLite (sqlite3 3.x tá»± Ä‘Ã³ng gÃ³i qua hooks)
+  drift: ^2.35.0
+  drift_flutter: ^0.3.1
+  path_provider: ^2.1.5
+  path: ^1.9.0
+  image_picker: ^1.2.4
+  image: ^4.13.1
+  fl_chart: ^1.3.2
+  share_plus: ^13.3.1
+  url_launcher: ^6.3.1
+  http: ^1.6.0
+  flutter_local_notifications: ^23.0.4
+  timezone: ^0.11.2
+  workmanager: ^0.10.10
+  ota_update: ^7.1.0
+  package_info_plus: ^10.2.2
+  file_picker: ^13.4.1
+  home_widget: ^0.10.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: 6.0.0
+  drift_dev: ^2.35.0
+  build_runner: ^2.4.13
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/changelog.md
+    - assets/apps_script/Code.gs
+
+
+
+
+
+
+
+

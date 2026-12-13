@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Màu widget màn hình chính (Sáng). Bản Tối ở values-night. -->
+<resources>
+    <color name="w_bg">#F8FAF0</color>
+    <color name="w_tile">#E8EEDD</color>
+    <color name="w_btn">#CDE8C4</color>
+    <color name="w_on_btn">#0B2008</color>
+    <color name="w_on_surface">#1A1C17</color>
+    <color name="w_on_variant">#5A6155</color>
+    <color name="w_primary">#3A6A33</color>
+    <color name="w_money_out">#B3261E</color>
+    <color name="w_doing">#8A5100</color>
+    <color name="w_sun">#C77700</color>
+    <color name="w_rain">#2F6A9E</color>
+</resources>

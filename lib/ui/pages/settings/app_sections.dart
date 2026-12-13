@@ -1,0 +1,1166 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import '../../../core/layout/breakpoints.dart';
+
+import '../../../core/format/money_input_formatter.dart';
+import '../../../core/format/vn_format.dart';
+import '../../../core/theme/app_palette.dart';
+import '../../../domain/models/farm_enums.dart';
+import '../../../domain/services/day_reminder.dart';
+import '../../../domain/services/work_type_config.dart';
+import '../../../state/work_type_config.dart';
+import '../../../state/day_reminder_scheduler.dart';
+import '../../../state/db_providers.dart';
+import '../../../state/settings/app_settings.dart';
+import '../../../state/sync_state.dart';
+import '../../forms/form_kit.dart';
+import '../../shell/day_reminder.dart';
+import 'connect_sections.dart' show GroupHeaderLite;
+import '../../../core/i18n/i18n.dart';
+import '../../widgets/language_picker.dart';
+import '../../widgets/seg_label.dart';
+
+// ============================================================== Giao diện
+
+class AppearanceSection extends ConsumerWidget {
+  const AppearanceSection({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(appSettingsProvider);
+    final ctrl = ref.read(appSettingsProvider.notifier);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        GroupHeaderLite('Ngôn ngữ'.tr),
+        const LanguagePicker(),
+        SegmentedButton<ThemeMode>(
+          style: segStyle,
+          segments: [
+            ButtonSegment(
+              value: ThemeMode.system,
+              label: segLabel('Hệ thống'.tr),
+              icon: segNarrow(context) ? null : Icon(Icons.brightness_auto_rounded),
+            ),
+            ButtonSegment(
+              value: ThemeMode.light,
+              label: segLabel('Sáng'.tr),
+              icon: segNarrow(context) ? null : Icon(Icons.light_mode_rounded),
+            ),
+            ButtonSegment(
+              value: ThemeMode.dark,
+              label: segLabel('Tối'.tr),
+              icon: segNarrow(context) ? null : Icon(Icons.dark_mode_rounded),
+            ),
+          ],
+          selected: {settings.themeMode},
+          showSelectedIcon: false,
+          onSelectionChanged: (s) => ctrl.setThemeMode(s.first),
+        ),
+        GroupHeaderLite('Màu giao diện'.tr),
+        _SwatchGrid(
+          selected: settings.seedColor,
+          onPick: ctrl.setSeedColor,
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: ctrl.resetSeedColor,
+            icon: const Icon(Icons.restart_alt_rounded),
+            label: Text('Về mặc định'.tr),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ============================================================== Điều hướng
+
+/// Mọi cài đặt của thanh điều hướng 5 tab và các thanh kính nổi (thanh chức năng,
+/// thanh lọc, ô tìm kiếm Cài đặt dùng chung blur / độ mờ).
+class NavBarSection extends ConsumerWidget {
+  const NavBarSection({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(appSettingsProvider);
+    final ctrl = ref.read(appSettingsProvider.notifier);
+    // Chỉ hiện mục hợp với cỡ màn hình hiện tại; mục dùng chung luôn hiện.
+    final wide = Breakpoints.isWide(MediaQuery.sizeOf(context));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!wide) ...[
+          const _NavPreview(),
+          const SizedBox(height: 8),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text('Ẩn thanh điều hướng khi cuộn'.tr),
+            subtitle: Text(
+                'Cuộn xuống ẩn luôn thanh điều hướng 5 tab (cùng thanh lọc); cuộn lên hoặc chạm cuối trang thì hiện lại, vừa khít nội dung.'.tr),
+            value: settings.hideNavOnScroll,
+            onChanged: ctrl.setHideNavOnScroll,
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text('Ẩn tên trang & thanh công cụ khi cuộn'.tr),
+            subtitle: Text(
+                'Cuộn xuống ẩn luôn dòng tên trang và các nút công cụ phía trên để xem được nhiều nội dung hơn; cuộn lên hoặc về đầu trang thì hiện lại.'.tr),
+            value: settings.hideHeaderOnScroll,
+            onChanged: ctrl.setHideHeaderOnScroll,
+          ),
+        ],
+        if (wide)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text('Thanh chức năng dạng icon hai bên'.tr),
+            subtitle: Text(
+                'Màn hình lớn: thanh chức năng thành cột icon nằm cùng phía thanh điều hướng. Điện thoại xoay ngang luôn dùng kiểu này.'.tr),
+            value: settings.iconStripWide,
+            onChanged: ctrl.setIconStripWide,
+          ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text('Hiệu ứng làm mờ (Blur)'.tr),
+          subtitle: Text(kIsWeb
+              ? 'Làm mờ nền phía sau thanh điều hướng 5 tab. Bản web (nhất là iPhone) bật sẽ làm cuộn giật, nên mặc định tắt.'.tr
+              : 'Làm mờ nền phía sau thanh điều hướng 5 tab.'.tr),
+          value: settings.blur,
+          onChanged: ctrl.setBlur,
+        ),
+        _LabeledSlider(
+          label: 'Độ mờ nền'.tr,
+          value: settings.navBlur / 24,
+          min: 0,
+          max: 1,
+          display: (v) => '${(v * 100).round()}%',
+          onChanged: (v) => ctrl.setNavBlur(v * 24),
+        ),
+        _LabeledSlider(
+          label: 'Độ trong suốt'.tr,
+          value: 1 - settings.navOpacity,
+          min: 0,
+          max: 1,
+          display: (v) => '${(v * 100).round()}%',
+          onChanged: (v) => ctrl.setNavOpacity(1 - v),
+        ),
+        GroupHeaderLite('Tốc độ hiệu ứng chuyển trang'.tr),
+        SegmentedButton<int>(
+          style: segStyle,
+          segments: [
+            ButtonSegment(value: 0, label: segLabel('Chậm'.tr)),
+            ButtonSegment(value: 1, label: segLabel('Vừa'.tr)),
+            ButtonSegment(value: 2, label: segLabel('Nhanh'.tr)),
+          ],
+          selected: {settings.pageAnimSpeed},
+          showSelectedIcon: false,
+          onSelectionChanged: (s) => ctrl.setPageAnimSpeed(s.first),
+        ),
+      ],
+    );
+  }
+}
+
+// ======================================================= Cử chỉ
+
+class NavigationSection extends ConsumerWidget {
+  const NavigationSection({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(appSettingsProvider);
+    final ctrl = ref.read(appSettingsProvider.notifier);
+    final theme = Theme.of(context);
+    final wide = Breakpoints.isWide(MediaQuery.sizeOf(context));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text('Xếp ô tự do'.tr),
+          subtitle: Text(
+              'Các ô thông tin giữ đúng chỗ bạn thả (không tự dồn lên). Bật / tắt cũng có ở thanh Chỉnh bố cục.'.tr),
+          value: settings.freeLayout,
+          onChanged: ctrl.setFreeLayout,
+        ),
+        if (wide) ...[
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text('Cụm điều hướng dọc (tablet, màn hình lớn)'.tr,
+              style: theme.textTheme.titleSmall),
+        ),
+        SegmentedButton<NavSide>(
+          style: segStyle,
+          segments: [
+            ButtonSegment(
+              value: NavSide.left,
+              label: segLabel('Trái'.tr),
+              icon: segNarrow(context) ? null : Icon(Icons.align_horizontal_left_rounded),
+            ),
+            ButtonSegment(
+              value: NavSide.right,
+              label: segLabel('Phải'.tr),
+              icon: segNarrow(context) ? null : Icon(Icons.align_horizontal_right_rounded),
+            ),
+          ],
+          selected: {settings.navSide},
+          showSelectedIcon: false,
+          onSelectionChanged: (s) => ctrl.setNavSide(s.first),
+        ),
+        const SizedBox(height: 10),
+        _RailPreview(onLeft: settings.navSide == NavSide.left),
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+            'Đặt thanh công cụ, 5 tab và nút Thêm sát tay đang cầm máy. Đổi nhanh bằng nút mũi tên hai chiều trên cụm điều hướng.'.tr,
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text('Luôn mở cửa sổ bên phải'.tr),
+          subtitle: Text(
+              'Màn hình rộng: giữ sẵn khung chi tiết ở các tab. Tắt thì các ô trải kín và khung chỉ mở khi chạm một ô (Nhật ký luôn giữ khung).'.tr),
+          value: settings.alwaysOpenPane,
+          onChanged: ctrl.setAlwaysOpenPane,
+        ),
+        ],
+        if (!wide) ...[
+        GroupHeaderLite('Thanh chức năng (điện thoại)'.tr),
+        SegmentedButton<TabBarPos>(
+          style: segStyle,
+          segments: [
+            ButtonSegment(
+              value: TabBarPos.bottom,
+              label: segLabel('Dưới'.tr),
+              icon: segNarrow(context) ? null : Icon(Icons.vertical_align_bottom_rounded),
+            ),
+            ButtonSegment(
+              value: TabBarPos.top,
+              label: segLabel('Trên'.tr),
+              icon: segNarrow(context) ? null : Icon(Icons.vertical_align_top_rounded),
+            ),
+          ],
+          selected: {settings.tabBarPos},
+          showSelectedIcon: false,
+          onSelectionChanged: (s) => ctrl.setTabBarPos(s.first),
+        ),
+        const SizedBox(height: 10),
+        _BarPosPreview(top: settings.tabBarPos == TabBarPos.top),
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+            'Thanh Tuần / Tháng / Ca làm / Thống kê (Nhật ký), Phân thuốc / Vật tư (Kho)… Thanh điều hướng 5 tab luôn nằm dưới.'.tr,
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text('Ẩn thanh lọc khi cuộn xuống'.tr),
+          subtitle: Text(
+              'Thanh lọc ngày tháng, phân loại nằm dưới thanh chức năng. Cuộn lên hoặc kéo nhẹ ở đầu trang để hiện lại.'.tr),
+          value: settings.autoHideBars,
+          onChanged: ctrl.setAutoHideBars,
+        ),
+        ],
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text('Nút lên đầu trang'.tr),
+          subtitle: Text('Hiện khi cuộn tới cuối trang dài.'.tr),
+          value: settings.scrollTopButton,
+          onChanged: ctrl.setScrollTopButton,
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text('Vuốt ngang để chuyển trang'.tr),
+          value: settings.swipeBetweenPages,
+          onChanged: ctrl.setSwipe,
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text('Vuốt ô ca'.tr),
+          subtitle: Text('Vuốt phải: Xong / Chưa làm · vuốt trái: Nhân bản.'.tr),
+          value: settings.swipeTile,
+          onChanged: ctrl.setSwipeTile,
+        ),
+      ],
+    );
+  }
+}
+
+// ======================================================= Nhắc ca hằng ngày
+
+class DayRemindSection extends ConsumerWidget {
+  const DayRemindSection({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(appSettingsProvider);
+    final ctrl = ref.read(appSettingsProvider.notifier);
+    final theme = Theme.of(context);
+
+    Future<void> pickTime() async {
+      final t = await showTimePicker(
+        context: context,
+        initialTime: TimeOfDay(
+            hour: s.dayRemindMinutes ~/ 60, minute: s.dayRemindMinutes % 60),
+        helpText: 'Giờ nhắc ca làm'.tr,
+      );
+      if (t != null) ctrl.setDayRemindMinutes(t.hour * 60 + t.minute);
+    }
+
+    Future<void> test() async {
+      final messenger = ScaffoldMessenger.of(context);
+      final port = ref.read(notificationPortProvider);
+      try {
+        final ok = await port.requestPermission();
+        if (!ok) {
+          showToast(messenger,
+              'Chưa được cấp quyền thông báo. Bật trong Cài đặt hệ thống của máy.'.tr);
+          return;
+        }
+        await port.showNow('Nhật ký nông nghiệp'.tr, 'Thông báo thử: nhắc ca làm hằng ngày hoạt động.'.tr);
+        showToast(messenger, 'Đã gửi thông báo thử.'.tr);
+      } on Object catch (e) {
+        showToast(messenger, 'Không gửi được thông báo: {0}'.trf([e]));
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text('Nhắc cập nhật ca làm'.tr),
+          subtitle: Text(
+              'Đến giờ nhắc, nếu còn ca Chưa làm / Đang làm thì báo và mở bảng cập nhật nhanh. Thông báo vẫn hiện khi tắt app (Android).'.tr,
+              style: theme.textTheme.bodySmall),
+          value: s.dayRemindOn,
+          onChanged: ctrl.setDayRemindOn,
+        ),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          enabled: s.dayRemindOn,
+          leading: const Icon(Icons.schedule_rounded),
+          title: Text('Giờ nhắc'.tr),
+          trailing: Text(DayReminder.hhmm(s.dayRemindMinutes),
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          onTap: s.dayRemindOn ? pickTime : null,
+        ),
+        const SizedBox(height: 8),
+        Text('Kênh nhắc từng ca (Chưa làm / Đang làm)'.tr,
+            style: theme.textTheme.titleSmall),
+        const SizedBox(height: 6),
+        SegmentedButton<String>(
+          showSelectedIcon: false,
+          segments: [
+            ButtonSegment(value: 'app', label: segLabel('Thông báo app'.tr)),
+            ButtonSegment(
+                value: 'calendar', label: segLabel('Google Calendar'.tr)),
+            ButtonSegment(value: 'both', label: segLabel('Cả hai'.tr)),
+          ],
+          style: segStyle,
+          selected: {s.remindChannel},
+          onSelectionChanged: (v) async {
+            final messenger = ScaffoldMessenger.of(context);
+            ctrl.setRemindChannel(v.first);
+            final err = await ref.read(syncServiceProvider.notifier).resyncCalendar();
+            showToast(messenger,
+                err ?? 'Đã cập nhật lịch Google theo kênh mới.'.tr);
+          },
+        ),
+        const SizedBox(height: 4),
+        Text(
+            'Google Calendar: sự kiện 6:30 ngày của ca, do Apps Script tạo khi đồng bộ.'.tr,
+            style: theme.textTheme.bodySmall),
+        const SizedBox(height: 8),
+        buttonRow([
+            OutlinedButton.icon(
+              onPressed: () => showDayReminder(context),
+              icon: const Icon(Icons.today_outlined),
+              label: segLabel('Xem ca hôm nay'.tr),
+            ),
+            OutlinedButton.icon(
+              onPressed: test,
+              icon: const Icon(Icons.notifications_none_rounded),
+              label: segLabel('Gửi thử thông báo'.tr),
+            ),
+        ]),
+      ],
+    );
+  }
+}
+
+// ======================================================= Loại công việc
+
+class WorkTypesSection extends ConsumerStatefulWidget {
+  const WorkTypesSection({super.key});
+
+  @override
+  ConsumerState<WorkTypesSection> createState() => _WorkTypesSectionState();
+}
+
+class _WorkTypesSectionState extends ConsumerState<WorkTypesSection> {
+  final _add = TextEditingController();
+
+  @override
+  void dispose() {
+    _add.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save(WorkTypeConfig c) =>
+      ref.read(settingsRepositoryProvider).set(workTypesKey, c.toJsonString());
+
+  Future<void> _addType(WorkTypeConfig c) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final name = _add.text.trim();
+    if (name.isEmpty) return;
+    if (c.hasLabel(name)) {
+      showToast(messenger, 'Loại "{0}" đã có.'.trf([name]));
+      return;
+    }
+    await _save(c.add(name));
+    _add.clear();
+  }
+
+  Future<void> _rename(WorkTypeConfig c, String code, String current) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final ctl = TextEditingController(text: current);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Sửa tên loại công việc'.tr),
+        content: TextField(
+          controller: ctl,
+          autofocus: true,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: InputDecoration(labelText: 'Tên'.tr),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text('Hủy'.tr)),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text('Lưu'.tr)),
+        ],
+      ),
+    );
+    final name = ctl.text.trim();
+    ctl.dispose();
+    if (ok != true || name.isEmpty || name == current) return;
+    if (c.hasLabel(name, except: code)) {
+      showToast(messenger, 'Loại "{0}" đã có.'.trf([name]));
+      return;
+    }
+    await _save(c.rename(code, name));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = ref.watch(workTypeConfigProvider).value ?? const WorkTypeConfig();
+    final rows = <(String, String, bool)>[
+      for (final t in WorkType.values) (t.code, c.renamed[t.code] ?? t.label, false),
+      for (final e in c.custom.entries) (e.key, e.value, true),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Danh sách này hiện ở form Thêm ca làm. Tắt công tắc để ẩn một loại; loại tự thêm có thể xóa. Ca cũ vẫn giữ nguyên loại việc đã ghi.'.tr,
+          style: theme.textTheme.bodySmall
+              ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 8),
+        for (final (code, label, custom) in rows)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            leading: Switch(
+              value: !c.hidden.contains(code),
+              onChanged: (_) => _save(c.toggleHidden(code)),
+            ),
+            title: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: custom ? Text('Tự thêm'.tr) : null,
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: 'Sửa tên'.tr,
+                  icon: const Icon(Icons.edit_outlined),
+                  onPressed: () => _rename(c, code, label),
+                ),
+                if (custom)
+                  IconButton(
+                    tooltip: 'Xóa'.tr,
+                    icon: const Icon(Icons.delete_outline_rounded),
+                    onPressed: () => _save(c.remove(code)),
+                  ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _add,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: InputDecoration(
+                    isDense: true, hintText: 'Thêm loại công việc mới'.tr),
+                onSubmitted: (_) => _addType(c),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Thêm loại công việc'.tr,
+              icon: const Icon(Icons.add_rounded),
+              onPressed: () => _addType(c),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+// ================================================================ Định dạng
+
+class FormatSection extends ConsumerStatefulWidget {
+  const FormatSection({super.key});
+
+  @override
+  ConsumerState<FormatSection> createState() => _FormatSectionState();
+}
+
+class _FormatSectionState extends ConsumerState<FormatSection> {
+  final _controller = TextEditingController(text: '1.250.000');
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final parsed = VnFormat.parseMoney(_controller.text);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(bottom: 6),
+          child: Text('Kiểu hiển thị ngày'.tr),
+        ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (code, label) in VnFormat.dateStyles)
+              ChoiceChip(
+                label: Text('$label  (${VnFormat.styled(now, code)})'),
+                selected: ref.watch(appSettingsProvider.select((s) => s.dateFormat)) == code,
+                onSelected: (_) =>
+                    ref.read(appSettingsProvider.notifier).setDateFormat(code),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text('Ngày: {0} · {1}'.trf([VnFormat.date(now), VnFormat.fullDate(now)])),
+        Text('Tiền: {0} · {1}'.trf([VnFormat.money(1234567), VnFormat.moneyCompact(1300000)])),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _controller,
+          keyboardType: TextInputType.number,
+          inputFormatters: const [MoneyInputFormatter()],
+          autocorrect: false,
+          enableSuggestions: false,
+          decoration: InputDecoration(
+            labelText: 'Thử ô nhập tiền'.tr,
+            suffixText: 'đ'.tr,
+            border: OutlineInputBorder(),
+          ),
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: 4),
+        Text('Giá trị đọc được: {0}'.trf([parsed ?? '—'])),
+      ],
+    );
+  }
+}
+
+// =============================================================== Dữ liệu mẫu
+
+
+class DemoSection extends ConsumerWidget {
+  const DemoSection({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      children: [
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.dataset_outlined),
+          title: Text('Nạp dữ liệu mẫu'.tr),
+          subtitle: Text('Thêm lô, kho, ca làm, chi phí mẫu để thử. Gộp thành 1 bước — Hoàn tác để xóa.'.tr),
+          onTap: () async {
+            final messenger = ScaffoldMessenger.of(context);
+            await ref.read(demoSeederProvider).run();
+            messenger.showSnackBar(
+                SnackBar(content: Text('Đã nạp dữ liệu mẫu'.tr)));
+          },
+        ),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(Icons.delete_sweep_outlined, color: scheme.error),
+          title: Text('Xóa dữ liệu mẫu'.tr, style: TextStyle(color: scheme.error)),
+          subtitle: Text(
+              'Chỉ xóa các dòng do "Nạp dữ liệu mẫu" tạo ra; dữ liệu bạn tự nhập được giữ nguyên. Có thể Hoàn tác.'.tr),
+          onTap: () async {
+            final messenger = ScaffoldMessenger.of(context);
+            final seeder = ref.read(demoSeederProvider);
+            final n = await seeder.countDemoRows();
+            if (!context.mounted) return;
+            if (n == 0) {
+              showToast(messenger, 'Không có dữ liệu mẫu để xóa.'.tr);
+              return;
+            }
+            final ok = await showDialog<bool>(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                title: Text('Xóa dữ liệu mẫu?'.tr),
+                content: Text(
+                    'Sẽ xóa {0} dòng dữ liệu mẫu (lô, kho, ca, chi phí…). Dữ liệu bạn tự nhập không bị ảnh hưởng.'.trf([n])),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(ctx, false),
+                      child: Text('Hủy'.tr)),
+                  FilledButton(
+                      onPressed: () => Navigator.pop(ctx, true),
+                      child: Text('Xóa'.tr)),
+                ],
+              ),
+            );
+            if (ok != true) return;
+            final done = await seeder.clear();
+            showToast(messenger, 'Đã xóa {0} dòng dữ liệu mẫu.'.trf([done]));
+          },
+        ),
+      ],
+    );
+  }
+}
+// ================================================================== Phụ
+
+class _Swatch extends StatelessWidget {
+  const _Swatch({
+    required this.name,
+    required this.color,
+    required this.selected,
+    required this.onTap,
+    this.size = 40,
+  });
+
+  final String name;
+  final Color color;
+  final double size;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: name,
+      child: InkResponse(
+        onTap: onTap,
+        radius: 26,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            color: color,
+            // Đen trắng: nửa đen nửa trắng.
+            gradient: AppPalette.isMono(color)
+                ? const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    stops: [0.5, 0.5],
+                    colors: [Colors.black, Colors.white])
+                : null,
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: selected
+                  ? Theme.of(context).colorScheme.onSurface
+                  : Theme.of(context).colorScheme.outlineVariant,
+              width: selected ? 3 : 1,
+            ),
+          ),
+          child: selected
+              ? Icon(Icons.check_rounded,
+                  color: AppPalette.isMono(color)
+                      ? Colors.red
+                      : (color.computeLuminance() > 0.45
+                          ? Colors.black87
+                          : Colors.white),
+                  size: 20)
+              : null,
+        ),
+      ),
+    );
+  }
+}
+
+/// Bảng màu: 3 hàng đều, canh giữa (kích thước ô co theo bề rộng).
+class _SwatchGrid extends StatelessWidget {
+  const _SwatchGrid({required this.selected, required this.onPick});
+
+  final Color selected;
+  final ValueChanged<Color> onPick;
+
+  static const _perRow = 5;
+
+  @override
+  Widget build(BuildContext context) {
+    const presets = AppPalette.presets;
+    // 8 màu có sẵn + ô chọn màu tùy chỉnh ở vị trí cuối (2 hàng x 5).
+    final total = presets.length + 1;
+    final rows = (total / _perRow).ceil();
+    return LayoutBuilder(builder: (context, c) {
+      final size = ((c.maxWidth - 8 * (_perRow - 1)) / _perRow).clamp(28.0, 44.0);
+      return Column(
+        children: [
+          for (var r = 0; r < rows; r++)
+            Padding(
+              padding: EdgeInsets.only(top: r == 0 ? 0 : 10),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = r * _perRow;
+                      i < math.min(total, (r + 1) * _perRow);
+                      i++)
+                    Padding(
+                      padding: EdgeInsets.only(left: i % _perRow == 0 ? 0 : 8),
+                      child: i == presets.length
+                          ? _CustomSwatch(
+                              size: size,
+                              current: selected,
+                              isCustom: !presets.any((p) =>
+                                  p.$2.toARGB32() == selected.toARGB32()),
+                              onPick: onPick,
+                            )
+                          : _Swatch(
+                        name: presets[i].$1,
+                        color: presets[i].$2,
+                        size: size,
+                        selected:
+                            selected.toARGB32() == presets[i].$2.toARGB32(),
+                        onTap: () => onPick(presets[i].$2),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      );
+    });
+  }
+}
+
+class _LabeledSlider extends StatelessWidget {
+  const _LabeledSlider({
+    required this.label,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.display,
+    required this.onChanged,
+  });
+
+  final String label;
+  final double value;
+  final double min;
+  final double max;
+  final String Function(double) display;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        SizedBox(width: 120, child: Text(label)),
+        Expanded(
+          child: Slider(
+            value: value.clamp(min, max).toDouble(),
+            min: min,
+            max: max,
+            onChanged: onChanged,
+          ),
+        ),
+        SizedBox(
+          width: 44,
+          child: Text(display(value), textAlign: TextAlign.end),
+        ),
+      ],
+    );
+  }
+}
+/// Hình minh họa trực tiếp: thanh điều hướng giả đè lên nền nhiều màu, đổi theo
+/// Blur, Độ mờ nền và Độ trong suốt đang chọn.
+class _NavPreview extends ConsumerWidget {
+  const _NavPreview();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(appSettingsProvider);
+    final scheme = Theme.of(context).colorScheme;
+    final sigma = s.blur ? s.navBlur : 0.0;
+    final bar = Container(
+      height: 52,
+      decoration: ShapeDecoration(
+        shape: StadiumBorder(
+            side: BorderSide(
+                color: scheme.primary.withValues(alpha: 0.55), width: 1.3)),
+        color: scheme.surfaceContainer.withValues(alpha: s.navOpacity),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: ShapeDecoration(
+                shape: const StadiumBorder(), color: scheme.primaryContainer),
+            child: Row(children: [
+              Icon(Icons.wb_sunny_outlined,
+                  size: 20, color: scheme.onPrimaryContainer),
+              const SizedBox(width: 6),
+              Text('Hôm nay'.tr,
+                  style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: scheme.onPrimaryContainer)),
+            ]),
+          ),
+          for (final i in [
+            Icons.calendar_today_outlined,
+            Icons.inventory_2_outlined,
+            Icons.photo_library_outlined,
+          ])
+            Icon(i, color: scheme.onSurfaceVariant),
+        ],
+      ),
+    );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: SizedBox(
+        height: 120,
+        child: Stack(
+          children: [
+            // Nền nhiều màu để thấy rõ độ mờ.
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(colors: [
+                    scheme.primary,
+                    scheme.tertiary,
+                    scheme.secondary,
+                    scheme.primaryContainer,
+                  ]),
+                ),
+              ),
+            ),
+            for (var i = 0; i < 9; i++)
+              Positioned(
+                left: 12.0 + i * 38,
+                top: 14.0 + (i.isEven ? 0 : 34),
+                child: Container(
+                  width: 26,
+                  height: 26,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.85),
+                    shape: i % 3 == 0 ? BoxShape.circle : BoxShape.rectangle,
+                    borderRadius:
+                        i % 3 == 0 ? null : BorderRadius.circular(6),
+                  ),
+                ),
+              ),
+            Positioned(
+              left: 10,
+              right: 10,
+              bottom: 8,
+              child: ClipPath(
+                clipper: const ShapeBorderClipper(shape: StadiumBorder()),
+                child: sigma < 0.5
+                    ? bar
+                    : BackdropFilter(
+                        filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+                        child: bar,
+                      ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Hình minh họa: máy tính bảng với cụm điều hướng dọc ở cạnh trái / phải.
+class _RailPreview extends StatelessWidget {
+  const _RailPreview({required this.onLeft});
+
+  final bool onLeft;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final rail = Container(
+      width: 34,
+      margin: const EdgeInsets.all(6),
+      decoration: ShapeDecoration(
+        shape: StadiumBorder(
+            side: BorderSide(
+                color: scheme.primary.withValues(alpha: 0.55), width: 1.3)),
+        color: scheme.surfaceContainer,
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          Icon(Icons.wb_sunny_outlined, size: 16, color: scheme.primary),
+          for (final i in [
+            Icons.calendar_today_outlined,
+            Icons.inventory_2_outlined,
+            Icons.photo_library_outlined,
+          ])
+            Icon(i, size: 16, color: scheme.onSurfaceVariant),
+        ],
+      ),
+    );
+    final content = Expanded(
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < 3; i++)
+              Expanded(
+                child: Container(
+                  margin: const EdgeInsets.only(bottom: 6),
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+    return Center(
+      child: Container(
+        key: const ValueKey('rail-preview'),
+        width: 240,
+        height: 110,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: scheme.outlineVariant, width: 2),
+          color: scheme.surface,
+        ),
+        child: Row(children: onLeft ? [rail, content] : [content, rail]),
+      ),
+    );
+  }
+}
+
+/// Hình minh họa: điện thoại với thanh chức năng ở trên / dưới.
+class _BarPosPreview extends StatelessWidget {
+  const _BarPosPreview({required this.top});
+
+  final bool top;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    Widget pill(Color color, {double h = 18, bool border = false}) => Container(
+          height: h,
+          decoration: ShapeDecoration(
+            shape: StadiumBorder(
+                side: border
+                    ? BorderSide(
+                        color: scheme.primary.withValues(alpha: 0.55),
+                        width: 1.3)
+                    : BorderSide.none),
+            color: color,
+          ),
+        );
+    final functionBar = Padding(
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+      child: pill(scheme.primaryContainer),
+    );
+    return Center(
+      child: Container(
+        key: const ValueKey('bar-preview'),
+        width: 120,
+        height: 170,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: scheme.outlineVariant, width: 2),
+          color: scheme.surface,
+        ),
+        child: Column(
+          children: [
+            if (top) functionBar,
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < 3; i++)
+                      Expanded(
+                        child: Container(
+                          margin: const EdgeInsets.only(bottom: 5),
+                          decoration: BoxDecoration(
+                            color: scheme.surfaceContainerHigh,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            if (!top) functionBar,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+              child: pill(scheme.surfaceContainer, h: 22, border: true),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+/// Ô thứ 18: chọn màu tùy ý (hộp thoại 3 thanh Sắc độ / Đậm nhạt / Sáng).
+class _CustomSwatch extends StatelessWidget {
+  const _CustomSwatch({
+    required this.size,
+    required this.current,
+    required this.isCustom,
+    required this.onPick,
+  });
+
+  final double size;
+  final Color current;
+  final bool isCustom;
+  final ValueChanged<Color> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Chọn màu tùy chỉnh'.tr,
+      child: InkResponse(
+        radius: 26,
+        onTap: () async {
+          final c = await showDialog<Color>(
+            context: context,
+            builder: (_) => _ColorDialog(initial: current),
+          );
+          if (c != null) onPick(c);
+        },
+        child: Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: isCustom
+                ? null
+                : const SweepGradient(colors: [
+                    Colors.red,
+                    Colors.yellow,
+                    Colors.green,
+                    Colors.cyan,
+                    Colors.blue,
+                    Colors.purple,
+                    Colors.red,
+                  ]),
+            color: isCustom ? current : null,
+            border: Border.all(
+              color: isCustom
+                  ? Theme.of(context).colorScheme.onSurface
+                  : Colors.transparent,
+              width: 3,
+            ),
+          ),
+          child: Icon(isCustom ? Icons.check_rounded : Icons.colorize_rounded,
+              color: Colors.white, size: 20),
+        ),
+      ),
+    );
+  }
+}
+
+class _ColorDialog extends StatefulWidget {
+  const _ColorDialog({required this.initial});
+
+  final Color initial;
+
+  @override
+  State<_ColorDialog> createState() => _ColorDialogState();
+}
+
+class _ColorDialogState extends State<_ColorDialog> {
+  late HSVColor _hsv = HSVColor.fromColor(widget.initial);
+
+  @override
+  Widget build(BuildContext context) {
+    Widget row(String label, double v, double max, ValueChanged<double> f) =>
+        Row(
+          children: [
+            SizedBox(width: 70, child: Text(label)),
+            Expanded(child: Slider(value: v.clamp(0, max), max: max, onChanged: f)),
+          ],
+        );
+    return AlertDialog(
+      title: Text('Màu tùy chỉnh'.tr),
+      content: SizedBox(
+        width: 340,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              height: 48,
+              decoration: BoxDecoration(
+                color: _hsv.toColor(),
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            row('Sắc độ'.tr, _hsv.hue, 360,
+                (v) => setState(() => _hsv = _hsv.withHue(v))),
+            row('Đậm nhạt'.tr, _hsv.saturation, 1,
+                (v) => setState(() => _hsv = _hsv.withSaturation(v))),
+            row('Độ sáng'.tr, _hsv.value, 1,
+                (v) => setState(() => _hsv = _hsv.withValue(v))),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('Hủy'.tr)),
+        FilledButton(
+            onPressed: () => Navigator.pop(context, _hsv.toColor()),
+            child: Text('Áp dụng'.tr)),
+      ],
+    );
+  }
+}

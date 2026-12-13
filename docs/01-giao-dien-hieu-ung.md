@@ -1,0 +1,81 @@
+# Giao diện, Hiệu ứng & Bố cục Đa thiết bị
+
+Ảnh tham chiếu trực quan nằm trong `docs/ui-ref/`.
+
+## 1. Hệ màu, Hình khối & Hiệu ứng
+- **Chế độ Sáng / Tối / Hệ thống:**
+  - **Sáng:** nền `#F6F7F5`, thẻ `#FFFFFF`, chữ chính `#17261B`, chữ phụ `#3A493D`, chữ mờ `#6F7D72`, viền `#E6EBE6`, nền nhẹ `#EEF2EE`, màu nhấn `#1F5A45`, nền nhấn nhạt `#E3F1E7` / `#CFE8D6`.
+  - **Tối:** nền `#111513`, thẻ `#1B201D`, chữ chính `#E8EFE9`, chữ mờ `#93A095`, màu nhấn `#2F8A63`, nhấn sáng `#72D1A0`, nền nhấn nhạt `#1E3A2C` / `#2B4C3A`.
+  - **8 màu chủ đạo + màu tùy chỉnh (2.15.0):** 7 màu pastel (xanh lá — mặc định, xanh bạc hà, xanh da trời, tím oải hương, hồng phấn, cam đào, vàng bơ) + **Đen trắng** (seed xám → `DynamicSchemeVariant.monochrome`: Sáng chữ/nút đen trên nền trắng, Tối ngược lại). Bảng 2 hàng × 5 ô.
+- **Hình khối & Viên thuốc:**
+  - Thẻ bo góc `20 px`, bóng nhẹ.
+  - Thanh tab và nút bấm dạng **viên thuốc**, cao `46 px`.
+  - Hiệu ứng kính mờ (**Blur**): điều khiển bằng 1 công tắc duy nhất; khi tắt, mọi thanh và nút nổi dùng nền đặc.
+- **Hiệu ứng chuyển động mượt (60/120 Hz):**
+  - Vuốt chuyển trang/tab theo kiểu băng chuyền (`PageView` giữ sống `KeepPage`), không dựng lại toàn bộ cây widget khi đang kéo.
+  - Viên nền (pill) trượt lò xo mượt theo tab đang chọn; bấm chuyển tab liên tục bỏ qua lần dựng trung gian.
+  - Thay đổi cục bộ chỉ cập nhật phần đổi, không làm giật hay thay đổi kích thước thanh điều hướng.
+
+## 2. Khung ứng dụng trên Điện thoại (< 720 px)
+- **Header trên cùng:** Logo lá + chữ `Diary` + icon đồng bộ xoay vòng bên cạnh; bên phải là cụm nút tròn công cụ: Hoàn tác, Làm lại, Lịch sử, Công thức, Cẩm nang, Cài đặt.
+- **Thanh điều hướng nổi ở đáy:** Khung viên thuốc bo `28–30 px`, nền kính mờ có viền nhạt, gồm 6 tab: **Hôm nay · Nhật ký (icon lịch hiện số ngày hôm nay) · Kho · Thống kê · Thư viện · Tiền** (2.17.0 tách Thống kê thành tab riêng). Tab đang chọn mở rộng thành viên thuốc nền nhấn có cả icon và chữ; tab khác chỉ hiện icon.
+- **Nút `+` tròn nổi (`58–60 px`):** Màu nhấn chủ đạo, nằm bên phải thanh điều hướng. Chạm = thêm nhanh theo trang hiện tại; nhấn giữ (~0,45s) = menu mở rộng (Công thức, Chi phí, Trả công, Vật tư, Phân thuốc, Nhân bản ca, Thêm ca).
+- **Vị trí thanh tab phụ (trên / dưới):** Tùy chọn trong Cài đặt. Khi đặt ở dưới, thứ tự từ dưới lên: **Thanh điều hướng → Tab phân loại (`.seg`) → Thanh kỳ Tuần / Tháng / Vụ** (2.19.0: bỏ hàng ◀ ▶; bấm lại nút đang chọn để chọn ngày đầu / vụ — xem `docs/04`). Thanh phụ dạng viên (`PillSegmented`) có `onReselect`: Nhật ký › Tuần / Tháng bấm lại mở lịch chọn ngày đầu.
+- **Thư viện — ngày ảnh (2.19.0):** ngày ảnh lấy theo `PhotoDates.of`: `shotDate` (YYYY-MM-DD; ISO có giờ UTC đổi về giờ máy; dd/mm/yyyy) → `ts` → ngày ca / `updated_at` mặt hàng (đều đồng bộ). Trước đây ảnh mặt hàng thiếu `shotDate` lấy `created_at` — cột chỉ có trên máy (giờ tải về) nên mỗi máy một ngày. Thứ tự (`PhotoRules.compare`): ngày → `ts` (ảnh mới ghi `ts` lúc thêm) → tên → tên tệp (số tự nhiên) → id; chỉ ngày và giờ đảo theo Mới/Cũ nhất trước.
+- **Web — thanh trạng thái (2.19.0):** `SystemUiOverlayStyle.statusBarColor` trên web thành meta `theme-color` → web dùng `scaffoldBackgroundColor` (trong suốt bị vẽ thành dải đen); `WebThemeColor` đặt lại sau mỗi khung hình; `web/index.html` chỉ còn một thẻ `id="flutterweb-theme"`.
+- **Ẩn/hiện thanh khi cuộn:**
+  - Cuộn xuống `> 8 px` → ẩn thanh điều hướng & thanh phụ;
+  - Cuộn xuống **chạm cuối trang** hoặc kéo quá cuối trang → ẩn ngay (trang chỉ dài hơn màn hình một chút cũng ẩn được, 2.15.0);
+  - Cuộn lên `≥ 70 px` (hoặc kéo nhẹ khi đã ở đỉnh trang) → hiện lại; ở đỉnh trang luôn hiện; bấm "Lên đầu trang" cũng hiện lại.
+  - Sau khi ẩn, trang co lại (bớt đệm đáy) → vị trí cuộn tự lùi: 700 ms đầu bỏ qua cuộn không do ngón tay (`dragDetails == null`) để thanh không bật lại. Các trang chính luôn kéo được (`AlwaysScrollableScrollPhysics`) nên trang vừa đủ màn hình vẫn kéo xuống để hiện thanh.
+
+## 3. Bố cục Màn hình lớn (Web Desktop) & Tablet (iPadOS & Android, ≥ 720 px)
+1. **Cụm điều hướng dọc & Đảo vị trí Thanh điều hướng:**
+   - Toàn bộ cụm điều hướng gom thành thanh dọc (Navigation Rail) ở cạnh màn hình (720–1099 px dạng gọn 88 px; ≥ 1100 px dạng đầy đủ 220 px).
+   - **Thứ tự từ trên xuống bắt buộc:**
+     1. **Thanh công cụ** (Hoàn tác, Làm lại, Lịch sử, Công thức, Cẩm nang, Cài đặt);
+     2. **Thanh điều hướng 6 tab** (nằm **bên dưới** thanh công cụ);
+     3. **Nút Menu / Thêm (`+`)** nằm dưới cùng.
+2. **Đổi vị trí Cụm điều hướng Trái ↔ Phải (Thao tác 1 tay):**
+   - Cho phép chuyển toàn bộ cụm điều hướng (công cụ + 6 tab + nút `+`; cửa sổ thấp tự thu ô tab còn 44 px để khỏi cuộn) sang **cạnh Trái** hoặc **cạnh Phải** màn hình để thuận tiện cầm tablet bằng 1 tay.
+   - Đổi nhanh qua nút chuyển trên thanh công cụ hoặc trong Cài đặt › Giao diện; lưu cục bộ trên từng máy (`ui.navSide`).
+3. **Giao diện Master–Detail (vùng nội dung ≥ 900–1000 px):**
+   - Chia đôi màn hình: cột **Master** bên trái là danh sách/lưới chính; khung **Detail** bên phải (rộng ~420–480 px, có nút đóng `✕` và phím `Esc`) hiển thị chi tiết ca làm, form thêm/sửa ca, chi tiết mặt hàng kho, công nợ từng người, ảnh lớn hoặc nội dung cài đặt.
+   - Mở/đóng khung Detail không làm thay đổi kích thước hay gây co giật thanh điều hướng.
+4. **Nhấn giữ chỉnh kích thước ô thông tin (Hôm nay, Thống kê, Kho, Nhật ký):**
+   - Nhấn giữ vào thẻ/ô thông tin (~0,5s) để bật chế độ chỉnh lưới (2 cột điện thoại, 4 cột tablet, 6 cột desktop):
+     - Đổi kích thước ô theo bội số lưới (`1×1`, `2×1`, `1×2`, `2×2` hoặc kéo tay nắm ở góc);
+     - Kéo thả đổi vị trí, ẩn/hiện ô;
+     - Tự động sắp xếp kín và căn đều đáy (`packAll`), lưu cấu hình riêng cho từng trang vào máy (`ui.layout.*`).
+
+## 4. Cử chỉ, Nút Back & Form chuẩn
+- **Vuốt ô ca:** Vuốt sang **trái** = Nhân bản ca; vuốt sang **phải** = Đổi trạng thái Xong / Chưa làm.
+- **Vuốt trên lịch Tháng/Tuần:** Chỉ khối lịch trượt ngang sang tháng/tuần kế bên, không kéo theo cả trang.
+- **Thứ tự ưu tiên nút Back:**
+  1. Đóng hộp thoại/popup hoặc thoát chế độ chỉnh kích thước ô;
+  2. Đóng ô tìm kiếm đang mở;
+  3. Đóng khung chi tiết (Detail);
+  4. Về tab con đầu tiên của trang hiện tại;
+  5. Về tab **Hôm nay**;
+  6. Tại **Hôm nay**: báo *"Bấm lần nữa để thoát"*, bấm tiếp trong 2 giây thì thoát ứng dụng.
+- **Form & Hộp thoại:** Nhãn nằm phía trên ô nhập full-width; ô ngày bấm mở lịch chọn nhanh; nút Lưu / Hủy / Xóa nổi cố định ở đáy form; popup tự thiết kế tiêu đề `"Farm Diary"`, không dùng hộp thoại hệ thống thô.
+
+## 5. Màn hình Hôm nay & Thư viện ảnh
+- **Hôm nay (các khối tùy chỉnh được kích thước & thứ tự):**
+  - Lời chào theo buổi + nhiệt độ/lượng mưa + địa điểm;
+  - Thẻ **Ngày dương & Âm lịch / Tiết khí** (ô ngày dương lớn bên trái, ngày âm + Can Chi năm/tháng/ngày + tiết khí hiện tại & số ngày tới tiết kế tiếp);
+  - **3 ô tóm tắt ngang**: số ca tuần này (bấm mở Thống kê › Việc lọc tuần), tiền chi tuần này (bấm mở Thống kê › Tổng chi lọc tuần), chu kỳ hiện tại;
+  - **Mặt trời & mưa hôm nay** (sau 18h tự chuyển ngày hôm sau): bình minh/hoàng hôn, giờ nắng đỉnh + UV, giờ có mưa + lượng mưa + % xác suất;
+  - **Ca làm dự kiến**: hiện ca `Đang làm` / `Chưa làm` mọi ngày + ca đã làm hôm nay, kèm nhãn chuỗi `(n ngày - ca thứ k)`; mặc định 3 ca không trùng tên + nút `Xem thêm`;
+  - Cảnh báo cách ly thuốc (PHI), lịch tưới theo giai đoạn & mưa, thời tiết tuần, chu kỳ ra hoa & tuổi trái.
+- **Thư viện ảnh:**
+  - Lọc theo `Tất cả / Phân thuốc / Vật tư / Ca làm` và theo nhãn ảnh; xem theo `Ngày / Tuần / Tháng`, sắp xếp mới/cũ.
+  - Lưới ảnh 3 cột bo góc đều nhau, có dải nhãn tên mặt hàng/ca ở cạnh dưới ảnh.
+  - Khung xem ảnh gốc toàn màn hình mượt mà, tự tải trước ảnh trước/sau, cho phép tải ảnh về máy hoặc xóa bộ nhớ đệm ảnh đã lưu trên Drive.
+
+## 6. Widget màn hình chính (Android, từ 2.20.0)
+- Thêm bằng cách giữ tay trên màn hình chính › Tiện ích › Farm Diary. Vẽ bằng giao diện gốc Android (RemoteViews), màu theo Sáng / Tối của máy (`values` / `values-night/widget_colors.xml`), bo góc 24 dp, icon nét mảnh dạng vector (`ic_w_*`), không emoji. Chưa có bản iPadOS/iOS (cần WidgetKit trên Mac).
+- **Thống kê tháng** (4×2, kéo giãn được): tiêu đề "Tháng m/yyyy" + giờ cập nhật; 4 ô Chi phí, Tiền công, Còn nợ (đỏ khi còn nợ), Ca đã làm trong tháng này. Chi phí theo cách tính đang chọn ở Thống kê (Đã mua / Đã dùng). Bấm mở trang Thống kê.
+- **Thêm nhanh** (4×1): 3 nút Thêm ca / Phân thuốc / Vật tư, mở thẳng form tương ứng (giống nút +).
+- **Hôm nay** (4×3, kéo cao được): icon thời tiết (nắng / mây / mưa), thứ và ngày, mưa (mm, %) và nhiệt độ; dòng "n ca · còn k chưa xong"; tối đa 6 ca trong ngày (Đang làm → Chưa làm → Đã làm), mỗi ca hiện tên, loại việc · lô và trạng thái màu; quá 6 ca hiện "+n ca khác". Bấm một ca mở chi tiết ca, bấm phần còn lại mở Hôm nay.
+- Bấm widget mở app theo đường dẫn `farmdiary://widget/...` (`add/shift|drug|supply`, `stats`, `today`, `shift?id=`); app đóng các bảng đang mở rồi thực hiện lệnh.

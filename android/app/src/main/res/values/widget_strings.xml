@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w_stats_name">Thống kê tháng</string>
+    <string name="w_stats_desc">Chi phí, tiền công, còn nợ và số ca đã làm trong tháng này</string>
+    <string name="w_quick_name">Thêm nhanh</string>
+    <string name="w_quick_desc">Nút thêm ca, thêm phân thuốc, thêm vật tư</string>
+    <string name="w_today_name">Hôm nay</string>
+    <string name="w_today_desc">Thời tiết và các ca làm trong ngày</string>
+    <string name="w_this_month">Tháng này</string>
+    <string name="w_cost">Chi phí</string>
+    <string name="w_labor">Tiền công</string>
+    <string name="w_owed">Còn nợ</string>
+    <string name="w_done">Ca đã làm</string>
+    <string name="w_add_shift">Thêm ca</string>
+    <string name="w_add_drug">Phân thuốc</string>
+    <string name="w_add_supply">Vật tư</string>
+    <string name="w_today">Hôm nay</string>
+    <string name="w_open_app">Mở app để cập nhật</string>
+    <string name="w_no_shift">Hôm nay chưa có ca</string>
+    <string name="w_sample_shift">Phun thuốc</string>
+    <string name="w_sample_sub">Phun · Lô A</string>
+    <string name="w_sample_status">Chưa làm</string>
+</resources>

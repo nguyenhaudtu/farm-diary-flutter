@@ -1,0 +1,732 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/format/vn_format.dart';
+import '../../../data/local/app_database.dart';
+import '../../../data/repositories/garden_repository.dart';
+import '../../../domain/models/farm_enums.dart';
+import '../../../domain/models/stock_item.dart';
+import '../../../state/item_groups.dart';
+import '../../../domain/services/today_rules.dart';
+import '../../../domain/services/tree_rules.dart';
+import '../../../state/db_providers.dart';
+import '../../../state/today_data.dart';
+import '../../forms/csv_export_dialog.dart';
+import '../../forms/form_kit.dart';
+import 'garden_forms.dart';
+import '../../../core/i18n/i18n.dart';
+
+Widget _sub(BuildContext context, String text) => Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(text,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant)),
+    );
+
+Widget _empty(BuildContext context, String text) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Text(text,
+          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+    );
+
+/// Hàng danh sách có Sửa / Xóa (xóa mềm, có Hoàn tác).
+class _Row extends StatelessWidget {
+  const _Row({
+    required this.title,
+    this.subtitle,
+    this.onEdit,
+    this.onDelete,
+  });
+
+  final String title;
+  final String? subtitle;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: subtitle == null || subtitle!.isEmpty
+            ? null
+            : Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis),
+        onTap: onEdit,
+        trailing: onDelete == null
+            ? null
+            : IconButton(
+                tooltip: 'Xóa'.tr,
+                icon: const Icon(Icons.delete_outline_rounded),
+                onPressed: onDelete,
+              ),
+      );
+}
+
+Future<void> _deleteWithUndo(
+  BuildContext context,
+  WidgetRef ref,
+  Future<void> Function() action,
+  String message,
+) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final undo = ref.read(undoRepositoryProvider);
+  await action();
+  showUndoToast(messenger, undo, message);
+}
+
+// ================================================================== Lô
+
+class PlotsSection extends ConsumerWidget {
+  const PlotsSection({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final plots = ref.watch(plotsStreamProvider).value ?? const <PlotRow>[];
+    final repo = ref.read(gardenRepositoryProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _sub(context, 'Chia vườn thành các lô để ghi ca làm theo từng khu.'.tr),
+        if (plots.isEmpty) _empty(context, 'Chưa có lô nào.'.tr),
+        for (final p in plots)
+          _Row(
+            title: p.name,
+            subtitle: [
+              if (p.areaHa != null) '${qtyText(p.areaHa)} ha',
+              if (p.treeCount != null) '{0} cây'.trf([p.treeCount]),
+              if ((p.note ?? '').isNotEmpty) p.note!,
+            ].join(' · '),
+            onEdit: () => showPlotForm(context, plot: p),
+            onDelete: () => _deleteWithUndo(context, ref,
+                () => repo.deletePlot(p.id), 'Đã xóa lô "{0}"'.trf([p.name])),
+          ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton.tonalIcon(
+            onPressed: () => showPlotForm(context),
+            icon: const Icon(Icons.add_rounded),
+            label: Text('Thêm lô'.tr),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ================================================================ Vị trí
+
+class LocationSection extends ConsumerStatefulWidget {
+  const LocationSection({super.key});
+
+  @override
+  ConsumerState<LocationSection> createState() => _LocationSectionState();
+}
+
+class _LocationSectionState extends ConsumerState<LocationSection> {
+  final _lat = TextEditingController();
+  final _lng = TextEditingController();
+  final _place = TextEditingController();
+  bool _loaded = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _lat.dispose();
+    _lng.dispose();
+    _place.dispose();
+    super.dispose();
+  }
+
+  void _fill(GardenLocation l) {
+    if (_loaded) return;
+    _loaded = true;
+    if (l.declared) {
+      _lat.text = qtyText(l.lat);
+      _lng.text = qtyText(l.lng);
+      _place.text = (l.place == 'Tây Nguyên' || l.place == 'Tây Nguyên'.tr) ? '' : l.place;
+    }
+  }
+
+  Future<void> _save() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final lat = parseQty(_lat.text);
+    final lng = parseQty(_lng.text);
+    try {
+      await ref
+          .read(gardenRepositoryProvider)
+          .setLocation(lat: lat, lng: lng, place: _place.text);
+      setState(() => _error = null);
+      showToast(messenger, lat == null ? 'Đã xóa vị trí vườn'.tr : 'Đã lưu vị trí vườn'.tr);
+    } on GardenException catch (e) {
+      setState(() => _error = e.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = ref.watch(gardenLocationProvider).value;
+    if (loc != null) _fill(loc);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _sub(
+            context,
+            'Tọa độ dùng để lấy dự báo thời tiết, giờ nắng và mưa chính xác. Chỉ gửi tọa độ này tới Open-Meteo khi bạn đã nhập.'.tr),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _lat,
+                keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true, signed: true),
+                decoration: InputDecoration(
+                    labelText: 'Vĩ độ'.tr, hintText: '12,667'),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: TextField(
+                controller: _lng,
+                keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true, signed: true),
+                decoration: InputDecoration(
+                    labelText: 'Kinh độ'.tr, hintText: '108,05'),
+              ),
+            ),
+          ],
+        ),
+        formGap,
+        TextField(
+          controller: _place,
+          textCapitalization: TextCapitalization.words,
+          decoration: InputDecoration(
+              labelText: 'Tên nơi (không bắt buộc)'.tr, hintText: 'Buôn Ma Thuột'.tr),
+        ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(_error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          ),
+        const SizedBox(height: 12),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton(onPressed: _save, child: Text('Lưu vị trí'.tr)),
+        ),
+      ],
+    );
+  }
+}
+
+// ================================================================ Số cây
+
+class TreesSection extends ConsumerStatefulWidget {
+  const TreesSection({super.key});
+
+  @override
+  ConsumerState<TreesSection> createState() => _TreesSectionState();
+}
+
+class _TreesSectionState extends ConsumerState<TreesSection> {
+  Future<void> _ageDialog(int current) async {
+    final c = TextEditingController(text: '$current');
+    final messenger = ScaffoldMessenger.of(context);
+    final repo = ref.read(gardenRepositoryProvider);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Tuổi cây kinh doanh'.tr),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(
+              labelText: 'Từ năm thứ'.tr, suffixText: 'sau khi trồng'.tr),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text('Hủy'.tr)),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text('Lưu'.tr)),
+        ],
+      ),
+    );
+    final text = c.text;
+    c.dispose();
+    if (ok != true) return;
+    try {
+      await repo.setMatureAge(int.tryParse(text.trim()) ?? 0);
+    } on GardenException catch (e) {
+      showToast(messenger, e.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final plots = ref.watch(plotsStreamProvider).value ?? const <PlotRow>[];
+    final groups =
+        ref.watch(treeGroupsStreamProvider).value ?? const <PlotTreeGroupRow>[];
+    final age = ref.watch(matureAgeProvider).value ?? TreeRules.defaultMatureAge;
+    final counts = ref.watch(treeCountsProvider);
+    final repo = ref.read(gardenRepositoryProvider);
+    final now = DateTime.now();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _sub(
+            context,
+            'Cây kinh doanh (đủ tuổi cho trái) là mẫu số của chi phí bình quân / cây. Lô chưa khai báo theo năm trồng được coi là toàn bộ cây kinh doanh.'.tr),
+        Card(
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('${counts.mature}',
+                          style: theme.textTheme.headlineSmall
+                              ?.copyWith(fontWeight: FontWeight.w800)),
+                      Text('Cây kinh doanh'.tr),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('${counts.young}',
+                          style: theme.textTheme.headlineSmall
+                              ?.copyWith(fontWeight: FontWeight.w800)),
+                      Text('Cây tơ'.tr),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text('Cây kinh doanh từ năm thứ {0}'.trf([age])),
+          subtitle: Text('Bấm để đổi'.tr),
+          trailing: const Icon(Icons.edit_outlined),
+          onTap: () => _ageDialog(age),
+        ),
+        if (plots.isEmpty) _empty(context, 'Thêm lô ở mục "Lô / khu vực" trước.'.tr),
+        for (final p in plots) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(p.name,
+                      style: theme.textTheme.titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w700)),
+                ),
+                TextButton.icon(
+                  onPressed: () => showTreeGroupForm(context, plot: p),
+                  icon: const Icon(Icons.add_rounded),
+                  label: Text('Thêm nhóm'.tr),
+                ),
+              ],
+            ),
+          ),
+          if (!groups.any((g) => g.plotId == p.id))
+            _empty(
+                context,
+                p.treeCount == null
+                    ? 'Chưa khai báo số cây.'.tr
+                    : '{0} cây (tính là cây kinh doanh).'.trf([p.treeCount])),
+          for (final g in groups.where((g) => g.plotId == p.id))
+            _Row(
+              title: 'Trồng {0} · {1} cây{2}'.trf([g.plantedYear, g.treeCount, (g.variety ?? '').isEmpty ? '' : ' · ${g.variety}']),
+              subtitle: TreeRules.age(g.plantedYear, now) >= age
+                  ? 'Cây kinh doanh ({0} tuổi)'.trf([TreeRules.age(g.plantedYear, now)])
+                  : 'Cây tơ ({0} tuổi)'.trf([TreeRules.age(g.plantedYear, now)]),
+              onEdit: () => showTreeGroupForm(context, plot: p, group: g),
+              onDelete: () => repo.deleteTreeGroup(g.id),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+// ======================================================= Chu kỳ ra hoa
+
+class CyclesSection extends ConsumerWidget {
+  const CyclesSection({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cycles = ref.watch(cyclesStreamProvider).value ?? const <CycleRow>[];
+    final plots = {
+      for (final p in ref.watch(plotsStreamProvider).value ?? const <PlotRow>[])
+        p.id: p.name,
+    };
+    final repo = ref.read(gardenRepositoryProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _sub(
+            context,
+            'Tuổi trái tính từ ngày xổ nhụy; thu hoạch dự kiến sau {0}–{1} ngày.'.trf([CycleRules.harvestFromDays, CycleRules.harvestToDays])),
+        if (cycles.isEmpty) _empty(context, 'Chưa có chu kỳ ra hoa nào.'.tr),
+        for (final c in cycles)
+          _Row(
+            title: plots[c.plotId] ?? 'Chu kỳ'.tr,
+            subtitle: [
+              if (c.bloomStartDate != null)
+                'Làm bông {0}'.trf([VnFormat.date(c.bloomStartDate!)]),
+              if (c.pollinationDate != null) ...[
+                'Xổ nhụy {0}'.trf([VnFormat.date(c.pollinationDate!)]),
+                'Thu hoạch {0}–{1}'.trf([VnFormat.dayMonth(c.pollinationDate!.add(const Duration(days: CycleRules.harvestFromDays))), VnFormat.dayMonth(c.pollinationDate!.add(const Duration(days: CycleRules.harvestToDays)))]),
+              ],
+            ].join(' · '),
+            onEdit: () => showCycleForm(context, cycle: c),
+            onDelete: () => _deleteWithUndo(context, ref,
+                () => repo.deleteCycle(c.id), 'Đã xóa chu kỳ ra hoa'.tr),
+          ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton.tonalIcon(
+            onPressed: plots.isEmpty ? null : () => showCycleForm(context),
+            icon: const Icon(Icons.add_rounded),
+            label: Text(plots.isEmpty ? 'Cần thêm lô trước'.tr : 'Thêm chu kỳ'.tr),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ================================================================ Nhắc tưới
+
+class WaterSection extends ConsumerWidget {
+  const WaterSection({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _sub(context,
+            'Số ngày giữa hai lần tưới theo từng giai đoạn. Để trống = dùng mặc định.'.tr),
+        for (final s in GrowthStage.values) _WaterRow(stage: s),
+      ],
+    );
+  }
+}
+
+class _WaterRow extends ConsumerStatefulWidget {
+  const _WaterRow({required this.stage});
+  final GrowthStage stage;
+
+  @override
+  ConsumerState<_WaterRow> createState() => _WaterRowState();
+}
+
+class _WaterRowState extends ConsumerState<_WaterRow> {
+  final _c = TextEditingController();
+  bool _loaded = false;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final text = _c.text.trim();
+    try {
+      await ref
+          .read(gardenRepositoryProvider)
+          .setWaterDays(widget.stage.code, text.isEmpty ? null : int.tryParse(text));
+      ref.invalidate(waterIntervalProvider(widget.stage));
+      showToast(messenger, 'Đã lưu chu kỳ tưới "{0}"'.trf([widget.stage.label]));
+    } on GardenException catch (e) {
+      showToast(messenger, e.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final saved = ref.watch(waterIntervalProvider(widget.stage));
+    if (!_loaded && !saved.isLoading) {
+      _loaded = true;
+      _c.text = saved.value?.toString() ?? '';
+    }
+    final def = Watering.defaultInterval(widget.stage);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Expanded(
+              child: Text(widget.stage.label,
+                  maxLines: 1, overflow: TextOverflow.ellipsis)),
+          SizedBox(
+            width: 120,
+            child: TextField(
+              controller: _c,
+              keyboardType: TextInputType.number,
+              textAlign: TextAlign.end,
+              decoration: InputDecoration(
+                isDense: true,
+                hintText: '$def',
+                suffixText: 'ngày'.tr,
+              ),
+              onSubmitted: (_) => _save(),
+              onEditingComplete: _save,
+              onTapOutside: (_) => _save(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ================================================================ Vụ mùa
+
+class SeasonsSection extends ConsumerWidget {
+  const SeasonsSection({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final seasons = ref.watch(seasonsStreamProvider).value ?? const <SeasonRow>[];
+    final repo = ref.read(gardenRepositoryProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _sub(context, 'Vụ dùng để xem Nhật ký theo vụ và Tổng kết mùa.'.tr),
+        if (seasons.isEmpty) _empty(context, 'Chưa có vụ nào.'.tr),
+        for (final s in seasons)
+          _Row(
+            title: s.name,
+            subtitle: [
+              if (s.startDate != null) VnFormat.date(s.startDate!),
+              if (s.endDate != null) '→ ${VnFormat.date(s.endDate!)}' else 'đang chạy'.tr,
+            ].join(' '),
+            onEdit: () => showSeasonForm(context, season: s),
+            onDelete: () => _deleteWithUndo(context, ref,
+                () => repo.deleteSeason(s.id), 'Đã xóa vụ "{0}"'.trf([s.name])),
+          ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton.tonalIcon(
+            onPressed: () => showSeasonForm(context),
+            icon: const Icon(Icons.add_rounded),
+            label: Text('Tạo vụ mới'.tr),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ============================================ Nhóm phân thuốc / vật tư
+
+class ItemGroupsSection extends ConsumerStatefulWidget {
+  const ItemGroupsSection({super.key, required this.kind});
+
+  final StockKind kind;
+
+  @override
+  ConsumerState<ItemGroupsSection> createState() => _ItemGroupsSectionState();
+}
+
+class _ItemGroupsSectionState extends ConsumerState<ItemGroupsSection> {
+  final _add = TextEditingController();
+
+  @override
+  void dispose() {
+    _add.dispose();
+    super.dispose();
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await action();
+    } on GardenException catch (e) {
+      showToast(messenger, e.message);
+    }
+  }
+
+  Future<void> _addGroup() async {
+    final name = _add.text;
+    if (name.trim().isEmpty) return;
+    await _run(() async {
+      await ref.read(gardenRepositoryProvider).addItemGroup(widget.kind, name);
+      _add.clear();
+    });
+  }
+
+  Future<void> _rename(ItemGroupInfo g) async {
+    final ctl = TextEditingController(text: g.name);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Sửa tên nhóm'.tr),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: ctl,
+              autofocus: true,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(labelText: 'Tên nhóm'.tr),
+            ),
+            if (g.count > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text('{0} mặt hàng sẽ đổi theo.'.trf([g.count])),
+              ),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text('Hủy'.tr)),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text('Lưu'.tr)),
+        ],
+      ),
+    );
+    final name = ctl.text.trim();
+    ctl.dispose();
+    if (ok != true || name == g.name || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final undo = ref.read(undoRepositoryProvider);
+    await _run(() async {
+      await ref
+          .read(gardenRepositoryProvider)
+          .renameItemGroup(widget.kind, g.name, name);
+      showUndoToast(messenger, undo, 'Đã đổi tên nhóm'.tr);
+    });
+  }
+
+  Future<void> _delete(ItemGroupInfo g) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Xóa nhóm "{0}"?'.trf([g.name])),
+        content: Text(g.count == 0
+            ? 'Nhóm chưa có mặt hàng nào.'.tr
+            : '{0} mặt hàng trong nhóm sẽ chuyển về nhóm "Khác" (không bị xóa). Có thể Hoàn tác.'.trf([g.count])),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text('Hủy'.tr)),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text('Xóa'.tr)),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final undo = ref.read(undoRepositoryProvider);
+    await _run(() async {
+      await ref
+          .read(gardenRepositoryProvider)
+          .deleteItemGroup(widget.kind, g.name);
+      showUndoToast(messenger, undo, 'Đã xóa nhóm "{0}"'.trf([g.name]));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final groups = ref.watch(itemGroupsProvider(widget.kind));
+    final label = widget.kind.label.toLowerCase();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _sub(
+            context,
+            'Nhóm phân loại {0} hiện ở form Thêm / Sửa mặt hàng và bộ lọc Kho. Nhóm có khóa dùng để lọc theo loại việc nên không đổi tên hay xóa.'.trf([label])),
+        if (groups.isEmpty) _empty(context, 'Chưa có nhóm nào.'.tr),
+        for (final g in groups)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            leading: Icon(g.system ? Icons.lock_outline_rounded : Icons.folder_outlined),
+            title: Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: Text(g.system
+                ? '{0} mặt hàng · dùng để lọc theo loại việc'.trf([g.count])
+                : '{0} mặt hàng'.trf([g.count])),
+            trailing: g.system
+                ? null
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'Sửa tên'.tr,
+                        icon: const Icon(Icons.edit_outlined),
+                        onPressed: () => _rename(g),
+                      ),
+                      IconButton(
+                        tooltip: 'Xóa'.tr,
+                        icon: const Icon(Icons.delete_outline_rounded),
+                        onPressed: () => _delete(g),
+                      ),
+                    ],
+                  ),
+          ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _add,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: InputDecoration(
+                    isDense: true, hintText: 'Thêm nhóm {0} mới'.trf([label])),
+                onSubmitted: (_) => _addGroup(),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Thêm nhóm'.tr,
+              icon: const Icon(Icons.add_rounded),
+              onPressed: _addGroup,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+// ==================================================================== CSV
+
+class CsvSettingsSection extends ConsumerWidget {
+  const CsvSettingsSection({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _sub(context,
+              'Chọn các bảng số liệu (tổng kết, mùa, ca & công, kho) rồi xuất ra file CSV.'.tr),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton.tonalIcon(
+              onPressed: () => showCsvExportDialog(context, ref),
+              icon: const Icon(Icons.table_chart_outlined),
+              label: Text('Chọn và xuất CSV'.tr),
+            ),
+          ),
+        ],
+      );
+}

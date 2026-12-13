@@ -1,0 +1,404 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/layout/breakpoints.dart';
+import '../../state/navigation/bars_visibility.dart';
+import '../../state/settings/app_settings.dart';
+import 'function_strip.dart';
+import 'glass.dart';
+
+/// Thanh co / giãn theo chiều cao (trượt lên hoặc xuống).
+class BarCollapse extends StatefulWidget {
+  const BarCollapse({
+    super.key,
+    required this.visible,
+    required this.fromTop,
+    required this.child,
+    this.drag,
+  });
+
+  final ValueListenable<bool> visible;
+
+  /// Tiến độ kéo tay (xem [barsDragProvider]); khác null thì thanh đi theo ngón tay.
+  final ValueListenable<double?>? drag;
+  final bool fromTop;
+  final Widget child;
+
+  @override
+  State<BarCollapse> createState() => _BarCollapseState();
+}
+
+class _BarCollapseState extends State<BarCollapse>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 200),
+    value: widget.visible.value ? 1 : 0,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    widget.visible.addListener(_sync);
+    widget.drag?.addListener(_onDrag);
+  }
+
+  void _onDrag() {
+    final d = widget.drag?.value;
+    if (d == null) {
+      _sync();
+    } else {
+      _c.value = d;
+    }
+  }
+
+  @override
+  void didUpdateWidget(BarCollapse old) {
+    super.didUpdateWidget(old);
+    if (old.visible != widget.visible) {
+      old.visible.removeListener(_sync);
+      widget.visible.addListener(_sync);
+      _sync();
+    }
+  }
+
+  void _sync() => widget.visible.value ? _c.forward() : _c.reverse();
+
+  @override
+  void dispose() {
+    widget.visible.removeListener(_sync);
+    widget.drag?.removeListener(_onDrag);
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (context, child) {
+        final t = Curves.easeOutCubic.transform(_c.value);
+        // Hiện đủ thì không cắt: quầng sáng của thanh không bị cắt thành dải cứng.
+        return ClipRect(
+          clipBehavior: t >= 0.999 ? Clip.none : Clip.hardEdge,
+          child: Align(
+            alignment:
+                widget.fromTop ? Alignment.bottomCenter : Alignment.topCenter,
+            heightFactor: t,
+            // Ẩn hẳn: bỏ khỏi cây truy cập / hit-test.
+            child: Offstage(offstage: _c.value == 0, child: child),
+          ),
+        );
+      },
+      child: widget.child,
+    );
+  }
+}
+
+/// Thanh lọc nằm dưới thanh chức năng: tự thu gọn khi cuộn xuống (điện thoại,
+/// khi bật "Ẩn thanh khi cuộn xuống"), hiện lại khi cuộn lên.
+class AutoHideBar extends ConsumerWidget {
+  const AutoHideBar({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final enabled = ref.watch(appSettingsProvider.select((s) => s.autoHideBars)) &&
+        !context.isWide;
+    if (!enabled) return child;
+    return BarCollapse(
+      visible: ref.watch(barsVisibleProvider),
+      drag: ref.watch(barsDragProvider),
+      fromTop: true,
+      child: child,
+    );
+  }
+}
+
+/// Bố cục trang có thanh chức năng (Tuần / Tháng / Ca làm…; Phân thuốc / Vật
+/// tư…) và thanh lọc đi kèm (kỳ ngày tháng, phân loại).
+///
+/// - Điện thoại, thanh chức năng ở DƯỚI: các thanh nổi phía trên thanh điều
+///   hướng, đè lên nội dung. Nội dung được chừa đệm đáy đúng bằng chiều cao
+///   các thanh (qua MediaQuery) nên kéo hết trang thì không bị che, không để
+///   hở. Cuộn xuống thanh trượt xuống và mờ đi mà KHÔNG đổi kích thước vùng
+///   nội dung → hết giật khi kéo nhanh tới cuối trang.
+/// - Thanh chức năng ở TRÊN và màn rộng: xếp cột như cũ (thanh lọc thu gọn
+///   khi cuộn xuống ở điện thoại).
+class FunctionBarLayout extends ConsumerWidget {
+  const FunctionBarLayout({
+    super.key,
+    this.bar,
+    this.filter,
+    this.barActions,
+    this.filterActions,
+    required this.child,
+  });
+
+  final Widget? bar;
+  final Widget? filter;
+
+  /// Màn hình lớn (bật cột icon): nút hiện thẳng thay cho popup.
+  final List<StripAction>? barActions;
+  final List<StripAction>? filterActions;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bottom = ref.watch(appSettingsProvider.select((s) => s.tabBarPos)) ==
+            TabBarPos.bottom;
+    final dual = Breakpoints.isDual(MediaQuery.sizeOf(context));
+    final barW = bar == null
+        ? null
+        : Padding(
+            padding:
+                EdgeInsets.fromLTRB(dual ? 8 : 16, 4, dual ? 8 : 16, bottom ? 10 : 8),
+            child: bar,
+          );
+    // Điện thoại xoay ngang: thanh chức năng gom thành một cột nút icon nhỏ ở
+    // góc trái, chia theo cụm; nội dung bên phải rộng hết cỡ.
+    final size = MediaQuery.sizeOf(context);
+    final iconWide = Breakpoints.isWide(size) &&
+        ref.watch(appSettingsProvider.select((s) => s.iconStripWide));
+    if (dual || iconWide) {
+      // Cột icon nằm cùng phía thanh điều hướng.
+      final side = ref.watch(appSettingsProvider.select((s) => s.navSide));
+      final onLeft = Breakpoints.navOnLeft(size, side == NavSide.left);
+      final strip = FunctionStrip(
+        bar: bar,
+        filter: filter,
+        barActions: dual ? null : barActions,
+        filterActions: dual ? null : filterActions,
+        onLeft: onLeft,
+      );
+      // Có khung Master–Detail: cột icon ra mép ngoài cùng (sát thanh điều hướng).
+      final slot = StripSlot.maybeOf(context);
+      if (slot != null) {
+        return StripPublisher(
+            notifier: slot, strip: strip, onLeft: onLeft, child: child);
+      }
+      return Row(children: [
+        if (onLeft) strip,
+        Expanded(child: child),
+        if (!onLeft) strip,
+      ]);
+    }
+    if (bottom) {
+      final hideEnabled =
+          ref.watch(appSettingsProvider.select((s) => s.autoHideBars));
+      return _BottomOverlay(
+        visible: ref.watch(barsVisibleProvider),
+        drag: ref.watch(barsDragProvider),
+        hideEnabled: hideEnabled,
+        bars: [if (filter != null) filter!, if (barW != null) barW],
+        child: child,
+      );
+    }
+    final filterW = filter == null ? null : AutoHideBar(child: filter!);
+    if (Breakpoints.isDual(MediaQuery.sizeOf(context))) {
+      return Column(children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (barW != null) Expanded(child: barW),
+            if (filterW != null) Expanded(child: filterW),
+          ],
+        ),
+        Expanded(child: child),
+      ]);
+    }
+    return Column(children: [
+      if (barW != null) AutoHideBar(child: barW),
+      if (filterW != null) filterW,
+      Expanded(child: child),
+    ]);
+  }
+}
+
+/// Thanh nổi ở đáy (trên thanh điều hướng) + nội dung có đệm đáy.
+class _BottomOverlay extends StatefulWidget {
+  const _BottomOverlay({
+    required this.visible,
+    required this.drag,
+    required this.hideEnabled,
+    required this.bars,
+    required this.child,
+  });
+
+  final ValueListenable<bool> visible;
+  final ValueListenable<double?> drag;
+  final bool hideEnabled;
+  final List<Widget> bars;
+  final Widget child;
+
+  @override
+  State<_BottomOverlay> createState() => _BottomOverlayState();
+}
+
+class _BottomOverlayState extends State<_BottomOverlay>
+    with SingleTickerProviderStateMixin {
+  final GlobalKey _barsKey = GlobalKey(debugLabel: 'function-bars');
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 220),
+    value: 1,
+  );
+
+  /// Chiều cao các thanh (đo sau khung hình); ước lượng ban đầu.
+  double _h = 96;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.visible.addListener(_sync);
+    widget.drag.addListener(_onDrag);
+  }
+
+  void _onDrag() {
+    final d = widget.drag.value;
+    if (d == null) {
+      _sync();
+    } else if (widget.hideEnabled) {
+      _c.value = d;
+    }
+  }
+
+  @override
+  void didUpdateWidget(_BottomOverlay old) {
+    super.didUpdateWidget(old);
+    if (old.visible != widget.visible) {
+      old.visible.removeListener(_sync);
+      widget.visible.addListener(_sync);
+    }
+    _sync();
+  }
+
+  void _sync() {
+    final show = !widget.hideEnabled || widget.visible.value;
+    if (mounted) setState(() {});
+    // Hiện chậm (kéo ngược lên), ẩn nhanh.
+    show
+        ? _c.animateTo(1, duration: const Duration(milliseconds: 700))
+        : _c.animateTo(0, duration: const Duration(milliseconds: 200));
+  }
+
+  @override
+  void dispose() {
+    widget.visible.removeListener(_sync);
+    widget.drag.removeListener(_onDrag);
+    _c.dispose();
+    super.dispose();
+  }
+
+  /// Màn rộng: các thanh nằm trong một khung bo tròn nổi có nền (không dải kéo suốt bề ngang), không đè lên ảnh khó nhìn.
+  Widget _wrap(BuildContext context, Widget inner) =>
+      Breakpoints.isWide(MediaQuery.sizeOf(context))
+          ? KeyedSubtree(
+              key: _barsKey,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                child: Material(
+                  color: Theme.of(context)
+                      .colorScheme
+                      .surfaceContainer
+                      .withValues(alpha: 0.94),
+                  elevation: 3,
+                  shadowColor: Colors.black38,
+                  borderRadius: BorderRadius.circular(24),
+                  clipBehavior: Clip.antiAlias,
+                  child: inner,
+                ),
+              ))
+          : GlassBar(key: _barsKey, child: inner);
+
+  void _measure() {
+    final box = _barsKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return;
+    final h = box.size.height;
+    if ((h - _h).abs() > 0.5 && mounted) setState(() => _h = h);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+    final mq = MediaQuery.of(context);
+    // Bàn phím mở: các thanh nhường chỗ (ô nhập nằm ngay trên bàn phím).
+    final keyboard = mq.viewInsets.bottom > 0;
+    // Đệm đáy cố định (không đổi khi thanh ẩn/hiện) → trang không giật, không dựng lại.
+    // Chỉ đổi một lần khi thanh ẩn/hiện (không theo từng khung hình). Đang ẩn:
+    // chỉ chừa phần của thanh điều hướng (nếu còn), nội dung xuống sát đáy.
+    final hidden = widget.hideEnabled && !widget.visible.value;
+    final reserve = keyboard ? 0.0 : (hidden ? mq.padding.bottom : _h);
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: MediaQuery(
+            data: mq.copyWith(
+              // _h đã gồm vùng thanh điều hướng phía dưới.
+              padding: mq.padding.copyWith(bottom: reserve),
+            ),
+            child: widget.child,
+          ),
+        ),
+        if (!keyboard)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: AnimatedBuilder(
+              animation: _c,
+              builder: (context, child) {
+                final t = Curves.easeOutCubic.transform(_c.value);
+                return IgnorePointer(
+                  ignoring: t < 0.05,
+                  child: Opacity(
+                    opacity: t,
+                    child: Transform.translate(
+                      offset: Offset(0, (1 - t) * _h),
+                      child: child,
+                    ),
+                  ),
+                );
+              },
+              child: _wrap(
+                context,
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: 6),
+                    // Điện thoại xoay ngang: thanh chức năng chia ra hai bên.
+                    if (Breakpoints.isDual(MediaQuery.sizeOf(context)))
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          // Thanh lọc rộng hơn thanh chức năng.
+                          for (final (i, b) in widget.bars.indexed)
+                            Expanded(
+                                flex: widget.bars.length == 2 ? (i == 0 ? 3 : 2) : 1,
+                                child: b),
+                        ],
+                      )
+                    else
+                      ...widget.bars,
+                    // Nền fade kéo xuống tận đáy màn hình, sau thanh điều hướng.
+                    SizedBox(height: mq.padding.bottom),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+
+
+
+
+
+
+
