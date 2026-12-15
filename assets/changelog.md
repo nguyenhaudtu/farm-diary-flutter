@@ -1,3 +1,8 @@
+## 2.22.1 (68)
+- Ô "Nhập để tìm" trong Cài đặt: chữ nằm sát lề trái, giữa theo chiều dọc.
+- Nút tìm kiếm ở Kho trượt nhẹ xuống cuối trang thay vì biến mất rồi hiện lại.
+- Kéo tới cuối trang: khoảng đệm đáy chạy cùng nhịp với thanh ẩn/hiện nên hết giật đầu trang.
+- Nút + thêm mục Mẫu: chọn ca mẫu đã lưu để thêm ca nhanh.
 ## 2.22.0 (67)
 - Gọn lại: thanh điều hướng còn 4 tab Hôm nay · Nhật ký · Kho · Thống kê. Thư viện ảnh nằm trong Kho (Phân thuốc / Vật tư / Thư viện); Tiền nằm trong Thống kê (Tiền / Việc / Tổng chi / Tổng kết).
 - Bỏ Hoàn tác / Làm lại. Mọi nút Xóa đều hỏi lại trước khi xóa.

@@ -265,11 +265,6 @@ class _BottomOverlayState extends State<_BottomOverlay>
   late final Animation<Offset> _slide =
       Tween(begin: const Offset(0, 1), end: Offset.zero).animate(_t);
 
-  /// Đệm đáy cho nội dung theo trạng thái ĐÃ XONG của thanh: hiện thì đổi
-  /// ngay (nội dung không bị che), ẩn thì đổi khi thanh trượt xong — trang
-  /// không phải xếp lại giữa chừng hiệu ứng.
-  bool _reserveShown = true;
-
   /// Chiều cao các thanh (đo sau khung hình); ước lượng ban đầu.
   double _h = 96;
 
@@ -301,15 +296,7 @@ class _BottomOverlayState extends State<_BottomOverlay>
 
   void _sync() {
     final show = !widget.hideEnabled || widget.visible.value;
-    if (show) _setReserve(true);
-    _c.animateTo(show ? 1 : 0).whenCompleteOrCancel(() {
-      if (!show && _c.value == 0) _setReserve(false);
-    });
-  }
-
-  void _setReserve(bool shown) {
-    if (shown == _reserveShown || !mounted) return;
-    setState(() => _reserveShown = shown);
+    _c.animateTo(show ? 1 : 0);
   }
 
   @override
@@ -357,16 +344,28 @@ class _BottomOverlayState extends State<_BottomOverlay>
     // Đệm đáy cố định (không đổi khi thanh ẩn/hiện) → trang không giật, không dựng lại.
     // Chỉ đổi một lần khi thanh ẩn/hiện (không theo từng khung hình). Đang ẩn:
     // chỉ chừa phần của thanh điều hướng (nếu còn), nội dung xuống sát đáy.
-    final hidden = widget.hideEnabled && !_reserveShown;
-    final reserve = keyboard ? 0.0 : (hidden ? mq.padding.bottom : _h);
+    final bottomSafe = mq.padding.bottom;
     return Stack(
       children: [
         Positioned.fill(
-          child: MediaQuery(
-            data: mq.copyWith(
-              // _h đã gồm vùng thanh điều hướng phía dưới.
-              padding: mq.padding.copyWith(bottom: reserve),
-            ),
+          // Đệm đáy chạy cùng nhịp với thanh (ẩn → xuống sát đáy, hiện → chừa
+          // chỗ), nên trang trượt mượt thay vì nhảy một phát ở cuối.
+          child: AnimatedBuilder(
+            animation: _t,
+            builder: (context, child) {
+              final reserve = keyboard
+                  ? 0.0
+                  : (widget.hideEnabled
+                      ? bottomSafe + (_h - bottomSafe) * _t.value
+                      : _h);
+              return MediaQuery(
+                data: mq.copyWith(
+                  // _h đã gồm vùng thanh điều hướng phía dưới.
+                  padding: mq.padding.copyWith(bottom: reserve),
+                ),
+                child: child!,
+              );
+            },
             child: widget.child,
           ),
         ),

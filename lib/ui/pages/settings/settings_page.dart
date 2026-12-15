@@ -153,7 +153,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   Widget _bottomBar() =>
       ToolPopupScope.compactOf(context) ? const SizedBox.shrink() : _fullBottomBar();
 
-  /// Ô tìm kiếm gọn: chữ gợi ý ở giữa, cao bằng thanh tab con của các trang.
+  /// Ô tìm kiếm gọn: chữ gợi ý sát lề trái, giữa theo chiều dọc, cao bằng thanh tab con của các trang.
   /// Có chữ thì hiện nút xóa ở cuối.
   Widget _searchField({bool autofocus = false}) => NavPillSurface(
         child: SizedBox(
@@ -165,16 +165,16 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               autofocus: autofocus,
               onChanged: _onQuery,
               textInputAction: TextInputAction.search,
-              textAlign: TextAlign.center,
+              // Lấp đầy chiều cao ô để chữ nằm giữa theo chiều dọc; lề trái 16.
+              expands: true,
+              maxLines: null,
+              minLines: null,
               textAlignVertical: TextAlignVertical.center,
               decoration: InputDecoration(
                 isDense: true,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                 hintText: 'Nhập để tìm'.tr,
                 hintMaxLines: 1,
-                // Cân hai bên để chữ nằm đúng giữa khi có nút xóa.
-                prefixIcon:
-                    v.text.isEmpty ? null : const SizedBox(width: 40),
                 suffixIcon: v.text.isEmpty
                     ? null
                     : IconButton(

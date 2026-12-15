@@ -26,6 +26,9 @@ enum QuickAddAction {
   supply('Vật tư', Icons.handyman_outlined),
   pesticide('Phân thuốc', Icons.water_drop_outlined),
   cloneShift('Nhân bản ca', Icons.copy_all_rounded),
+
+  /// Thêm ca từ một ca mẫu đã lưu (Chi tiết ca › Lưu mẫu).
+  template('Mẫu', Icons.bookmark_added_outlined),
   addShift('Thêm ca', Icons.add_task_rounded),
 
   /// Chỉ hiện trong menu giữ nút + ở Thống kê › Tổng chi.
@@ -88,10 +91,16 @@ Future<void> performQuickAdd(
     await addRecipe(context, ref);
     return;
   }
-  if (a == QuickAddAction.addShift || a == QuickAddAction.cloneShift) {
-    final id = a == QuickAddAction.addShift
-        ? await addShift(context, ref)
-        : await cloneShiftFlow(context, ref);
+  if (a == QuickAddAction.addShift ||
+      a == QuickAddAction.cloneShift ||
+      a == QuickAddAction.template) {
+    final String? id;
+    if (a == QuickAddAction.addShift) {
+      id = await addShift(context, ref);
+    } else {
+      id = await cloneShiftFlow(context, ref,
+          templates: a == QuickAddAction.template);
+    }
     if (id == null || !live().mounted) return;
     // Thêm xong → sang Nhật ký và mở chi tiết ca mới.
     container.read(navControllerProvider).goTo(AppTab.diary);

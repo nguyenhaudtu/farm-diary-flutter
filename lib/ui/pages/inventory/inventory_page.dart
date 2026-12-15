@@ -188,7 +188,10 @@ class _InventoryPageState extends ConsumerState<InventoryPage>
             // Nút "lên đầu trang" hiện thì nút tìm kiếm nằm cao hơn nó.
             ValueListenableBuilder<bool>(
               valueListenable: ref.read(scrollTopShownProvider),
-              builder: (context, topShown, child) => Positioned(
+              // Trượt mượt khi thanh ẩn / hiện hoặc nút lên đầu trang xuất hiện.
+              builder: (context, topShown, child) => AnimatedPositioned(
+                duration: barSlideDuration,
+                curve: Curves.easeOutCubic,
                 left: fabOnLeft(context, ref) ? 16 : null,
                 right: fabOnLeft(context, ref) ? null : 16,
                 bottom: MediaQuery.paddingOf(context).bottom +

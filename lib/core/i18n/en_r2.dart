@@ -764,6 +764,7 @@ const Map<String, String> enR2 = {
   'Xem mã QR ủng hộ': 'Show donation QR code',
   'Ủng hộ tác giả': 'Support the author',
   // 2.22.0
+  'Mẫu': 'Template',
   'Việc gần nhất': 'Recent work',
   'Dòng thời gian': 'Timeline',
   'Theo mốc': 'By milestone',

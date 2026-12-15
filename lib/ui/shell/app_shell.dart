@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 import '../widgets/sync_dot.dart';
 import 'package:flutter/services.dart';
@@ -58,7 +56,6 @@ class _AppShellState extends ConsumerState<AppShell> {
     // Chuyển tab → thoát chế độ chỉnh bố cục của trang cũ, hiện lại thanh.
     _nav = ref.read(navControllerProvider)
       ..currentIndex.addListener(_onTabChanged);
-    _barsVisible.addListener(_onBarsVisible);
   }
 
   late final NavController _nav;
@@ -67,22 +64,6 @@ class _AppShellState extends ConsumerState<AppShell> {
   /// Thanh lọc đang hiện (thu gọn khi cuộn xuống); các thanh lọc trong trang nghe.
   late final ValueNotifier<bool> _barsVisible = ref.read(barsVisibleProvider);
   late final ValueNotifier<double?> _drag = ref.read(barsDragProvider);
-
-  /// Đệm đáy theo trạng thái ĐÃ XONG của thanh điều hướng: hiện thì đổi ngay,
-  /// ẩn thì đổi khi thanh trượt xong → trang không xếp lại giữa hiệu ứng.
-  final ValueNotifier<bool> _reserveVisible = ValueNotifier(true);
-  Timer? _reserveTimer;
-
-  void _onBarsVisible() {
-    _reserveTimer?.cancel();
-    if (_barsVisible.value) {
-      _reserveVisible.value = true;
-    } else {
-      _reserveTimer = Timer(barSlideDuration, () {
-        if (mounted && !_barsVisible.value) _reserveVisible.value = false;
-      });
-    }
-  }
 
   /// Đã cuộn tới cuối trang (hiện nút lên đầu trang) + vị trí cuộn đang xem.
   final ValueNotifier<bool> _atEnd = ValueNotifier(false);
@@ -111,9 +92,6 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   void dispose() {
     _nav.currentIndex.removeListener(_onTabChanged);
-    _barsVisible.removeListener(_onBarsVisible);
-    _reserveTimer?.cancel();
-    _reserveVisible.dispose();
     super.dispose();
   }
 
@@ -388,40 +366,47 @@ class _AppShellState extends ConsumerState<AppShell> {
       final mq = MediaQuery.of(context);
       final keyboard = mq.viewInsets.bottom > 0;
       return ValueListenableBuilder<bool>(
-        valueListenable: _reserveVisible,
+        valueListenable: _barsVisible,
         builder: (context, visible, _) {
           // Thanh điều hướng đã ẩn (cuộn xuống) → nội dung xuống sát đáy, chừa 12 px.
           final navHidden = hideNav && !visible && !wide;
-          final reserve = keyboard
+          final target = keyboard
               ? 0.0
               : (navHidden ? 12.0 : 78.0 + mq.padding.bottom);
           final showTop = _atEndFor(visible, nav.currentTab);
           _tab = nav.currentTab;
           _topEnabled = scrollTopBtn;
           WidgetsBinding.instance.addPostFrameCallback((_) => _syncTopShown());
-          return Stack(
-            // Không cắt quầng sáng của thanh tab / nút + (hết dải nền cứng phía trên).
-            clipBehavior: Clip.none,
-            children: [
-              Positioned.fill(
-                child: MediaQuery(
-                  data: mq.copyWith(
-                    padding: mq.padding.copyWith(
-                        bottom: keyboard ? 0 : reserve),
+          // Đệm đáy trượt mượt tới giá trị mới (không nhảy một phát khi thanh
+          // ẩn / hiện → trang không giật ở cuối).
+          return TweenAnimationBuilder<double>(
+            tween: Tween(end: target),
+            duration: keyboard ? Duration.zero : barSlideDuration,
+            curve: Curves.easeOutCubic,
+            builder: (context, reserve, _) => Stack(
+              // Không cắt quầng sáng của thanh tab / nút + (hết dải nền cứng phía trên).
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fill(
+                  child: MediaQuery(
+                    data: mq.copyWith(
+                      padding: mq.padding
+                          .copyWith(bottom: keyboard ? 0 : reserve),
+                    ),
+                    child: body,
                   ),
-                  child: body,
                 ),
-              ),
-              if (bar != null && !keyboard)
-                Positioned(left: 0, right: 0, bottom: 0, child: bar),
-              if (scrollTopBtn && !keyboard)
-                Positioned(
-                  right: 16,
-                  // Sát dưới; chỉ hiện khi không còn thanh chức năng.
-                  bottom: reserve,
-                  child: _topFab(showTop),
-                ),
-            ],
+                if (bar != null && !keyboard)
+                  Positioned(left: 0, right: 0, bottom: 0, child: bar),
+                if (scrollTopBtn && !keyboard)
+                  Positioned(
+                    right: 16,
+                    // Sát dưới; chỉ hiện khi không còn thanh chức năng.
+                    bottom: reserve,
+                    child: _topFab(showTop),
+                  ),
+              ],
+            ),
           );
         },
       );
