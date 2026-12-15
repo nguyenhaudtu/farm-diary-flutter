@@ -179,7 +179,7 @@ class StockItemDetail extends ConsumerWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Xóa phiếu {0}?'.trf([m.type.label.toLowerCase()])),
-        content: Text('{0} · {1}{2}. Tồn và giá BQ tính lại. Có thể Hoàn tác.'.trf([VnFormat.date(m.date), _sign(m.type, m.qty), VnFormat.number(m.qty.abs())])),
+        content: Text('{0} · {1}{2}. Tồn và giá BQ tính lại. Không hoàn tác được.'.trf([VnFormat.date(m.date), _sign(m.type, m.qty), VnFormat.number(m.qty.abs())])),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -194,7 +194,7 @@ class StockItemDetail extends ConsumerWidget {
     );
     if (!(ok ?? false)) return;
     await ref.read(stockRepositoryProvider).deleteMove(m.id);
-    showUndoToast(messenger, ref.read(undoRepositoryProvider), 'Đã xóa phiếu'.tr);
+    showToast(messenger, 'Đã xóa phiếu'.tr);
   }
 
   static String _sign(StockMoveType t, double q) => switch (t) {

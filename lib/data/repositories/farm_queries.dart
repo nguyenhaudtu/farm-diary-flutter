@@ -13,7 +13,7 @@ import '../../domain/models/stock_item.dart';
 import '../local/app_database.dart';
 
 /// Truy vấn chỉ-đọc cho giao diện: stream từ Drift → model domain.
-/// Mọi stream tự phát lại khi bảng liên quan thay đổi (kể cả Hoàn tác).
+/// Mọi stream tự phát lại khi bảng liên quan thay đổi.
 /// Bỏ qua hàng đã xóa mềm.
 class FarmQueries {
   FarmQueries(this.db);

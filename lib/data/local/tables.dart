@@ -7,10 +7,10 @@
 // gửi lên Sheets.
 //
 // Bảng cục bộ: plot_tree_groups (số cây theo tuổi), outbox (hàng đợi đồng
-// bộ), undo_steps / undo_entries (Hoàn tác).
+// bộ).
 //
 // Quy ước:
-// - Khóa chính TEXT `id` sinh ở máy. KHÔNG dùng khóa ngoại: Hoàn tác khôi
+// - Khóa chính TEXT `id` sinh ở máy. KHÔNG dùng khóa ngoại: đồng bộ khôi
 //   phục từng hàng bằng INSERT OR REPLACE; toàn vẹn do repository đảm bảo.
 // - Ngày theo lịch lưu ở 00:00 giờ địa phương (+7); tầng đồng bộ đổi sang
 //   `YYYY-MM-DD`.
@@ -56,6 +56,10 @@ class Plots extends Table with HasId, Synced {
   RealColumn get areaHa => real().nullable()();
   IntColumn get treeCount => integer().nullable()();
   TextColumn get note => text().nullable()();
+
+  /// Sơ đồ hàng (JSON `[{"n": số cây, "y": năm trồng?}]`, xem `PlotRows`);
+  /// có hàng thì [treeCount] = tổng các hàng.
+  TextColumn get treeRows => text().nullable()();
 }
 
 /// CỤC BỘ: số cây theo năm trồng trong từng lô.
@@ -340,8 +344,8 @@ class Expenses extends Table with HasId, Synced {
 /// CỤC BỘ: dữ liệu ảnh đã nén (JPEG cạnh dài ≤ 1280 px + ảnh nhỏ 320 px).
 /// Bản ghi ảnh (`{id, name, tag, shotDate, local}`) nằm trong cột `images`
 /// của mặt hàng / ca; `local` = id ở bảng này. Đẩy lên Drive ở giai đoạn
-/// đồng bộ (`uploadedAt`, `driveId`). Không tham gia Hoàn tác: Hoàn tác chỉ
-/// gỡ/khôi phục bản ghi trong `images`, dữ liệu ảnh giữ nguyên.
+/// đồng bộ (`uploadedAt`, `driveId`). Gỡ ảnh chỉ bỏ bản ghi trong
+/// `images`, dữ liệu ảnh giữ nguyên trên máy.
 @DataClassName('ImageBlobRow')
 class ImageBlobs extends Table with HasId {
   BlobColumn get full => blob()();
@@ -370,27 +374,3 @@ class Outbox extends Table {
       ];
 }
 
-// ============================================================ Hoàn tác
-
-/// Một bước Hoàn tác = một thao tác lưu.
-@DataClassName('UndoStepRow')
-class UndoSteps extends Table {
-  IntColumn get id => integer().autoIncrement()();
-  TextColumn get label => text()();
-  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
-
-  /// Đã hoàn tác (nằm trong ngăn Làm lại).
-  BoolColumn get undone => boolean().withDefault(const Constant(false))();
-}
-
-/// Ảnh chụp hàng trước/sau trong một bước (JSON giá trị cột thô của SQLite).
-@DataClassName('UndoEntryRow')
-@TableIndex(name: 'idx_undo_entries_step', columns: {#stepId})
-class UndoEntries extends Table {
-  IntColumn get id => integer().autoIncrement()();
-  IntColumn get stepId => integer()();
-  TextColumn get targetTable => text()();
-  TextColumn get rowKey => text()();
-  TextColumn get beforeJson => text().nullable()();
-  TextColumn get afterJson => text().nullable()();
-}

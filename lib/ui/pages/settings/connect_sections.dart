@@ -341,7 +341,7 @@ class _SheetsSectionState extends ConsumerState<SheetsSection> {
       title: 'Ngắt kết nối và xóa dữ liệu máy này?'.tr,
       lines: [
         'Xóa địa chỉ Web App và mã khóa: máy này thôi đồng bộ.'.tr,
-        'Xóa toàn bộ dữ liệu TRÊN MÁY NÀY: {0} ca làm, {1} mặt hàng kho, {2} ảnh, lịch sử Hoàn tác, cài đặt vườn ({3} bản ghi).'
+        'Xóa toàn bộ dữ liệu TRÊN MÁY NÀY: {0} ca làm, {1} mặt hàng kho, {2} ảnh, cài đặt vườn ({3} bản ghi).'
             .trf([p.shifts, p.items, p.images, p.rows]),
         if (p.pending > 0)
           '{0} thay đổi CHƯA đẩy lên Sheet sẽ MẤT VĨNH VIỄN. Muốn giữ thì bấm Hủy, rồi Lưu & đồng bộ trước.'
@@ -450,7 +450,7 @@ class WeatherSection extends ConsumerWidget {
         if (loc == null || !loc.declared)
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: Icon(Icons.place_outlined),
+            leading: const Icon(Icons.place_outlined),
             title: Text('Chưa nhập tọa độ vườn'.tr),
             subtitle: Text('Vào tab Vườn → Vị trí vườn để nhập.'.tr),
           )
@@ -632,11 +632,11 @@ class _ImagesSectionState extends ConsumerState<ImagesSection> {
             ButtonSegment(
                 value: 'local',
                 label: segLabel('Lưu về máy'.tr),
-                icon: segNarrow(context) ? null : Icon(Icons.download_done_rounded)),
+                icon: segNarrow(context) ? null : const Icon(Icons.download_done_rounded)),
             ButtonSegment(
                 value: 'online',
                 label: segLabel('Xem online'.tr),
-                icon: segNarrow(context) ? null : Icon(Icons.cloud_outlined)),
+                icon: segNarrow(context) ? null : const Icon(Icons.cloud_outlined)),
           ],
           selected: {mode},
           showSelectedIcon: false,
@@ -787,7 +787,7 @@ class _BackupSectionState extends ConsumerState<BackupSection> {
       builder: (ctx) => AlertDialog(
         title: Text('Khôi phục từ bản sao lưu?'.tr),
         content: Text(
-            'Bản sao lưu{0} có {1} bản ghi. Toàn bộ dữ liệu hiện có trên máy sẽ bị thay thế và Hoàn tác bị xóa.'.trf([info.createdAt == null ? '' : ' ngày {0}'.trf([_when(info.createdAt)]), info.rows])),
+            'Bản sao lưu{0} có {1} bản ghi. Toàn bộ dữ liệu hiện có trên máy sẽ bị thay thế.'.trf([info.createdAt == null ? '' : ' ngày {0}'.trf([_when(info.createdAt)]), info.rows])),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
@@ -1149,7 +1149,7 @@ class _DevicesSectionState extends ConsumerState<DevicesSection> {
       lines: [
         'Lần tới máy "{0}" mở app và đồng bộ, máy đó sẽ đẩy nốt thay đổi chưa đồng bộ lên Sheet.'
             .trf([d.name]),
-        'Sau đó XÓA SẠCH mọi dữ liệu trên máy đó: ca làm, kho, chi phí, ảnh, lịch sử Hoàn tác, địa chỉ Web App và mã khóa. Máy đó bị ngắt kết nối khỏi Google Sheets.'
+        'Sau đó XÓA SẠCH mọi dữ liệu trên máy đó: ca làm, kho, chi phí, ảnh, địa chỉ Web App và mã khóa. Máy đó bị ngắt kết nối khỏi Google Sheets.'
             .tr,
         'Google Sheets, Drive và các máy khác không bị ảnh hưởng.'.tr,
         'Máy đó đang tắt hoặc mất mạng thì lệnh chờ tới khi máy kết nối lại; trước lúc đó có thể Hủy lệnh xóa.'

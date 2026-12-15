@@ -5,6 +5,7 @@ import '../../../core/format/vn_format.dart';
 import '../../../data/local/app_database.dart';
 import '../../../data/repositories/garden_repository.dart';
 import '../../../state/db_providers.dart';
+import '../../../domain/services/plot_rows.dart';
 import '../../forms/form_kit.dart';
 import '../../../core/i18n/i18n.dart';
 
@@ -82,6 +83,7 @@ class _PlotFormState extends ConsumerState<_PlotForm> {
   late final _trees =
       TextEditingController(text: widget.plot?.treeCount?.toString());
   late final _note = TextEditingController(text: widget.plot?.note);
+  late List<PlotRowSpec> _rows = PlotRows.decode(widget.plot?.treeRows);
   String? _error;
   bool _saving = false;
 
@@ -101,7 +103,6 @@ class _PlotFormState extends ConsumerState<_PlotForm> {
     });
     final messenger = ScaffoldMessenger.of(context);
     final nav = Navigator.of(context);
-    final undo = ref.read(undoRepositoryProvider);
     try {
       await ref.read(gardenRepositoryProvider).savePlot(
             id: widget.plot?.id,
@@ -109,10 +110,11 @@ class _PlotFormState extends ConsumerState<_PlotForm> {
             areaHa: parseQty(_area.text),
             treeCount: int.tryParse(_trees.text.trim()),
             note: _note.text,
+            rows: _rows,
           );
       nav.pop();
-      showUndoToast(messenger, undo,
-          widget.plot == null ? 'Đã thêm lô'.tr : 'Đã lưu lô'.tr);
+      showToast(
+          messenger, widget.plot == null ? 'Đã thêm lô'.tr : 'Đã lưu lô'.tr);
     } on GardenException catch (e) {
       if (mounted) {
         setState(() {
@@ -149,14 +151,28 @@ class _PlotFormState extends ConsumerState<_PlotForm> {
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: TextField(
-                  controller: _trees,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                      labelText: 'Số cây'.tr, suffixText: 'cây'.tr),
-                ),
+                // Có sơ đồ hàng: số cây = tổng các hàng (không nhập tay).
+                child: _rows.isEmpty
+                    ? TextField(
+                        controller: _trees,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                            labelText: 'Số cây'.tr, suffixText: 'cây'.tr),
+                      )
+                    : InputDecorator(
+                        decoration: InputDecoration(
+                            labelText: 'Số cây'.tr,
+                            suffixText: 'cây'.tr,
+                            helperText: 'Theo sơ đồ hàng'.tr),
+                        child: Text('${PlotRows.total(_rows)}'),
+                      ),
               ),
             ],
+          ),
+          formGap,
+          PlotRowsEditor(
+            rows: _rows,
+            onChanged: (r) => setState(() => _rows = r),
           ),
           formGap,
           TextField(
@@ -178,7 +194,9 @@ Future<void> showTreeGroupForm(
 }) =>
     showFormSheet<void>(
       context,
-      title: group == null ? 'Thêm nhóm cây · {0}'.trf([plot.name]) : 'Sửa nhóm cây'.tr,
+      title: group == null
+          ? 'Thêm nhóm cây · {0}'.trf([plot.name])
+          : 'Sửa nhóm cây'.tr,
       builder: (_) => _TreeGroupForm(plot: plot, group: group),
     );
 
@@ -311,7 +329,6 @@ class _SeasonFormState extends ConsumerState<_SeasonForm> {
     });
     final messenger = ScaffoldMessenger.of(context);
     final nav = Navigator.of(context);
-    final undo = ref.read(undoRepositoryProvider);
     try {
       await ref.read(gardenRepositoryProvider).saveSeason(
             id: widget.season?.id,
@@ -321,8 +338,8 @@ class _SeasonFormState extends ConsumerState<_SeasonForm> {
             note: _note.text,
           );
       nav.pop();
-      showUndoToast(messenger, undo,
-          widget.season == null ? 'Đã thêm vụ'.tr : 'Đã lưu vụ'.tr);
+      showToast(
+          messenger, widget.season == null ? 'Đã thêm vụ'.tr : 'Đã lưu vụ'.tr);
     } on GardenException catch (e) {
       if (mounted) {
         setState(() {
@@ -407,7 +424,6 @@ class _CycleFormState extends ConsumerState<_CycleForm> {
     });
     final messenger = ScaffoldMessenger.of(context);
     final nav = Navigator.of(context);
-    final undo = ref.read(undoRepositoryProvider);
     try {
       await ref.read(gardenRepositoryProvider).saveCycle(
             id: widget.cycle?.id,
@@ -418,7 +434,7 @@ class _CycleFormState extends ConsumerState<_CycleForm> {
             note: _note.text,
           );
       nav.pop();
-      showUndoToast(messenger, undo, 'Đã lưu chu kỳ ra hoa'.tr);
+      showToast(messenger, 'Đã lưu chu kỳ ra hoa'.tr);
     } on GardenException catch (e) {
       if (mounted) {
         setState(() {
@@ -432,7 +448,8 @@ class _CycleFormState extends ConsumerState<_CycleForm> {
   @override
   Widget build(BuildContext context) {
     final plots = ref.watch(plotsStreamProvider).value ?? const <PlotRow>[];
-    final seasons = ref.watch(seasonsStreamProvider).value ?? const <SeasonRow>[];
+    final seasons =
+        ref.watch(seasonsStreamProvider).value ?? const <SeasonRow>[];
     return FormBody(
       saving: _saving,
       error: _error,
@@ -449,10 +466,12 @@ class _CycleFormState extends ConsumerState<_CycleForm> {
         ),
         formGap,
         DropdownButtonFormField<String?>(
-          initialValue: seasons.any((s) => s.id == _seasonId) ? _seasonId : null,
+          initialValue:
+              seasons.any((s) => s.id == _seasonId) ? _seasonId : null,
           decoration: InputDecoration(labelText: 'Vụ (không bắt buộc)'.tr),
           items: [
-            DropdownMenuItem<String?>(value: null, child: Text('Không chọn'.tr)),
+            DropdownMenuItem<String?>(
+                value: null, child: Text('Không chọn'.tr)),
             for (final s in seasons)
               DropdownMenuItem<String?>(value: s.id, child: Text(s.name)),
           ],
@@ -474,6 +493,187 @@ class _CycleFormState extends ConsumerState<_CycleForm> {
           minLines: 1,
           maxLines: 3,
           decoration: InputDecoration(labelText: 'Ghi chú'.tr),
+        ),
+      ],
+    );
+  }
+}
+
+// ======================================================== Sơ đồ hàng
+
+/// Sơ đồ hàng của lô: tạo nhanh "số hàng × cây mỗi hàng" (cùng năm trồng),
+/// rồi sửa từng hàng (số cây, năm trồng). Số cây theo tuổi tính từ đây.
+class PlotRowsEditor extends StatefulWidget {
+  const PlotRowsEditor(
+      {super.key, required this.rows, required this.onChanged});
+
+  final List<PlotRowSpec> rows;
+  final ValueChanged<List<PlotRowSpec>> onChanged;
+
+  @override
+  State<PlotRowsEditor> createState() => _PlotRowsEditorState();
+}
+
+class _PlotRowsEditorState extends State<PlotRowsEditor> {
+  final _count = TextEditingController();
+  final _perRow = TextEditingController();
+  final _year = TextEditingController();
+  bool _open = false;
+
+  @override
+  void dispose() {
+    _count.dispose();
+    _perRow.dispose();
+    _year.dispose();
+    super.dispose();
+  }
+
+  void _add() {
+    final n = int.tryParse(_count.text.trim()) ?? 0;
+    final per = int.tryParse(_perRow.text.trim()) ?? 0;
+    if (n <= 0 || per <= 0) return;
+    final y = int.tryParse(_year.text.trim());
+    final room = PlotRows.maxRows - widget.rows.length;
+    widget.onChanged(
+        [...widget.rows, ...PlotRows.grid(n.clamp(0, room), per, y)]);
+    _count.clear();
+    FocusManager.instance.primaryFocus?.unfocus();
+  }
+
+  Future<void> _edit(int i) async {
+    final r = widget.rows[i];
+    final count = TextEditingController(text: '${r.count}');
+    final year = TextEditingController(text: r.year?.toString() ?? '');
+    final res = await showDialog<PlotRowSpec>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Hàng {0}'.trf([i + 1])),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(
+            controller: count,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            decoration:
+                InputDecoration(labelText: 'Số cây'.tr, suffixText: 'cây'.tr),
+          ),
+          formGap,
+          TextField(
+            controller: year,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+                labelText: 'Năm trồng'.tr, hintText: 'Để trống nếu chưa rõ'.tr),
+          ),
+        ]),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: Text('Hủy'.tr)),
+          FilledButton(
+            onPressed: () {
+              final n = int.tryParse(count.text.trim()) ?? 0;
+              if (n <= 0) return;
+              Navigator.pop(
+                  ctx, PlotRowSpec(n, int.tryParse(year.text.trim())));
+            },
+            child: Text('Lưu'.tr),
+          ),
+        ],
+      ),
+    );
+    count.dispose();
+    year.dispose();
+    if (res == null) return;
+    widget.onChanged([...widget.rows]..[i] = res);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final rows = widget.rows;
+    final muted = TextStyle(color: theme.colorScheme.onSurfaceVariant);
+    final summary = rows.isEmpty
+        ? 'Chưa chia hàng — nhập Số cây ở trên.'.tr
+        : [
+            '{0} hàng · {1} cây'.trf([rows.length, PlotRows.total(rows)]),
+            for (final (y, n, _) in PlotRows.byYear(rows))
+              y == null
+                  ? '{0} hàng chưa rõ năm'.trf([n])
+                  : 'trồng {0}: {1} hàng'.trf([y, n]),
+          ].join(' · ');
+    Widget num(TextEditingController c, String label, {String? hint}) =>
+        Expanded(
+          child: TextField(
+            controller: c,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+                labelText: label, hintText: hint, isDense: true),
+          ),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.view_week_outlined),
+          title: Text('Sơ đồ hàng'.tr),
+          subtitle: Text(summary, maxLines: 2, overflow: TextOverflow.ellipsis),
+          trailing: AnimatedRotation(
+            turns: _open ? 0.5 : 0,
+            duration: const Duration(milliseconds: 200),
+            child: const Icon(Icons.expand_more_rounded),
+          ),
+          onTap: () => setState(() => _open = !_open),
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          alignment: Alignment.topCenter,
+          child: !_open
+              ? const SizedBox(width: double.infinity)
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(children: [
+                      num(_count, 'Số hàng'.tr),
+                      const SizedBox(width: 8),
+                      num(_perRow, 'Cây/hàng'.tr),
+                      const SizedBox(width: 8),
+                      num(_year, 'Năm trồng'.tr,
+                          hint: '${DateTime.now().year}'),
+                    ]),
+                    const SizedBox(height: 8),
+                    Wrap(spacing: 8, runSpacing: 4, children: [
+                      FilledButton.tonalIcon(
+                        onPressed: _add,
+                        icon: const Icon(Icons.add_rounded),
+                        label: Text('Thêm hàng'.tr),
+                      ),
+                      if (rows.isNotEmpty)
+                        TextButton.icon(
+                          onPressed: () => widget.onChanged(const []),
+                          icon: const Icon(Icons.clear_all_rounded),
+                          label: Text('Bỏ sơ đồ hàng'.tr),
+                        ),
+                    ]),
+                    for (final (i, r) in rows.indexed)
+                      ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text('Hàng {0} · {1} cây'.trf([i + 1, r.count]),
+                            maxLines: 1, overflow: TextOverflow.ellipsis),
+                        subtitle: Text(
+                            r.year == null
+                                ? 'Chưa rõ năm trồng'.tr
+                                : 'Trồng {0}'.trf([r.year]),
+                            style: muted),
+                        onTap: () => _edit(i),
+                        trailing: IconButton(
+                          tooltip: 'Xóa hàng'.tr,
+                          icon: const Icon(Icons.close_rounded, size: 20),
+                          onPressed: () =>
+                              widget.onChanged([...rows]..removeAt(i)),
+                        ),
+                      ),
+                  ],
+                ),
         ),
       ],
     );

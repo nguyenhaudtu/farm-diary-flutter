@@ -2,7 +2,7 @@ import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:farm_diary/data/local/app_database.dart';
 import 'package:farm_diary/data/repositories/guide_repository.dart';
-import 'package:farm_diary/data/repositories/undo_repository.dart';
+import 'package:farm_diary/data/repositories/db_writes.dart';
 import 'package:farm_diary/domain/models/farm_enums.dart';
 import 'package:farm_diary/domain/services/guide_rules.dart';
 import 'package:farm_diary/domain/services/today_rules.dart';
@@ -57,13 +57,13 @@ void main() {
 
   group('GuideRepository', () {
     late AppDatabase db;
-    late UndoRepository undo;
+    late DbWrites writes;
     late GuideRepository repo;
 
     setUp(() {
       db = AppDatabase(NativeDatabase.memory());
-      undo = UndoRepository(db);
-      repo = GuideRepository(db, undo);
+      writes = DbWrites(db);
+      repo = GuideRepository(db, writes);
     });
     tearDown(() => db.close());
 

@@ -6,6 +6,8 @@ import '../../core/layout/breakpoints.dart';
 import '../../state/navigation/app_tab.dart';
 import '../../state/navigation/detail_state.dart';
 import '../../state/navigation/nav_controller.dart';
+import '../../state/navigation/sub_tab_request.dart';
+import '../pages/money/money_page.dart' show moneyTabProvider;
 import '../../state/settings/view_memory.dart';
 import '../../domain/models/stock_item.dart';
 import '../details/master_detail.dart';
@@ -35,15 +37,21 @@ enum QuickAddAction {
   final IconData icon;
 
   /// Chạm nút + → mở thẳng trang thêm khi trang đang xem có đúng một việc thêm:
-  /// Nhật ký (ca), Kho › Phân thuốc / Vật tư, Tiền › Công (trả công) / Chi phí.
-  /// Còn lại (Hôm nay, Thống kê, Thư viện) → null = mở menu lớn.
-  /// [sub] = tab con đang xem của trang (Kho: 0 Phân thuốc, 1 Vật tư; Tiền:
-  /// 0 Công, 1 Chi phí).
-  static QuickAddAction? defaultFor(AppTab tab, {int sub = 0}) => switch (tab) {
+  /// Nhật ký (ca), Kho › Phân thuốc / Vật tư, Thống kê › Tiền › Công (trả
+  /// công) / Chi phí. Còn lại → null = mở menu lớn.
+  /// [sub] = tab con đang xem ([InventorySub] / [StatsSub]); [moneySub] =
+  /// Công (0) / Chi phí (1) trong Tiền.
+  static QuickAddAction? defaultFor(AppTab tab, {int sub = 0, int moneySub = 0}) =>
+      switch (tab) {
         AppTab.diary => addShift,
-        AppTab.inventory => sub == 1 ? supply : pesticide,
-        AppTab.money => sub == 1 ? expense : payWage,
-        AppTab.today || AppTab.stats || AppTab.library => null,
+        AppTab.inventory => switch (sub) {
+            InventorySub.pesticide => pesticide,
+            InventorySub.supply => supply,
+            _ => null,
+          },
+        AppTab.stats =>
+          sub == StatsSub.money ? (moneySub == 1 ? expense : payWage) : null,
+        AppTab.today => null,
       };
 }
 
@@ -98,8 +106,11 @@ Future<void> performQuickAdd(
         ? await showExpenseForm(context, ref)
         : await showPayForm(context, ref);
     if (!ok || !live().mounted) return;
-    // Lưu xong → sang Tiền, tab con đúng loại (Công / Chi phí).
-    container.read(navControllerProvider).goTo(AppTab.money);
+    // Lưu xong → sang Thống kê › Tiền, đúng Công / Chi phí.
+    container
+        .read(moneyTabProvider.notifier)
+        .set(a == QuickAddAction.expense ? 1 : 0);
+    goToSubTab(container.read, AppTab.stats, StatsSub.money);
     return;
   }
 }
@@ -292,7 +303,7 @@ class _QuickAddSheet extends StatelessWidget {
 /// Nút + tròn (điện thoại) hoặc nút "Thêm" dài (cột trái màn rộng).
 /// Chạm = thêm nhanh theo trang; nhấn giữ = menu.
 class QuickAddButton extends ConsumerWidget {
-  const QuickAddButton({super.key, this.extended = false, this.size = 58});
+  const QuickAddButton({super.key, this.extended = false, this.size = 52});
 
   final bool extended;
   final double size;
@@ -306,11 +317,12 @@ class QuickAddButton extends ConsumerWidget {
       HapticFeedback.selectionClick();
       final memory = ref.read(viewMemoryProvider);
       final sub = switch (nav.currentTab) {
-        AppTab.inventory => memory.index(ViewMemory.stockKind, 2),
-        AppTab.money => memory.index(ViewMemory.moneyTab, 2),
+        AppTab.inventory => memory.index(ViewMemory.stockKind, InventorySub.count),
+        AppTab.stats => memory.index(ViewMemory.statsTab, StatsSub.count),
         _ => 0,
       };
-      final action = QuickAddAction.defaultFor(nav.currentTab, sub: sub);
+      final action = QuickAddAction.defaultFor(nav.currentTab,
+          sub: sub, moneySub: ref.read(moneyTabProvider));
       if (action == null) {
         // Trang không có việc thêm mặc định → menu lớn.
         showQuickAddMenu(context, ref, asPopup: context.isWide);
@@ -324,7 +336,7 @@ class QuickAddButton extends ConsumerWidget {
     void onLongPress() {
       final memory = ref.read(viewMemoryProvider);
       final csv = nav.currentTab == AppTab.stats &&
-          memory.index(ViewMemory.statsTab, 3) == 1;
+          memory.index(ViewMemory.statsTab, StatsSub.count) == StatsSub.cost;
       showQuickAddMenu(context, ref, asPopup: context.isWide, includeCsv: csv);
     }
 
@@ -375,7 +387,8 @@ class QuickAddButton extends ConsumerWidget {
                       ),
                     ],
                   )
-                : Icon(Icons.add_rounded, color: scheme.onPrimary, size: 30),
+                : Icon(Icons.add_rounded,
+                    color: scheme.onPrimary, size: size * 0.5),
           ),
         ),
       ),

@@ -30,7 +30,10 @@ class FarmDiaryApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Chỉ rebuild MaterialApp khi đổi giao diện/màu, không khi đổi cài đặt khác.
     final mode = ref.watch(appSettingsProvider.select((s) => s.themeMode));
-    final seed = ref.watch(appSettingsProvider.select((s) => s.seedColor));
+    final light = ref.watch(
+        appSettingsProvider.select((s) => s.rolesFor(Brightness.light)));
+    final dark = ref
+        .watch(appSettingsProvider.select((s) => s.rolesFor(Brightness.dark)));
     final lang = ref.watch(effectiveLanguageProvider);
     // Đặt trước khi dựng: mọi .tr bên dưới đọc ngôn ngữ này.
     I18n.lang = lang;
@@ -40,8 +43,8 @@ class FarmDiaryApp extends ConsumerWidget {
       title: 'Nhật ký nông nghiệp'.tr,
       debugShowCheckedModeBanner: false,
       themeMode: mode,
-      theme: AppTheme.light(seed),
-      darkTheme: AppTheme.dark(seed),
+      theme: AppTheme.light(light),
+      darkTheme: AppTheme.dark(dark),
       themeAnimationDuration: const Duration(milliseconds: 220),
       locale: lang == AppLang.vi ? const Locale('vi', 'VN') : const Locale('en'),
       supportedLocales: const [Locale('vi', 'VN'), Locale('en')],

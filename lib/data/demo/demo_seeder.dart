@@ -11,14 +11,14 @@ import '../local/id_gen.dart';
 import '../repositories/settings_repository.dart';
 import '../repositories/shift_repository.dart';
 import '../repositories/stock_repository.dart';
-import '../repositories/undo_repository.dart';
+import '../repositories/db_writes.dart';
 
 /// Nạp dữ liệu mẫu để thử giao diện. Ghi qua đúng repository (quy tắc kho /
-/// ca vẫn áp dụng) và gộp thành MỘT bước Hoàn tác "Nạp dữ liệu mẫu".
+/// ca vẫn áp dụng) và ghi trong MỘT giao dịch.
 class DemoSeeder {
   DemoSeeder({
     required this.db,
-    required this.undo,
+    required this.writes,
     required this.stock,
     required this.shifts,
     this.settings,
@@ -28,7 +28,7 @@ class DemoSeeder {
         _rnd = Random(seed);
 
   final AppDatabase db;
-  final UndoRepository undo;
+  final DbWrites writes;
   final StockRepository stock;
   final ShiftRepository shifts;
   final SettingsRepository? settings;
@@ -43,7 +43,7 @@ class DemoSeeder {
 
   Future<void> run() async {
     final before = await _snapshot();
-    await undo.record('Nạp dữ liệu mẫu', (w) async {
+    await writes.run((w) async {
       final today = Day.of(_clock());
       final plots = await _plots(w);
       final items = await _stock(today);
@@ -74,13 +74,13 @@ class DemoSeeder {
     return n;
   }
 
-  /// Xóa (mềm) đúng các hàng dữ liệu mẫu, gộp 1 bước Hoàn tác. Trả số hàng đã xóa.
+  /// Xóa (mềm) đúng các hàng dữ liệu mẫu. Trả số hàng đã xóa.
   Future<int> clear() async {
     final mine = await _loadIds();
     final live = await _snapshot();
     final tables = {for (final t in db.allTables) t.actualTableName: t};
     var n = 0;
-    await undo.record('Xóa dữ liệu mẫu', (w) async {
+    await writes.run((w) async {
       for (final e in mine.entries) {
         final table = tables[e.key];
         if (table == null) continue;
@@ -120,7 +120,7 @@ class DemoSeeder {
         m.isEmpty ? null : {for (final e in m.entries) e.key: e.value.toList()},
       );
 
-  Future<List<String>> _plots(UndoWriter w) async {
+  Future<List<String>> _plots(DbWriter w) async {
     final ids = <String>[];
     for (final (name, trees) in [
       ('Lô A', 120),
@@ -279,7 +279,7 @@ class DemoSeeder {
     ));
   }
 
-  Future<void> _expenses(UndoWriter w, DateTime today) async {
+  Future<void> _expenses(DbWriter w, DateTime today) async {
     const cats = [
       ExpenseCategory.dien,
       ExpenseCategory.xang,
@@ -307,7 +307,7 @@ class DemoSeeder {
   }
 
   /// Chốt công đến 14 ngày trước (mỗi người một khoản, có kỳ trả).
-  Future<void> _payments(UndoWriter w, DateTime today) async {
+  Future<void> _payments(DbWriter w, DateTime today) async {
     final cutoff = Day.add(today, -14);
     final rows = await (db.select(db.labor).join([
       innerJoin(db.shifts, db.shifts.id.equalsExp(db.labor.shiftId)),

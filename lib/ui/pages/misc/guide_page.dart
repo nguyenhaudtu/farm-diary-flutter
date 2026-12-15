@@ -29,20 +29,19 @@ class _GuidePageState extends ConsumerState<GuidePage> {
 
   Future<void> _edit({GuideEntry? entry, GrowthStage? stage}) async {
     final messenger = ScaffoldMessenger.of(context);
-    final undo = ref.read(undoRepositoryProvider);
     final saved = await showFormSheet<bool>(
       context,
       title: entry == null ? 'Thêm mục cẩm nang'.tr : 'Sửa mục cẩm nang'.tr,
       builder: (_) => _GuideForm(entry: entry, stage: stage),
     );
-    if (saved == true) showUndoToast(messenger, undo, 'Đã lưu mục cẩm nang'.tr);
+    if (saved == true) showToast(messenger, 'Đã lưu mục cẩm nang'.tr);
   }
 
   Future<void> _delete(GuideEntry e) async {
     final messenger = ScaffoldMessenger.of(context);
-    final undo = ref.read(undoRepositoryProvider);
+    if (!await confirmDelete(context, 'Xóa "{0}"?'.trf([e.task]))) return;
     await ref.read(guideRepositoryProvider).delete(e.id, e.task);
-    showUndoToast(messenger, undo, 'Đã xóa mục cẩm nang'.tr);
+    showToast(messenger, 'Đã xóa mục cẩm nang'.tr);
   }
 
   @override

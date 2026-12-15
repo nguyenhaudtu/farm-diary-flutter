@@ -18,9 +18,10 @@
  *    ping | pull | push | uploadImage | getImage | deleteImage
  *    stockReport | fetchWeather | resyncCalendar | backupNow | listBackups | getBackup | appUpdate
  *    listDevices | wipeDevice | forgetDevice   (1.16.0: danh sách máy + xóa dữ liệu máy từ xa)
+ *  1.17.0: lô thêm cột treeRows (sơ đồ hàng cây, JSON) — tự chèn vào Sheet cũ.
  */
 
-const VERSION = '1.16.0';
+const VERSION = '1.17.0';
 const SOURCE_SHEET_ID = '';   // file nhật ký cũ (để nạp dữ liệu)
 const TZ = 'Asia/Ho_Chi_Minh';
 const ROOT_NAME = 'NhatKyNongNghiep';
@@ -32,7 +33,7 @@ const NEW_ACCESS_KEY = '';         // điền mã mới rồi chạy changeAcces
  * Mọi bảng tự có thêm: id (đầu) và updatedAt, syncedAt, deleted (cuối). */
 const SCHEMA = {
   settings:        [['value','s']],
-  plots:           [['name','s'],['areaHa','n'],['treeCount','n'],['note','s']],
+  plots:           [['name','s'],['areaHa','n'],['treeCount','n'],['note','s'],['treeRows','j']],
   seasons:         [['name','s'],['startDate','s'],['endDate','s'],['note','s']],
   cycles:          [['plotId','s'],['seasonId','s'],['bloomStartDate','s'],['pollinationDate','s'],['note','s']],
   items:           [['kind','s'],['name','s'],['group','s'],['unit','s'],['price','n'],['composition','s'],

@@ -4,7 +4,7 @@ import 'package:farm_diary/data/local/app_database.dart';
 import 'package:farm_diary/data/repositories/farm_queries.dart';
 import 'package:farm_diary/data/repositories/shift_repository.dart';
 import 'package:farm_diary/data/repositories/stock_repository.dart';
-import 'package:farm_diary/data/repositories/undo_repository.dart';
+import 'package:farm_diary/data/repositories/db_writes.dart';
 import 'package:farm_diary/domain/models/farm_enums.dart';
 import 'package:farm_diary/domain/models/shift.dart';
 import 'package:farm_diary/domain/services/shift_weather.dart';
@@ -18,8 +18,8 @@ void main() {
 
   setUp(() {
     db = AppDatabase(NativeDatabase.memory());
-    final undo = UndoRepository(db);
-    shifts = ShiftRepository(db, undo, StockRepository(db, undo));
+    final writes = DbWrites(db);
+    shifts = ShiftRepository(db, writes, StockRepository(db, writes));
   });
   tearDown(() => db.close());
 

@@ -21,7 +21,7 @@
   - Hàng 1: `Lưu & đồng bộ` (nổi bật, Filled), `Thử kết nối`, `Kiểm tra đồng bộ` (tonal).
   - Hàng 2: `Tải lại toàn bộ`, `Ghi đè Sheet bằng máy này` (đỏ), `Ngắt kết nối & xóa máy này` (đỏ).
   - Mọi nút trừ Lưu / Thử / Kiểm tra đều hỏi xác nhận, liệt kê từng kết quả. Nút đỏ: tiêu đề + nút xác nhận đỏ; phải tích ô "Tôi hiểu…" (Ghi đè: chỉ khi có dòng sẽ bị đánh dấu xóa, kèm số dòng theo bảng).
-  - `Ngắt kết nối & xóa máy này` (`BackupService.wipeAll`): xóa mọi bảng, ảnh, Hoàn tác, outbox, `sys.sync.*`; chỉ giữ `ui.*`. Báo trước số thay đổi chưa đẩy sẽ mất. Không đụng Sheet / Drive / máy khác.
+  - `Ngắt kết nối & xóa máy này` (`BackupService.wipeAll`): xóa mọi bảng, ảnh, outbox, `sys.sync.*`; chỉ giữ `ui.*`. Báo trước số thay đổi chưa đẩy sẽ mất. Không đụng Sheet / Drive / máy khác.
 - **Các máy đã kết nối (2.15.0, Apps Script ≥ 1.16.0):** mỗi lần `pull` máy gửi kèm `device {id, name, platform, app}` (`sys.device.id` / `sys.device.name`, chỉ trên máy); Apps Script lưu danh sách ở Script Properties `DEVICES` (tối đa 40 máy, ghi lại khi đổi thông tin hoặc quá 5 phút).
   - Danh sách: tên, nền tảng, phiên bản app, lần đồng bộ gần nhất; nhãn "Máy này"; nút `Làm mới`, `Đổi tên máy`.
   - Menu từng máy khác: `Xóa dữ liệu máy này` (đỏ, hộp xác nhận liệt kê hậu quả + ô "Tôi hiểu…") → action `wipeDevice {id, on}`; `Hủy lệnh xóa`; `Bỏ khỏi danh sách` (`forgetDevice`, không xóa dữ liệu máy đó).
@@ -37,8 +37,8 @@
 - **Cập nhật ứng dụng (OTA):** Kiểm tra phiên bản mới và tải cài đặt trực tiếp.
 
 ### Tab 3: Cài đặt vườn
-- **Lô / Khu vực (`plots`):** Thêm, sửa, xóa tên lô, diện tích (`ha`), số cây, ghi chú.
-- **Vị trí vườn:** Tọa độ GPS (vĩ độ, kinh độ) phục vụ dự báo thời tiết và giờ nắng/mưa chính xác.
+- **Lô / Khu vực (`plots`):** Thêm, sửa, xóa tên lô, diện tích (`ha`), số cây, ghi chú. **Sơ đồ hàng (2.22.0):** cột `treeRows` (JSON `[{"n": số cây, "y": năm trồng?}]`, đồng bộ lên Sheet — Apps Script ≥ 1.17.0, cũ hơn thì báo trong kết quả đồng bộ). Tạo nhanh "số hàng × cây/hàng + năm trồng", sửa/xóa từng hàng; có hàng thì số cây của lô = tổng các hàng và "Số cây theo tuổi" tính theo năm trồng từng hàng (hàng chưa rõ năm = cây kinh doanh); lô không có hàng giữ cách nhập cũ (nhóm theo năm trồng).
+- **Vị trí vườn:** Tọa độ GPS (vĩ độ, kinh độ) phục vụ dự báo thời tiết và giờ nắng/mưa chính xác. Nút **Mở Google Maps** (2.22.0): có tọa độ thì ghim đúng chỗ, chưa có thì tìm theo tên nơi / mở bản đồ để lấy tọa độ (`mapsUrl`).
 - **Số lượng cây theo tuổi:** Phân loại số cây kinh doanh / cây tơ để tính chi phí bình quân/cây.
 - **Chu kỳ ra hoa & Ngưỡng tuổi trái (`cycles`):** Khai báo ngày làm bông (`bloomStartDate`), ngày xổ nhụy (`pollinationDate`), mốc thu hoạch dự kiến (105–120 ngày).
 - **Nhắc tưới:** Thiết lập chu kỳ ngày tưới mặc định theo từng giai đoạn sinh trưởng.
@@ -63,7 +63,7 @@
 - **Tự động kích hoạt đồng bộ:** Khi mở app, khi quay lại app từ nền (`resumed`), sau khi lưu dữ liệu (debounce) và định kỳ mỗi 1 phút khi app đang mở và có mạng (chốt ngày 23h chạy sau khi đã đồng bộ).
 
 ## 3. Thời tiết, Âm lịch & Cập nhật OTA Android
-- **Thời tiết (Open-Meteo):** Lấy nhiệt độ hiện tại, dự báo 7 ngày, giờ bình minh/hoàng hôn, giờ nắng đỉnh điểm + chỉ số UV, khung giờ có mưa + lượng mưa (mm) + xác suất (%). Lưu cache cục bộ 30–45 phút để dùng khi mất mạng.
+- **Thời tiết (Open-Meteo):** Lấy nhiệt độ hiện tại, dự báo 7 ngày, giờ bình minh/hoàng hôn, giờ nắng đỉnh điểm + chỉ số UV, khung giờ có mưa + lượng mưa (mm) + xác suất (%). Lưu cache cục bộ 30–45 phút để dùng khi mất mạng. **Nhiều mô hình (2.22.0):** gọi `models=ecmwf_ifs025,gfs_seamless,icon_seamless,gem_seamless,jma_seamless`; nhiệt độ, UV lấy trung vị; mưa (giờ / ngày) chỉ tính khi đa số mô hình cùng báo (5 mô hình: 3; 3–4: 2), lượng mưa = trung vị các mô hình báo mưa; xác suất = trung vị cột xác suất, thiếu thì = tỉ lệ mô hình báo mưa. Lỗi thì gọi lại mô hình mặc định (`OpenMeteoParser`).
 - **Âm lịch & Tiết khí:** Tính toán cục bộ trên máy theo thuật toán Hồ Ngọc Đức (múi giờ `+7`), không cần mạng: ngày/tháng âm lịch, Can Chi năm/tháng/ngày, ngày mùng 1/rằm, tiết khí hiện tại và đếm ngược số ngày tới tiết khí kế tiếp.
 - **Cập nhật OTA trên Android (`ota_update`):**
   - Sau khi khởi động 3 giây hỏi **GitHub Releases** (`api.github.com/repos/nguyenhaudtu/farm-diary-flutter/releases/latest`, APK đính kèm tên `farmdiary-<build>.apk`, ghi chú = nội dung release) và, nếu đã cấu hình Apps Script, thư mục APK trên Drive (`appUpdate`). Chọn bản có `build` cao nhất; một nguồn lỗi thì bỏ qua (2.21.0);

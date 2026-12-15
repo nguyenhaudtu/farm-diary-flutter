@@ -35,7 +35,7 @@ class GlassBar extends StatelessWidget {
   }
 }
 
-/// Viên thuốc kính cùng kiểu thanh điều hướng 5 tab: viền màu giao diện, tỏa
+/// Viên thuốc kính cùng kiểu thanh điều hướng 4 tab: viền màu giao diện, tỏa
 /// nhẹ, blur / độ trong suốt theo Cài đặt › Điều hướng. Dùng cho thanh tìm
 /// kiếm và nút Home ở Cài đặt.
 class NavPillSurface extends ConsumerWidget {

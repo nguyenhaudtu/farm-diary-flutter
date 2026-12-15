@@ -19,8 +19,8 @@ const Map<String, String> enR1 = {
       'You need: a **Google account (Gmail)**, an internet connection and about **5 minutes**. Only done **once**.',
   'Bạn muốn dùng thế nào?': 'How do you want to use it?',
   'Bạn đang dùng bản mới nhất.': 'You are on the latest version.',
-  'Bản sao lưu{0} có {1} bản ghi. Toàn bộ dữ liệu hiện có trên máy sẽ bị thay thế và Hoàn tác bị xóa.':
-      'The backup{0} has {1} records. All data currently on this device will be replaced and Undo history cleared.',
+  'Bản sao lưu{0} có {1} bản ghi. Toàn bộ dữ liệu hiện có trên máy sẽ bị thay thế.':
+      'The backup{0} has {1} records. All data currently on this device will be replaced.',
   'Bấm **Mở Google Apps Script**, đăng nhập Gmail.':
       'Tap **Open Google Apps Script** and sign in to Gmail.',
   'Bấm **Triển khai** → **Tùy chọn triển khai mới**.':
@@ -70,8 +70,8 @@ const Map<String, String> enR1 = {
       'Permission not granted. You can turn it on later in your phone settings.',
   'Chạm: thêm nhanh · Giữ: mở menu': 'Tap: quick add · Hold: open menu',
   'Chậm': 'Slow',
-  'Chỉ xóa các dòng do "Nạp dữ liệu mẫu" tạo ra; dữ liệu bạn tự nhập được giữ nguyên. Có thể Hoàn tác.':
-      'Only removes rows created by "Load sample data"; data you entered yourself is kept. Can be undone.',
+  'Chỉ xóa các dòng do "Nạp dữ liệu mẫu" tạo ra; dữ liệu bạn tự nhập được giữ nguyên. Không hoàn tác được.':
+      'Only removes rows created by "Load sample data"; data you entered yourself is kept. Cannot be undone.',
   'Chỉ xóa ảnh gốc đã xác nhận có trên Drive.':
       'Only deletes original photos confirmed to be on Drive.',
   'Chọn các bảng số liệu (tổng kết, mùa, ca & công, kho) rồi xuất ra file CSV.':
@@ -81,8 +81,8 @@ const Map<String, String> enR1 = {
   'Chọn lô.': 'Choose a plot.',
   'Chọn màu tùy chỉnh': 'Choose a custom color',
   'Chọn và xuất CSV': 'Choose and export CSV',
-  'Cuộn xuống ẩn luôn thanh điều hướng 5 tab (cùng thanh lọc); cuộn lên hoặc chạm cuối trang thì hiện lại, vừa khít nội dung.':
-      'Scrolling down also hides the 5-tab navigation bar (with the filter bar); scrolling up or tapping at the end of the page shows it again, fitting the content.',
+  'Cuộn xuống ẩn luôn thanh điều hướng 4 tab (cùng thanh lọc); cuộn lên hoặc chạm cuối trang thì hiện lại, vừa khít nội dung.':
+      'Scrolling down also hides the 4-tab navigation bar (with the filter bar); scrolling up or tapping at the end of the page shows it again, fitting the content.',
   'Cài đè, giữ nguyên toàn bộ dữ liệu trên máy.':
       'Installs over the current app and keeps all data on this device.',
   'Cài đặt': 'Settings',
@@ -127,8 +127,8 @@ const Map<String, String> enR1 = {
   'Dương lịch & Âm lịch': 'Solar & lunar calendar',
   'Dưới': 'Bottom',
   'Dừng': 'Stop',
-  'Dữ liệu được lưu ngay trên máy. Bạn có thể nạp dữ liệu mẫu để thử các trang, rồi Hoàn tác để xóa đi.':
-      'Data is stored on this device. You can load sample data to try the pages, then Undo to remove it.',
+  'Dữ liệu được lưu ngay trên máy. Bạn có thể nạp dữ liệu mẫu để thử các trang, rồi xóa ở Cài đặt › Dữ liệu mẫu.':
+      'Data is stored on this device. You can load sample data to try the pages, then remove it in Settings › Sample data.',
   'Ghi chú': 'Notes',
   'Giá trị đọc được: {0}': 'Parsed value: {0}',
   'Giống (không bắt buộc)': 'Variety (optional)',
@@ -184,8 +184,8 @@ const Map<String, String> enR1 = {
   'Kết thúc (để trống nếu vụ đang chạy)': 'End (leave empty if the season is running)',
   'Loại "{0}" đã có.': 'The type "{0}" already exists.',
   'Làm bông {0}': 'Flower induction {0}',
-  'Làm mờ nền phía sau thanh điều hướng 5 tab.':
-      'Blurs the background behind the 5-tab navigation bar.',
+  'Làm mờ nền phía sau thanh điều hướng 4 tab.':
+      'Blurs the background behind the 4-tab navigation bar.',
   'Lên đầu trang': 'Back to top',
   'Lô': 'Plot',
   'Lưu & đồng bộ': 'Save & sync',
@@ -269,8 +269,8 @@ const Map<String, String> enR1 = {
   'Sửa tên': 'Rename',
   'Sửa vụ': 'Edit season',
   'TB {0}°C ({1}–{2}) · mưa {3} mm · {4} ngày': 'Avg {0}°C ({1}–{2}) · rain {3} mm · {4} days',
-  'Thanh Tuần / Tháng / Ca làm / Thống kê (Nhật ký), Phân thuốc / Vật tư (Kho)… Thanh điều hướng 5 tab luôn nằm dưới.':
-      'The Week / Month / Shifts / Stats bar (Diary), Agrochemicals / Supplies (Stock)… The 5-tab navigation bar always stays at the bottom.',
+  'Thanh Tuần / Tháng / Ca làm / Thống kê (Nhật ký), Phân thuốc / Vật tư (Kho)… Thanh điều hướng 4 tab luôn nằm dưới.':
+      'The Week / Month / Shifts / Stats bar (Diary), Agrochemicals / Supplies (Stock)… The 4-tab navigation bar always stays at the bottom.',
   'Thanh chức năng (điện thoại)': 'Function bar (phone)',
   'Thanh lọc ngày tháng, phân loại nằm dưới thanh chức năng. Cuộn lên hoặc kéo nhẹ ở đầu trang để hiện lại.':
       'The date and category filter bar sits below the function bar. Scroll up or pull slightly at the top of the page to show it again.',
@@ -285,8 +285,8 @@ const Map<String, String> enR1 = {
   'Thêm loại công việc': 'Add task type',
   'Thêm lô ở mục "Lô / khu vực" trước.': 'Add a plot in "Plots / areas" first.',
   'Thêm lô': 'Add plot',
-  'Thêm lô, kho, ca làm, chi phí mẫu để thử. Gộp thành 1 bước — Hoàn tác để xóa.':
-      'Adds sample plots, stock, shifts and expenses to try. Merged into one step — Undo to remove.',
+  'Thêm lô, kho, ca làm, chi phí mẫu để thử. Xóa lại ở nút bên dưới.':
+      'Adds sample plots, stock, shifts and expenses to try. Remove them with the button below.',
   'Thêm nhãn mới': 'Add a new label',
   'Thêm nhãn': 'Add label',
   'Thêm nhóm cây · {0}': 'Add tree group · {0}',
@@ -322,7 +322,7 @@ const Map<String, String> enR1 = {
   'Tên nơi (không bắt buộc)': 'Place name (optional)',
   'Tên vụ': 'Season name',
   'Tên': 'Name',
-  'Tìm cài đặt (không cần gõ dấu)': 'Search settings',
+  'Nhập để tìm': 'Type to search',
   'Tìm cài đặt': 'Search settings',
   'Tùy chỉnh mục cài đặt': 'Customize settings items',
   'Tùy chỉnh mục': 'Customize items',
@@ -395,8 +395,8 @@ const Map<String, String> enR1 = {
   '{0} cây (tính là cây kinh doanh).': '{0} trees (counted as bearing trees).',
   '{0} cây': '{0} trees',
   '{0} mặt hàng sẽ đổi theo.': '{0} items will change accordingly.',
-  '{0} mặt hàng trong nhóm sẽ chuyển về nhóm "Khác" (không bị xóa). Có thể Hoàn tác.':
-      '{0} items in the group will move to the "Other" group (not deleted). Can be undone.',
+  '{0} mặt hàng trong nhóm sẽ chuyển về nhóm "Khác" (không bị xóa). Không hoàn tác được.':
+      '{0} items in the group will move to the "Other" group (not deleted). Cannot be undone.',
   '{0} mặt hàng · dùng để lọc theo loại việc': '{0} items · used to filter by task type',
   '{0} mặt hàng': '{0} items',
   '{0} ngày': '{0} days',
@@ -442,8 +442,8 @@ const Map<String, String> enR1 = {
       'The simplest option. Data is stored on this phone.',
   'Đậm nhạt': 'Intensity',
   'Đặt lại': 'Reset',
-  'Đặt thanh công cụ, 5 tab và nút Thêm sát tay đang cầm máy. Đổi nhanh bằng nút mũi tên hai chiều trên cụm điều hướng.':
-      'Places the toolbar, the 5 tabs and the Add button next to the hand holding the device. Switch quickly with the two-way arrow button on the navigation cluster.',
+  'Đặt thanh công cụ, 4 tab và nút Thêm sát tay đang cầm máy. Đổi nhanh bằng nút mũi tên hai chiều trên cụm điều hướng.':
+      'Places the toolbar, the 4 tabs and the Add button next to the hand holding the device. Switch quickly with the two-way arrow button on the navigation cluster.',
   'Đến giờ nhắc, nếu còn ca Chưa làm / Đang làm thì báo và mở bảng cập nhật nhanh. Thông báo vẫn hiện khi tắt app (Android).':
       'At the reminder time, if shifts are still Not done / In progress, you get a notification and the quick update sheet opens. The notification still appears when the app is closed (Android).',
   'Để sau': 'Later',

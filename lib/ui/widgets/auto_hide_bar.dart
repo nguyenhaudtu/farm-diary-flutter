@@ -8,7 +8,13 @@ import '../../state/settings/app_settings.dart';
 import 'function_strip.dart';
 import 'glass.dart';
 
-/// Thanh co / giãn theo chiều cao (trượt lên hoặc xuống).
+/// Thời gian ẩn / hiện các thanh khi cuộn (cùng một nhịp cho mọi thanh).
+const barSlideDuration = Duration(milliseconds: 240);
+
+/// Thanh co / giãn theo chiều cao, đồng thời mờ dần và trượt.
+///
+/// Bộ điều khiển chạy tuyến tính, đường cong áp lên giá trị hiện tại → đang
+/// chạy dở mà đổi hướng thì quay đầu ngay tại chỗ, không giật về đầu.
 class BarCollapse extends StatefulWidget {
   const BarCollapse({
     super.key,
@@ -33,9 +39,11 @@ class _BarCollapseState extends State<BarCollapse>
     with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 200),
+    duration: barSlideDuration,
     value: widget.visible.value ? 1 : 0,
   );
+  late final Animation<double> _t =
+      _c.drive(CurveTween(curve: Curves.easeOutCubic));
 
   @override
   void initState() {
@@ -63,7 +71,7 @@ class _BarCollapseState extends State<BarCollapse>
     }
   }
 
-  void _sync() => widget.visible.value ? _c.forward() : _c.reverse();
+  void _sync() => _c.animateTo(widget.visible.value ? 1 : 0);
 
   @override
   void dispose() {
@@ -75,10 +83,16 @@ class _BarCollapseState extends State<BarCollapse>
 
   @override
   Widget build(BuildContext context) {
+    // Nội dung thanh vẽ một lần (RepaintBoundary); mỗi khung hình chỉ đổi
+    // độ mờ / vị trí (lớp ghép) và chiều cao khung.
+    final faded = FadeTransition(
+      opacity: _t,
+      child: RepaintBoundary(child: widget.child),
+    );
     return AnimatedBuilder(
-      animation: _c,
+      animation: _t,
       builder: (context, child) {
-        final t = Curves.easeOutCubic.transform(_c.value);
+        final t = _t.value;
         // Hiện đủ thì không cắt: quầng sáng của thanh không bị cắt thành dải cứng.
         return ClipRect(
           clipBehavior: t >= 0.999 ? Clip.none : Clip.hardEdge,
@@ -91,7 +105,7 @@ class _BarCollapseState extends State<BarCollapse>
           ),
         );
       },
-      child: widget.child,
+      child: faded,
     );
   }
 }
@@ -105,8 +119,9 @@ class AutoHideBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final enabled = ref.watch(appSettingsProvider.select((s) => s.autoHideBars)) &&
-        !context.isWide;
+    final enabled =
+        ref.watch(appSettingsProvider.select((s) => s.autoHideBars)) &&
+            !context.isWide;
     if (!enabled) return child;
     return BarCollapse(
       visible: ref.watch(barsVisibleProvider),
@@ -148,13 +163,13 @@ class FunctionBarLayout extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final bottom = ref.watch(appSettingsProvider.select((s) => s.tabBarPos)) ==
-            TabBarPos.bottom;
+        TabBarPos.bottom;
     final dual = Breakpoints.isDual(MediaQuery.sizeOf(context));
     final barW = bar == null
         ? null
         : Padding(
-            padding:
-                EdgeInsets.fromLTRB(dual ? 8 : 16, 4, dual ? 8 : 16, bottom ? 10 : 8),
+            padding: EdgeInsets.fromLTRB(
+                dual ? 8 : 16, 4, dual ? 8 : 16, bottom ? 10 : 8),
             child: bar,
           );
     // Điện thoại xoay ngang: thanh chức năng gom thành một cột nút icon nhỏ ở
@@ -242,9 +257,18 @@ class _BottomOverlayState extends State<_BottomOverlay>
   final GlobalKey _barsKey = GlobalKey(debugLabel: 'function-bars');
   late final AnimationController _c = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 220),
+    duration: barSlideDuration,
     value: 1,
   );
+  late final Animation<double> _t =
+      _c.drive(CurveTween(curve: Curves.easeOutCubic));
+  late final Animation<Offset> _slide =
+      Tween(begin: const Offset(0, 1), end: Offset.zero).animate(_t);
+
+  /// Đệm đáy cho nội dung theo trạng thái ĐÃ XONG của thanh: hiện thì đổi
+  /// ngay (nội dung không bị che), ẩn thì đổi khi thanh trượt xong — trang
+  /// không phải xếp lại giữa chừng hiệu ứng.
+  bool _reserveShown = true;
 
   /// Chiều cao các thanh (đo sau khung hình); ước lượng ban đầu.
   double _h = 96;
@@ -277,11 +301,15 @@ class _BottomOverlayState extends State<_BottomOverlay>
 
   void _sync() {
     final show = !widget.hideEnabled || widget.visible.value;
-    if (mounted) setState(() {});
-    // Hiện chậm (kéo ngược lên), ẩn nhanh.
-    show
-        ? _c.animateTo(1, duration: const Duration(milliseconds: 700))
-        : _c.animateTo(0, duration: const Duration(milliseconds: 200));
+    if (show) _setReserve(true);
+    _c.animateTo(show ? 1 : 0).whenCompleteOrCancel(() {
+      if (!show && _c.value == 0) _setReserve(false);
+    });
+  }
+
+  void _setReserve(bool shown) {
+    if (shown == _reserveShown || !mounted) return;
+    setState(() => _reserveShown = shown);
   }
 
   @override
@@ -329,7 +357,7 @@ class _BottomOverlayState extends State<_BottomOverlay>
     // Đệm đáy cố định (không đổi khi thanh ẩn/hiện) → trang không giật, không dựng lại.
     // Chỉ đổi một lần khi thanh ẩn/hiện (không theo từng khung hình). Đang ẩn:
     // chỉ chừa phần của thanh điều hướng (nếu còn), nội dung xuống sát đáy.
-    final hidden = widget.hideEnabled && !widget.visible.value;
+    final hidden = widget.hideEnabled && !_reserveShown;
     final reserve = keyboard ? 0.0 : (hidden ? mq.padding.bottom : _h);
     return Stack(
       children: [
@@ -348,57 +376,47 @@ class _BottomOverlayState extends State<_BottomOverlay>
             right: 0,
             bottom: 0,
             child: AnimatedBuilder(
-              animation: _c,
-              builder: (context, child) {
-                final t = Curves.easeOutCubic.transform(_c.value);
-                return IgnorePointer(
-                  ignoring: t < 0.05,
-                  child: Opacity(
-                    opacity: t,
-                    child: Transform.translate(
-                      offset: Offset(0, (1 - t) * _h),
-                      child: child,
-                    ),
-                  ),
-                );
-              },
-              child: _wrap(
-                context,
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const SizedBox(height: 6),
-                    // Điện thoại xoay ngang: thanh chức năng chia ra hai bên.
-                    if (Breakpoints.isDual(MediaQuery.sizeOf(context)))
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          // Thanh lọc rộng hơn thanh chức năng.
-                          for (final (i, b) in widget.bars.indexed)
-                            Expanded(
-                                flex: widget.bars.length == 2 ? (i == 0 ? 3 : 2) : 1,
-                                child: b),
-                        ],
-                      )
-                    else
-                      ...widget.bars,
-                    // Nền fade kéo xuống tận đáy màn hình, sau thanh điều hướng.
-                    SizedBox(height: mq.padding.bottom),
-                  ],
-                ),
-              ),
+              animation: _t,
+              builder: (context, child) =>
+                  IgnorePointer(ignoring: _t.value < 0.05, child: child),
+              child: SlideTransition(
+                  position: _slide,
+                  child: FadeTransition(
+                      opacity: _t,
+                      child: RepaintBoundary(
+                        child: _wrap(
+                          context,
+                          Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const SizedBox(height: 6),
+                              // Điện thoại xoay ngang: thanh chức năng chia ra hai bên.
+                              if (Breakpoints.isDual(
+                                  MediaQuery.sizeOf(context)))
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    // Thanh lọc rộng hơn thanh chức năng.
+                                    for (final (i, b) in widget.bars.indexed)
+                                      Expanded(
+                                          flex: widget.bars.length == 2
+                                              ? (i == 0 ? 3 : 2)
+                                              : 1,
+                                          child: b),
+                                  ],
+                                )
+                              else
+                                ...widget.bars,
+                              // Nền fade kéo xuống tận đáy màn hình, sau thanh điều hướng.
+                              SizedBox(height: mq.padding.bottom),
+                            ],
+                          ),
+                        ),
+                      ))),
             ),
           ),
       ],
     );
   }
 }
-
-
-
-
-
-
-
-

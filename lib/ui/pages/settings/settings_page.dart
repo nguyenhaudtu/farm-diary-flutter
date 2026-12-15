@@ -3,6 +3,7 @@ import '../../widgets/seg_label.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../state/settings/app_settings.dart';
 import '../../../state/settings/settings_layout.dart';
 import '../../../domain/models/stock_item.dart';
 import '../../forms/form_kit.dart';
@@ -13,6 +14,7 @@ import 'app_sections.dart';
 import 'connect_sections.dart';
 import 'garden_sections.dart';
 import '../../../core/i18n/i18n.dart';
+import '../../../core/theme/app_theme.dart';
 
 /// Từ độ rộng này (vùng nội dung) trở lên: Master–Detail.
 const double settingsSplitMinWidth = 640;
@@ -46,6 +48,10 @@ Widget settingsBody(String id) => switch (id) {
       'backup' => const BackupSection(),
       'update' => const UpdateSection(),
       'donate' => const DonateSection(),
+      'handbook' => const ToolPageSection(ShellTool.guide,
+          'Việc cần làm theo từng giai đoạn của cây, sửa theo kinh nghiệm vườn mình.'),
+      'recipes' => const ToolPageSection(ShellTool.recipes,
+          'Công thức pha phân thuốc dùng lại khi thêm ca.'),
       'plots' => const PlotsSection(),
       'location' => const LocationSection(),
       'trees' => const TreesSection(),
@@ -142,38 +148,54 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           }),
         );
 
-  /// Thanh dưới cùng: nút Home (về màn hình ứng dụng) + ô tìm kiếm, tầm với
+  /// Thanh dưới cùng: ô tìm kiếm trong tầm với
   /// của ngón cái; tự nâng lên khi bàn phím mở.
   Widget _bottomBar() =>
       ToolPopupScope.compactOf(context) ? const SizedBox.shrink() : _fullBottomBar();
 
-  /// Ô tìm kiếm nhỏ ở đầu trang (popup gọn: mở bằng nút kính lúp của popup).
-  Widget _searchRow() => Padding(
-        padding: const EdgeInsets.fromLTRB(12, 4, 12, 2),
-        child: NavPillSurface(
-          child: TextField(
-            controller: _search,
-            autofocus: true,
-            onChanged: _onQuery,
-            textInputAction: TextInputAction.search,
-            textAlignVertical: TextAlignVertical.center,
-            decoration: InputDecoration(
-              isDense: true,
-              contentPadding: EdgeInsets.symmetric(vertical: 12),
-              hintText: 'Tìm cài đặt (không cần gõ dấu)'.tr,
-              prefixIcon: Icon(Icons.search_rounded),
-              suffixIcon: IconButton(
-                tooltip: 'Xóa tìm kiếm'.tr,
-                icon: const Icon(Icons.close_rounded),
-                onPressed: _clearSearch,
+  /// Ô tìm kiếm gọn: chữ gợi ý ở giữa, cao bằng thanh tab con của các trang.
+  /// Có chữ thì hiện nút xóa ở cuối.
+  Widget _searchField({bool autofocus = false}) => NavPillSurface(
+        child: SizedBox(
+          height: AppTheme.pillHeight,
+          child: ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _search,
+            builder: (context, v, _) => TextField(
+              controller: _search,
+              autofocus: autofocus,
+              onChanged: _onQuery,
+              textInputAction: TextInputAction.search,
+              textAlign: TextAlign.center,
+              textAlignVertical: TextAlignVertical.center,
+              decoration: InputDecoration(
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                hintText: 'Nhập để tìm'.tr,
+                hintMaxLines: 1,
+                // Cân hai bên để chữ nằm đúng giữa khi có nút xóa.
+                prefixIcon:
+                    v.text.isEmpty ? null : const SizedBox(width: 40),
+                suffixIcon: v.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Xóa tìm kiếm'.tr,
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        onPressed: _clearSearch,
+                      ),
+                filled: false,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
               ),
-              filled: false,
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
             ),
           ),
         ),
+      );
+
+  /// Ô tìm kiếm nhỏ ở đầu trang (popup gọn: mở bằng nút kính lúp của popup).
+  Widget _searchRow() => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 2),
+        child: _searchField(autofocus: true),
       );
 
   /// Xóa chữ đang tìm; ô đã trống thì thu bàn phím.
@@ -191,63 +213,22 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final kb = MediaQuery.viewInsetsOf(context).bottom > 0 ||
         ToolPopupScope.keyboardOf(context);
     return GlassBar(
-        topRadius: 20,
-        child: SafeArea(
-          top: false,
-          bottom: !kb,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(12, kb ? 6 : 14, 12, kb ? 4 : 10),
-            child: Center(
-             heightFactor: 1,
-             child: ConstrainedBox(
+      topRadius: 20,
+      child: SafeArea(
+        top: false,
+        bottom: !kb,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(12, kb ? 6 : 10, 12, kb ? 4 : 8),
+          child: Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 680),
-              child: Row(
-              children: [
-                NavPillSurface(
-                  child: SizedBox(
-                    width: 52,
-                    child: IconButton(
-                      tooltip: 'Về màn hình ứng dụng'.tr,
-                      icon: const Icon(Icons.home_rounded),
-                      onPressed: () => Navigator.of(context).maybePop(),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: NavPillSurface(
-                    child: TextField(
-                      controller: _search,
-                      onChanged: _onQuery,
-                      textInputAction: TextInputAction.search,
-                      textAlignVertical: TextAlignVertical.center,
-                      decoration: InputDecoration(
-                        isDense: true,
-                        contentPadding:
-                            const EdgeInsets.symmetric(vertical: 14),
-                        hintText: 'Tìm cài đặt (không cần gõ dấu)'.tr,
-                        hintMaxLines: 1,
-                        prefixIcon: const Icon(Icons.search_rounded),
-                        suffixIcon: IconButton(
-                          tooltip: 'Xóa tìm kiếm'.tr,
-                          icon: const Icon(Icons.close_rounded),
-                          onPressed: _clearSearch,
-                        ),
-                        filled: false,
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            ),
+              child: _searchField(),
             ),
           ),
         ),
-      );
+      ),
+    );
   }
 
   // ------------------------------------------------------------ Điện thoại
@@ -360,7 +341,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                           const SizedBox(height: 8),
                           if (entries.isEmpty)
                             Padding(
-                              padding: EdgeInsets.all(16),
+                              padding: const EdgeInsets.all(16),
                               child: Text('Không có mục nào.'.tr),
                             ),
                           for (final e in entries) tile(e),
@@ -382,7 +363,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                             const SizedBox(height: 8),
                             if (entries.isEmpty)
                               Padding(
-                                padding: EdgeInsets.all(16),
+                                padding: const EdgeInsets.all(16),
                                 child: Text('Không có mục nào.'.tr),
                               ),
                           ],
@@ -575,3 +556,41 @@ class _CustomizeBody extends ConsumerWidget {
 
 
 
+
+/// Mục Cẩm nang / Công thức trong Cài đặt › Vườn: mở trang và chọn có hiện nút
+/// trên thanh công cụ hay không.
+class ToolPageSection extends ConsumerWidget {
+  const ToolPageSection(this.tool, this.hint, {super.key});
+
+  final ShellTool tool;
+  final String hint;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final shown = ref.watch(
+        appSettingsProvider.select((s) => s.shownTools.contains(tool.name)));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(hint.tr,
+            style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text('Hiện trên thanh công cụ'.tr),
+          value: shown,
+          onChanged: (v) =>
+              ref.read(appSettingsProvider.notifier).setToolShown(tool.name, v),
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton.tonalIcon(
+            onPressed: () => openToolPage(context, tool),
+            icon: Icon(tool.icon),
+            label: Text('Mở {0}'.trf([tool.label])),
+          ),
+        ),
+      ],
+    );
+  }
+}

@@ -17,12 +17,12 @@ Cập nhật: 27/11/2026. Đặt tại gốc dự án (`fl/CLAUDE.md`).
 ## 1. Mục đích & Hiện trạng
 - **Mục đích:** Sổ nhật ký điện tử **offline-first** cho vườn sầu riêng Thái (Dona) ở Tây Nguyên, đồng bộ Google Sheets + Drive qua Apps Script (`Code12.gs`).
 - **Lý do dùng Flutter:** Khắc phục giật lag khi vuốt trang/lịch và trễ khi bấm điều hướng nhanh trên WebView. Vẽ GPU 120 Hz, `PageView` giữ sống trang. Cài song song với app cũ (`vn.farmdiary.flutter`, tên *"Farm Diary (mới)"*).
-- **Hiện trạng:** Flutter 3.50.1, Dart 3.14 (`package:material_ui/material_ui.dart`), SQLite qua **Drift** (17 bảng chuẩn + outbox + bảng Hoàn tác cục bộ). Đã xong Đợt 1 & Giai đoạn 2 (schema, chuỗi ca, tồn kho bình quân gia quyền, mốc 23h, Hoàn tác).
+- **Hiện trạng:** Flutter 3.50.1, Dart 3.14 (`package:material_ui/material_ui.dart`), SQLite qua **Drift** (17 bảng chuẩn + outbox; CSDL v4 bỏ bảng Hoàn tác). Đã xong Đợt 1 & Giai đoạn 2 (schema, chuỗi ca, tồn kho bình quân gia quyền, mốc 23h, Hoàn tác).
 
 ## 2. Cấu trúc 17 bảng dữ liệu (Khớp `Code12.gs`)
 Mọi bảng đều có `id, updatedAt, syncedAt, deleted` (xóa mềm):
 - `settings`: `value` (cấu hình đồng bộ; khóa `ui.*` chỉ lưu cục bộ trên từng máy)
-- `plots`: `name, areaHa, treeCount, note`
+- `plots`: `name, areaHa, treeCount, note, treeRows(j)`
 - `seasons`: `name, startDate, endDate, note`
 - `cycles`: `plotId, seasonId, bloomStartDate, pollinationDate, note`
 - `items`: `kind, name, group, unit, price, composition, phiDays, minStock, note, images(j), lastInDate, usage, doseQty, doseUnit, waterL, methods(j)`

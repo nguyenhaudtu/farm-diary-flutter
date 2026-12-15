@@ -42,19 +42,18 @@ Future<void> runStockAction(
   required VoidCallback onClose,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
-  final undo = ref.read(undoRepositoryProvider);
   final repo = ref.read(stockRepositoryProvider);
   switch (action) {
     case StockAction.stockIn:
     case StockAction.stockOut:
     case StockAction.audit:
       final done = await showMoveForm(context, item, action);
-      if (done != null) showUndoToast(messenger, undo, done);
+      if (done != null) showToast(messenger, done);
     case StockAction.edit:
       final r = await showItemForm(context, itemId: item.id);
       switch (r) {
         case ItemSaved():
-          showUndoToast(messenger, undo, 'Đã lưu "{0}"'.trf([item.name]));
+          showToast(messenger, 'Đã lưu "{0}"'.trf([item.name]));
         case OpenExisting(:final itemId):
           onOpen(DetailRef.stockItem(itemId));
         case MergeInto(:final itemId):
@@ -73,14 +72,14 @@ Future<void> runStockAction(
       final ok = await _confirm(
         context,
         title: 'Xóa "{0}"?'.trf([item.name]),
-        body: 'Các phiếu nhập / kiểm kê của mặt hàng này cũng bị xóa. Có thể Hoàn tác.'.tr,
+        body: 'Các phiếu nhập / kiểm kê của mặt hàng này cũng bị xóa. Không hoàn tác được.'.tr,
         action: 'Xóa'.tr,
       );
       if (!ok) return;
       try {
         await repo.deleteItem(item.id);
         onClose();
-        showUndoToast(messenger, undo, 'Đã xóa "{0}"'.trf([item.name]));
+        showToast(messenger, 'Đã xóa "{0}"'.trf([item.name]));
       } on ItemInUseException catch (e) {
         if (!context.mounted) return;
         await showDialog<void>(
@@ -114,17 +113,16 @@ Future<void> _confirmMerge(
   final ok = await _confirm(
     context,
     title: 'Gộp vào "{0}"?'.trf([into.name]),
-    body: 'Toàn bộ phiếu nhập/xuất, dòng phân thuốc trong ca và công thức của "{0}" chuyển sang "{1}"; tồn và giá BQ tính lại. "{2}" bị xóa. Có thể Hoàn tác.'.trf([from.name, into.name, from.name]),
+    body: 'Toàn bộ phiếu nhập/xuất, dòng phân thuốc trong ca và công thức của "{0}" chuyển sang "{1}"; tồn và giá BQ tính lại. "{2}" bị xóa. Không hoàn tác được.'.trf([from.name, into.name, from.name]),
     action: 'Gộp'.tr,
   );
   if (!ok) return;
-  final undo = ref.read(undoRepositoryProvider);
   try {
     await ref
         .read(stockRepositoryProvider)
         .merge(fromId: from.id, intoId: into.id);
     onOpen(DetailRef.stockItem(into.id));
-    showUndoToast(messenger, undo, 'Đã gộp vào "{0}"'.trf([into.name]));
+    showToast(messenger, 'Đã gộp vào "{0}"'.trf([into.name]));
   } catch (e) {
     showToast(messenger, '$e');
   }
@@ -393,7 +391,7 @@ class _MergePickerState extends ConsumerState<_MergePicker> {
             autofocus: true,
             onChanged: (v) => setState(() => _q = v),
             decoration: InputDecoration(
-              prefixIcon: Icon(Icons.search_rounded),
+              prefixIcon: const Icon(Icons.search_rounded),
               hintText: 'Tìm mặt hàng cùng loại'.tr,
               isDense: true,
             ),

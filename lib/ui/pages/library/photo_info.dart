@@ -85,7 +85,7 @@ class _ItemInfo extends ConsumerWidget {
     final row = ref.watch(itemRowProvider(itemId)).value;
     if (item == null) {
       return Padding(
-        padding: EdgeInsets.only(top: 12),
+        padding: const EdgeInsets.only(top: 12),
         child: DetailNote('Mặt hàng này đã bị xóa.'.tr),
       );
     }
@@ -171,7 +171,7 @@ class _ShiftInfo extends ConsumerWidget {
     final lines = ref.watch(shiftLinesProvider(shiftId)).value;
     if (shift == null) {
       return Padding(
-        padding: EdgeInsets.only(top: 12),
+        padding: const EdgeInsets.only(top: 12),
         child: DetailNote('Ca này đã bị xóa.'.tr),
       );
     }

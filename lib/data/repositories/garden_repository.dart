@@ -1,10 +1,11 @@
 import 'package:drift/drift.dart';
 
 import '../../domain/models/stock_item.dart';
+import '../../domain/services/plot_rows.dart';
 import '../local/app_database.dart';
 import '../local/id_gen.dart';
 import 'settings_repository.dart';
-import 'undo_repository.dart';
+import 'db_writes.dart';
 
 class GardenException implements Exception {
   GardenException(this.message);
@@ -14,15 +15,15 @@ class GardenException implements Exception {
 }
 
 /// Cài đặt vườn: lô, cây theo năm trồng, chu kỳ ra hoa, vụ mùa, vị trí,
-/// nhắc tưới. Mọi thao tác lưu là MỘT bước Hoàn tác (trừ các khóa `garden.*`
-/// của bảng settings, vốn không tham gia Hoàn tác).
+/// nhắc tưới. Mọi thao tác lưu ghi trong MỘT giao dịch (trừ các khóa `garden.*`
+/// của bảng settings).
 class GardenRepository {
-  GardenRepository(this.db, this.undo, {String Function()? newId})
+  GardenRepository(this.db, this.writes, {String Function()? newId})
       : _newId = newId ?? IdGen.next,
         _settings = SettingsRepository(db);
 
   final AppDatabase db;
-  final UndoRepository undo;
+  final DbWrites writes;
   final String Function() _newId;
   final SettingsRepository _settings;
 
@@ -52,12 +53,26 @@ class GardenRepository {
     double? areaHa,
     int? treeCount,
     String? note,
+    List<PlotRowSpec> rows = const [],
   }) async {
     final n = _name(name, 'tên lô');
+    if (rows.length > PlotRows.maxRows) {
+      throw GardenException('Tối đa ${PlotRows.maxRows} hàng.');
+    }
+    if (rows.any((r) => r.count <= 0 || r.count > PlotRows.maxPerRow)) {
+      throw GardenException('Số cây mỗi hàng từ 1 đến ${PlotRows.maxPerRow}.');
+    }
+    final thisYear = DateTime.now().year;
+    if (rows.any((r) =>
+        r.year != null && (r.year! < 1990 || r.year! > thisYear + 1))) {
+      throw GardenException('Năm trồng chưa hợp lý.');
+    }
+    // Có sơ đồ hàng → số cây của lô là tổng các hàng.
+    if (rows.isNotEmpty) treeCount = PlotRows.total(rows);
     if (areaHa != null && areaHa < 0) throw GardenException('Diện tích không âm.');
     if (treeCount != null && treeCount < 0) throw GardenException('Số cây không âm.');
     final pid = id ?? 'pl_${_newId()}';
-    return undo.record(id == null ? 'Thêm lô "$n"' : 'Sửa lô "$n"', (w) async {
+    return writes.run((w) async {
       await w.upsert(
         db.plots,
         pid,
@@ -67,6 +82,7 @@ class GardenRepository {
           areaHa: Value(areaHa),
           treeCount: Value(treeCount),
           note: Value(_blank(note)),
+          treeRows: Value(PlotRows.encode(rows)),
           updatedAt: Value(DateTime.now()),
           syncedAt: const Value(null),
           deleted: const Value(false),
@@ -76,7 +92,7 @@ class GardenRepository {
     });
   }
 
-  Future<void> deletePlot(String id) => undo.record('Xóa lô', (w) async {
+  Future<void> deletePlot(String id) => writes.run((w) async {
         await w.delete(db.plots, id);
         final groups = await (db.select(db.plotTreeGroups)
               ..where((g) => g.plotId.equals(id) & g.deleted.equals(false)))
@@ -100,7 +116,7 @@ class GardenRepository {
     }
     if (treeCount <= 0) throw GardenException('Nhập số cây lớn hơn 0.');
     final gid = id ?? 'tg_${_newId()}';
-    return undo.record('Lưu cây trồng $plantedYear', (w) async {
+    return writes.run((w) async {
       await w.upsert(
         db.plotTreeGroups,
         gid,
@@ -119,7 +135,7 @@ class GardenRepository {
   }
 
   Future<void> deleteTreeGroup(String id) =>
-      undo.record('Xóa nhóm cây', (w) => w.delete(db.plotTreeGroups, id));
+      writes.run((w) => w.delete(db.plotTreeGroups, id));
 
   // ------------------------------------------------------------- Vụ mùa
 
@@ -135,7 +151,7 @@ class GardenRepository {
       throw GardenException('Ngày kết thúc phải sau ngày bắt đầu.');
     }
     final sid = id ?? 'se_${_newId()}';
-    return undo.record(id == null ? 'Thêm vụ "$n"' : 'Sửa vụ "$n"', (w) async {
+    return writes.run((w) async {
       await w.upsert(
         db.seasons,
         sid,
@@ -155,7 +171,7 @@ class GardenRepository {
   }
 
   Future<void> deleteSeason(String id) =>
-      undo.record('Xóa vụ', (w) => w.delete(db.seasons, id));
+      writes.run((w) => w.delete(db.seasons, id));
 
   // ------------------------------------------------- Chu kỳ ra hoa
 
@@ -173,8 +189,7 @@ class GardenRepository {
       throw GardenException('Ngày xổ nhụy phải sau ngày làm bông.');
     }
     final cid = id ?? 'cy_${_newId()}';
-    return undo.record(id == null ? 'Thêm chu kỳ ra hoa' : 'Sửa chu kỳ ra hoa',
-        (w) async {
+    return writes.run((w) async {
       await w.upsert(
         db.cycles,
         cid,
@@ -195,7 +210,7 @@ class GardenRepository {
   }
 
   Future<void> deleteCycle(String id) =>
-      undo.record('Xóa chu kỳ ra hoa', (w) => w.delete(db.cycles, id));
+      writes.run((w) => w.delete(db.cycles, id));
 
   // ------------------------------------------- Vị trí, nhắc tưới, tuổi cây
 
@@ -243,7 +258,7 @@ class GardenRepository {
     await _settings.set(kGroups(k), [...cur, n]);
   }
 
-  /// Đổi tên nhóm: mọi mặt hàng cùng loại trong nhóm đó đổi theo (một bước Hoàn tác).
+  /// Đổi tên nhóm: mọi mặt hàng cùng loại trong nhóm đó đổi theo.
   Future<int> renameItemGroup(StockKind k, String from, String to) async {
     final n = _name(to, 'tên nhóm');
     if (systemGroups.contains(from)) {
@@ -255,7 +270,7 @@ class GardenRepository {
             systemGroups.any((g) => g.toLowerCase() == n.toLowerCase()))) {
       throw GardenException('Nhóm "$n" đã có.');
     }
-    final changed = await undo.record('Đổi tên nhóm "$from"', (w) async {
+    final changed = await writes.run((w) async {
       final rows = await (db.select(db.items)
             ..where((i) =>
                 i.deleted.equals(false) &
@@ -280,7 +295,7 @@ class GardenRepository {
     if (systemGroups.contains(group)) {
       throw GardenException('Nhóm "$group" dùng để lọc theo loại việc nên không xóa.');
     }
-    final changed = await undo.record('Xóa nhóm "$group"', (w) async {
+    final changed = await writes.run((w) async {
       final rows = await (db.select(db.items)
             ..where((i) =>
                 i.deleted.equals(false) &

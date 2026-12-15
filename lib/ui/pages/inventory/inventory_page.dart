@@ -24,6 +24,7 @@ import '../../widgets/auto_hide_bar.dart';
 import '../../widgets/function_strip.dart' show StripAction;
 import '../../widgets/pill_segmented.dart';
 import '../../widgets/remembered_sub_tab.dart';
+import '../library/library_page.dart';
 import '../../../core/i18n/i18n.dart';
 
 /// Ô tổng hợp của Kho (dùng chung bố cục cho Phân thuốc và Vật tư).
@@ -50,7 +51,7 @@ class _InventoryPageState extends ConsumerState<InventoryPage>
   @override
   String get subTabKey => ViewMemory.stockKind;
   @override
-  int get subTabCount => StockKind.values.length;
+  int get subTabCount => StockKind.values.length + 1; // + Thư viện
   @override
   AppTab get subTabOwner => AppTab.inventory;
 
@@ -77,14 +78,19 @@ class _InventoryPageState extends ConsumerState<InventoryPage>
   Widget build(BuildContext context) {
     return MasterDetail(
       tab: AppTab.inventory,
-      emptyText: 'Chọn một mặt hàng để xem tồn kho và lịch sử phiếu.'.tr,
-      emptyIcon: Icons.inventory_2_outlined,
+      emptyText: _library
+          ? 'Chọn một ảnh để xem lớn.'.tr
+          : 'Chọn một mặt hàng để xem tồn kho và lịch sử phiếu.'.tr,
+      emptyIcon: _library ? Icons.photo_outlined : Icons.inventory_2_outlined,
       master: _master(),
     );
   }
 
+  /// Tab con thứ 3: Thư viện ảnh.
+  bool get _library => subTab >= StockKind.values.length;
+
   Widget _master() {
-    final searchOpen =
+    final searchOpen = !_library &&
         ref.watch(stockViewProvider.select((v) => v.searchOpen));
     // Thanh chức năng ở dưới → ô tìm kiếm cũng ở dưới (nằm trên bàn phím khi gõ).
     final searchAtBottom = ref.watch(appSettingsProvider.select((s) => s.tabBarPos)) ==
@@ -106,6 +112,7 @@ class _InventoryPageState extends ConsumerState<InventoryPage>
           index: subTab,
           children: [
             for (final k in StockKind.values) _StockList(kind: k),
+            const LibraryView(),
           ],
         ),
       ),
@@ -115,7 +122,7 @@ class _InventoryPageState extends ConsumerState<InventoryPage>
     final vctrl = ref.read(stockViewProvider.notifier);
     final cards = view.mode == StockViewMode.cards;
     return FunctionBarLayout(
-      filterActions: [
+      filterActions: _library ? libraryStripActions(context, ref) : [
         StripAction(Icons.filter_alt_off_outlined, 'Tất cả'.tr,
             () => vctrl.setFilter(null),
             on: view.filter == null),
@@ -143,13 +150,19 @@ class _InventoryPageState extends ConsumerState<InventoryPage>
             () => setSubTab(i),
             on: i == subTab,
           ),
+        StripAction(Icons.photo_library_outlined, 'Thư viện'.tr,
+            () => setSubTab(StockKind.values.length),
+            on: _library),
       ],
-      filter: _FilterRow(kind: StockKind.values[subTab]),
+      filter: _library
+          ? const LibraryFilterBars()
+          : _FilterRow(kind: StockKind.values[subTab]),
       bar: PillSegmented(
-        labels: [for (final k in StockKind.values) k.label],
+        labels: [for (final k in StockKind.values) k.label, 'Thư viện'.tr],
         icons: const [
           Icons.science_outlined,
           Icons.view_in_ar_outlined,
+          Icons.photo_library_outlined,
         ],
         index: subTab,
         onChanged: setSubTab,
@@ -171,7 +184,7 @@ class _InventoryPageState extends ConsumerState<InventoryPage>
                   ]
                 : [search, list],
           ),
-          if (!searchOpen)
+          if (!searchOpen && !_library)
             // Nút "lên đầu trang" hiện thì nút tìm kiếm nằm cao hơn nó.
             ValueListenableBuilder<bool>(
               valueListenable: ref.read(scrollTopShownProvider),

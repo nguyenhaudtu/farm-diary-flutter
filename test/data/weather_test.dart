@@ -63,6 +63,46 @@ void main() {
     expect(back.rainOn(DateTime(2026, 11, 30)).length, 2);
   });
 
+  test('nhiều mô hình: trung vị nhiệt độ, mưa khi đa số cùng báo', () {
+    // 5 mô hình: tmax 29..33 → trung vị 31; ngày 1 chỉ 2/5 báo mưa → không
+    // mưa; ngày 2 có 4/5 báo mưa → trung vị các mô hình mưa.
+    const m = OpenMeteoParser.models;
+    final json = <String, Object?>{
+      'current': {for (final (i, k) in m.indexed) 'temperature_2m_$k': 25.0 + i},
+      'daily': {
+        'time': ['2026-11-29', '2026-11-30'],
+        for (final (i, k) in m.indexed) ...{
+          'temperature_2m_max_$k': [29.0 + i, 30.0],
+          'temperature_2m_min_$k': [20.0, 20.0 + i],
+          'precipitation_sum_$k': [i < 2 ? 5.0 : 0.0, i < 4 ? 2.0 + i : 0.0],
+        },
+      },
+      'hourly': {
+        'time': ['2026-11-30T13:00', '2026-11-30T14:00', '2026-11-30T15:00'],
+        for (final (i, k) in m.indexed)
+          'precipitation_$k': [i < 1 ? 3.0 : 0.0, i < 3 ? 1.0 : 0.0, 0.0],
+      },
+    };
+    final s = OpenMeteoParser.parse(json,
+        lat: 12.6, lng: 108, now: DateTime(2026, 11, 30, 9));
+    expect(s.tempNow, 27.0);
+    final d1 = s.on(DateTime(2026, 11, 29))!;
+    expect(d1.tmax, 31.0);
+    expect(d1.rain, 0.0);
+    expect(d1.rainProb, 40);
+    final d2 = s.on(DateTime(2026, 11, 30))!;
+    expect(d2.tmin, 22.0);
+    expect(d2.rain, 3.5); // trung vị 2,3,4,5
+    expect(d2.rainProb, 80);
+    // 13h: 1/5 báo mưa → bỏ; 14h: 3/5 → có mưa.
+    expect(s.rainOn(DateTime(2026, 11, 30)).map((w) => w.label), ['14h–15h']);
+    expect(OpenMeteoParser.agreeNeeded(5), 3);
+    expect(OpenMeteoParser.agreeNeeded(3), 2);
+    expect(OpenMeteoParser.agreeNeeded(1), 1);
+    expect(WeatherService.url(1, 2).queryParameters['models'], m.join(','));
+    expect(WeatherService.url(1, 2, multi: false).queryParameters['models'], isNull);
+  });
+
   test('tải, ghi weather_daily, cache 40 phút, mất mạng dùng cache', () async {
     var calls = 0;
     var online = true;
@@ -96,8 +136,8 @@ void main() {
     now = now.add(const Duration(minutes: 30));
     online = false;
     final c = await svc.load(12.667, 108.05);
-    expect(calls, 2);
-    expect(c!.days.length, 3); // lỗi mạng → bản cache cũ
+    expect(calls, 3); // nhiều mô hình lỗi → thử mô hình mặc định
+    expect(c!.days.length, 3); // vẫn lỗi → bản cache cũ
 
     online = true;
     await db.delete(db.outbox).go();
@@ -105,3 +145,4 @@ void main() {
     expect(await db.select(db.outbox).get(), isEmpty); // số liệu không đổi
   });
 }
+void multiModelTests() {}

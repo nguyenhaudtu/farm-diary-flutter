@@ -10,7 +10,7 @@ import 'db_providers.dart';
 final farmQueriesProvider =
     Provider((ref) => FarmQueries(ref.watch(appDatabaseProvider)));
 
-// Stream từ Drift (tự cập nhật khi ghi / Hoàn tác).
+// Stream từ Drift (tự cập nhật khi ghi).
 final shiftsStreamProvider = StreamProvider<List<Shift>>(
     (ref) => ref.watch(farmQueriesProvider).watchShifts());
 final stockItemsStreamProvider = StreamProvider<List<StockItem>>(

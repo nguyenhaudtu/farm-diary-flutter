@@ -12,7 +12,7 @@ import 'form_kit.dart';
 import 'shift_form.dart';
 import '../../core/i18n/i18n.dart';
 
-/// Thêm ca (form) rồi báo kèm Hoàn tác. Trả về id ca (đầu chuỗi) hoặc null.
+/// Thêm ca (form) rồi báo kết quả. Trả về id ca (đầu chuỗi) hoặc null.
 Future<String?> addShift(
   BuildContext context,
   WidgetRef ref, {
@@ -20,9 +20,8 @@ Future<String?> addShift(
   ShiftInput? initial,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
-  final undo = ref.read(undoRepositoryProvider);
   final id = await showShiftForm(context, date: date, initial: initial);
-  if (id != null) showUndoToast(messenger, undo, 'Đã thêm ca'.tr);
+  if (id != null) showToast(messenger, 'Đã thêm ca'.tr);
   return id;
 }
 
@@ -30,9 +29,8 @@ Future<String?> addShift(
 Future<String?> editShift(
     BuildContext context, WidgetRef ref, String shiftId) async {
   final messenger = ScaffoldMessenger.of(context);
-  final undo = ref.read(undoRepositoryProvider);
   final id = await showShiftForm(context, shiftId: shiftId);
-  if (id != null) showUndoToast(messenger, undo, 'Đã lưu ca'.tr);
+  if (id != null) showToast(messenger, 'Đã lưu ca'.tr);
   return id;
 }
 
@@ -99,7 +97,6 @@ Future<String?> scheduleRemind(
     BuildContext context, WidgetRef ref, String src, DateTime picked) async {
   final now = DateTime.now();
   final messenger = ScaffoldMessenger.of(context);
-  final undo = ref.read(undoRepositoryProvider);
   final repo = ref.read(shiftRepositoryProvider);
   try {
     final id = await repo.duplicate(src, picked);
@@ -117,8 +114,7 @@ Future<String?> scheduleRemind(
         // Không có quyền thông báo: ca vẫn nằm trong lịch.
       }
     }
-    showUndoToast(
-        messenger, undo, 'Đã hẹn nhắc lại vào {0}'.trf([VnFormat.date(picked)]));
+    showToast(messenger, 'Đã hẹn nhắc lại vào {0}'.trf([VnFormat.date(picked)]));
     return id;
   } on ShiftRuleException catch (e) {
     showToast(messenger, e.message);
@@ -135,7 +131,6 @@ Future<void> saveShiftTemplate(
   String? currentName,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
-  final undo = ref.read(undoRepositoryProvider);
   final repo = ref.read(shiftRepositoryProvider);
   final name = await showDialog<String>(
     context: context,
@@ -146,8 +141,7 @@ Future<void> saveShiftTemplate(
   );
   if (name == null) return;
   await repo.saveTemplate(shiftId, name);
-  showUndoToast(messenger, undo,
-      name.trim().isEmpty ? 'Đã bỏ ca mẫu'.tr : 'Đã lưu ca mẫu "{0}"'.trf([name.trim()]));
+  showToast(messenger, name.trim().isEmpty ? 'Đã bỏ ca mẫu'.tr : 'Đã lưu ca mẫu "{0}"'.trf([name.trim()]));
 }
 
 /// Hộp thoại nhập tên ca mẫu (tự quản lý ô nhập để hủy đúng lúc).

@@ -29,7 +29,7 @@ enum NavSide {
       name == right.name ? right : left;
 }
 
-/// Vị trí thanh 5 tab trên điện thoại.
+/// Vị trí thanh 4 tab trên điện thoại.
 enum TabBarPos {
   bottom('Dưới'),
   top('Trên');
@@ -46,7 +46,9 @@ enum TabBarPos {
 class AppSettings {
   const AppSettings({
     this.themeMode = ThemeMode.system,
-    this.seedColor = AppPalette.defaultSeed,
+    this.schemeId = AppPalette.defaultId,
+    this.customLight,
+    this.customDark,
     this.swipeBetweenPages = true,
     this.navSide = NavSide.left,
     this.tabBarPos = TabBarPos.bottom,
@@ -57,6 +59,7 @@ class AppSettings {
     this.dayRemindMinutes = DayReminder.defaultMinutes,
     this.remindChannel = 'both',
     this.toolOrder = const [],
+    this.shownTools = const {},
     this.hideNavOnScroll = false,
     this.hideHeaderOnScroll = true,
     this.navBlur = 14,
@@ -70,7 +73,22 @@ class AppSettings {
   });
 
   final ThemeMode themeMode;
-  final Color seedColor;
+  /// Bảng phối màu đang dùng (id trong [AppPalette.presets] hoặc `custom`).
+  final String schemeId;
+
+  /// Bảng tự phối (Sáng / Tối); null = lấy theo bảng có sẵn đầu tiên.
+  final SchemeRoles? customLight;
+  final SchemeRoles? customDark;
+
+  /// Bảng tự phối hiện tại (chưa phối thì mượn bảng mặc định).
+  SchemeRoles customOf(Brightness b) => b == Brightness.dark
+      ? (customDark ?? AppPalette.byId(null).dark)
+      : (customLight ?? AppPalette.byId(null).light);
+
+  /// 5 màu đang dùng cho chế độ [b].
+  SchemeRoles rolesFor(Brightness b) => schemeId == AppPalette.customId
+      ? customOf(b)
+      : AppPalette.byId(schemeId).of(b);
   final bool swipeBetweenPages;
   final NavSide navSide;
   final TabBarPos tabBarPos;
@@ -97,6 +115,9 @@ class AppSettings {
 
   /// Thứ tự nút thanh công cụ (tên ShellTool); thiếu thì thêm theo mặc định.
   final List<String> toolOrder;
+
+  /// Công cụ tùy chọn (Cẩm nang, Công thức) đang hiện trên thanh công cụ.
+  final Set<String> shownTools;
 
   /// Cuộn xuống ẩn luôn thanh điều hướng (cùng thanh tab / lọc).
   final bool hideNavOnScroll;
@@ -130,7 +151,9 @@ class AppSettings {
 
   AppSettings copyWith({
     ThemeMode? themeMode,
-    Color? seedColor,
+    String? schemeId,
+    SchemeRoles? customLight,
+    SchemeRoles? customDark,
     bool? swipeBetweenPages,
     NavSide? navSide,
     TabBarPos? tabBarPos,
@@ -141,6 +164,7 @@ class AppSettings {
     int? dayRemindMinutes,
     String? remindChannel,
     List<String>? toolOrder,
+    Set<String>? shownTools,
     bool? hideNavOnScroll,
     bool? hideHeaderOnScroll,
     double? navBlur,
@@ -154,7 +178,9 @@ class AppSettings {
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
-      seedColor: seedColor ?? this.seedColor,
+      schemeId: schemeId ?? this.schemeId,
+      customLight: customLight ?? this.customLight,
+      customDark: customDark ?? this.customDark,
       swipeBetweenPages: swipeBetweenPages ?? this.swipeBetweenPages,
       navSide: navSide ?? this.navSide,
       tabBarPos: tabBarPos ?? this.tabBarPos,
@@ -165,6 +191,7 @@ class AppSettings {
       dayRemindMinutes: dayRemindMinutes ?? this.dayRemindMinutes,
       remindChannel: remindChannel ?? this.remindChannel,
       toolOrder: toolOrder ?? this.toolOrder,
+      shownTools: shownTools ?? this.shownTools,
       hideNavOnScroll: hideNavOnScroll ?? this.hideNavOnScroll,
       hideHeaderOnScroll: hideHeaderOnScroll ?? this.hideHeaderOnScroll,
       navBlur: navBlur ?? this.navBlur,
@@ -181,7 +208,10 @@ class AppSettings {
 
 class AppSettingsController extends Notifier<AppSettings> {
   static const _kMode = 'settings.themeMode';
-  static const _kSeed = 'settings.seedColor';
+  static const _kSeed = 'settings.seedColor'; // bản cũ: một màu gốc
+  static const _kScheme = 'settings.scheme';
+  static const _kCustomLight = 'settings.scheme.light';
+  static const _kCustomDark = 'settings.scheme.dark';
   static const _kSwipe = 'settings.swipe';
 
   /// Cùng tên khóa với bảng `settings` (`ui.*` = chỉ lưu trên máy).
@@ -197,6 +227,7 @@ class AppSettingsController extends Notifier<AppSettings> {
   static const kSyncDayOn = 'remind.dayOn';
   static const kSyncDayAt = 'remind.dayAt';
   static const kToolOrder = 'ui.toolOrder';
+  static const kShownTools = 'ui.tools.shown';
   static const kHideNav = 'ui.hideNav';
   static const kHideHeader = 'ui.hideHeader';
   static const kNavBlur = 'ui.navBlur';
@@ -217,9 +248,23 @@ class AppSettingsController extends Notifier<AppSettings> {
     _watchSynced();
     final modeIndex = prefs.getInt(_kMode) ?? ThemeMode.system.index;
     final seed = prefs.getInt(_kSeed);
+    // Bản cũ chọn màu gốc: đổi sang bảng phối gần nhất; màu tự chọn → Tùy
+    // chỉnh với màu Nhấn là màu đó.
+    final legacyCustom = prefs.getString(_kScheme) == null &&
+        seed != null &&
+        AppPalette.fromLegacySeed(seed) == null;
+    final schemeId = prefs.getString(_kScheme) ??
+        (legacyCustom
+            ? AppPalette.customId
+            : (AppPalette.fromLegacySeed(seed) ?? AppPalette.defaultId));
+    SchemeRoles? custom(String key, SchemeRoles base) =>
+        SchemeRoles.decode(prefs.getString(key)) ??
+        (legacyCustom ? base.withRole(SchemeRole.accent, Color(seed)) : null);
     return AppSettings(
       themeMode: ThemeMode.values[modeIndex.clamp(0, ThemeMode.values.length - 1)],
-      seedColor: seed == null ? AppPalette.defaultSeed : Color(seed),
+      schemeId: schemeId,
+      customLight: custom(_kCustomLight, AppPalette.byId(null).light),
+      customDark: custom(_kCustomDark, AppPalette.byId(null).dark),
       swipeBetweenPages: prefs.getBool(_kSwipe) ?? true,
       // Đọc đồng bộ từ prefs → khung hình đầu đã đúng cạnh, không nháy.
       navSide: NavSide.fromName(prefs.getString(kNavSide)),
@@ -242,6 +287,10 @@ class AppSettingsController extends Notifier<AppSettings> {
           .split(',')
           .where((e) => e.isNotEmpty)
           .toList(),
+      shownTools: (prefs.getString(kShownTools) ?? '')
+          .split(',')
+          .where((e) => e.isNotEmpty)
+          .toSet(),
       hideNavOnScroll: prefs.getBool(kHideNav) ?? false,
       hideHeaderOnScroll: prefs.getBool(kHideHeader) ?? true,
       navBlur: (prefs.getDouble(kNavBlur) ?? 14).clamp(0, 24).toDouble(),
@@ -312,12 +361,34 @@ class AppSettingsController extends Notifier<AppSettings> {
     _prefs.setInt(_kMode, mode.index);
   }
 
-  void setSeedColor(Color color) {
-    state = state.copyWith(seedColor: color);
-    _prefs.setInt(_kSeed, color.toARGB32());
+  void setScheme(String id) {
+    state = state.copyWith(schemeId: id);
+    _prefs.setString(_kScheme, id);
   }
 
-  void resetSeedColor() => setSeedColor(AppPalette.defaultSeed);
+  /// Đổi một màu của bảng tự phối (chế độ [b]); tự chuyển sang Tùy chỉnh.
+  void setCustomRole(Brightness b, SchemeRole role, Color c) {
+    final next = state.customOf(b).withRole(role, c);
+    _saveCustom(b, next);
+  }
+
+  /// Chép bảng có sẵn [id] vào bảng tự phối (cả Sáng và Tối) để chỉnh tiếp.
+  void copyToCustom(String id) {
+    final p = AppPalette.byId(id);
+    _saveCustom(Brightness.light, p.light);
+    _saveCustom(Brightness.dark, p.dark);
+  }
+
+  void _saveCustom(Brightness b, SchemeRoles r) {
+    final dark = b == Brightness.dark;
+    state = dark
+        ? state.copyWith(schemeId: AppPalette.customId, customDark: r)
+        : state.copyWith(schemeId: AppPalette.customId, customLight: r);
+    _prefs.setString(_kScheme, AppPalette.customId);
+    _prefs.setString(dark ? _kCustomDark : _kCustomLight, r.encode());
+  }
+
+  void resetScheme() => setScheme(AppPalette.defaultId);
 
   void setSwipe(bool enabled) {
     state = state.copyWith(swipeBetweenPages: enabled);
@@ -383,6 +454,14 @@ class AppSettingsController extends Notifier<AppSettings> {
   void setToolOrder(List<String> order) {
     state = state.copyWith(toolOrder: order);
     _saveUi(kToolOrder, order.join(','));
+  }
+
+  /// Ẩn / hiện một công cụ tùy chọn trên thanh công cụ.
+  void setToolShown(String name, bool on) {
+    final next = {...state.shownTools};
+    on ? next.add(name) : next.remove(name);
+    state = state.copyWith(shownTools: next);
+    _saveUi(kShownTools, next.join(','));
   }
 
   void setHideNavOnScroll(bool on) {

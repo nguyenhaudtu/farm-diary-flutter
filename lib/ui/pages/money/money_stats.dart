@@ -729,7 +729,7 @@ class SeasonHarvestSection extends ConsumerWidget {
         ),
         if (batches.isEmpty)
           Padding(
-            padding: EdgeInsets.all(24),
+            padding: const EdgeInsets.all(24),
             child: Center(child: Text('Chưa ghi đợt thu hoạch nào.'.tr)),
           )
         else

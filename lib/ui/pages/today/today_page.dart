@@ -82,9 +82,7 @@ class TodayPage extends ConsumerWidget {
       }
       ref.read(moneyPeriodProvider.notifier).open(MoneyPeriodKind.week);
       // Ghi nhớ để trang chưa dựng cũng mở đúng; trang đã dựng nhận yêu cầu.
-      ref.read(viewMemoryProvider).setIndex(ViewMemory.statsTab, 0);
-      ref.read(subTabRequestProvider.notifier).request(AppTab.stats, 0);
-      nav.goTo(AppTab.stats);
+      goToSubTab(ref.read, AppTab.stats, StatsSub.work);
     }
 
     // Màn nhỏ: sang Nhật ký › Ca làm, hiện các ca Đang làm + Chưa làm.
@@ -107,9 +105,7 @@ class TodayPage extends ConsumerWidget {
         return;
       }
       ref.read(moneyPeriodProvider.notifier).open(MoneyPeriodKind.week);
-      ref.read(viewMemoryProvider).setIndex(ViewMemory.statsTab, 1);
-      ref.read(subTabRequestProvider.notifier).request(AppTab.stats, 1);
-      nav.goTo(AppTab.stats);
+      goToSubTab(ref.read, AppTab.stats, StatsSub.cost);
     }
 
     final tiles = [
@@ -1001,7 +997,7 @@ class _MiniStat extends StatelessWidget {
   }
 }
 
-/// Gợi ý khi CSDL trống: nạp dữ liệu mẫu để thử (có thể Hoàn tác).
+/// Gợi ý khi CSDL trống: nạp dữ liệu mẫu để thử.
 class _EmptyDataCard extends ConsumerStatefulWidget {
   const _EmptyDataCard();
 
@@ -1028,7 +1024,7 @@ class _EmptyDataCardState extends ConsumerState<_EmptyDataCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Dữ liệu được lưu ngay trên máy. Bạn có thể nạp dữ liệu mẫu để thử các trang, rồi Hoàn tác để xóa đi.'.tr),
+          Text('Dữ liệu được lưu ngay trên máy. Bạn có thể nạp dữ liệu mẫu để thử các trang, rồi xóa ở Cài đặt › Dữ liệu mẫu.'.tr),
           const SizedBox(height: 12),
           FilledButton.icon(
             onPressed: _busy ? null : _seed,

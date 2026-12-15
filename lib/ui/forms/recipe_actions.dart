@@ -7,16 +7,15 @@ import 'form_kit.dart';
 import 'recipe_form.dart';
 import '../../core/i18n/i18n.dart';
 
-/// Mở form công thức rồi báo kết quả kèm Hoàn tác. Trả về id đã lưu.
+/// Mở form công thức rồi báo kết quả. Trả về id đã lưu.
 Future<String?> addRecipe(
   BuildContext context,
   WidgetRef ref, {
   RecipeFields? initial,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
-  final undo = ref.read(undoRepositoryProvider);
   final id = await showRecipeForm(context, initial: initial);
-  if (id != null) showUndoToast(messenger, undo, 'Đã lưu công thức'.tr);
+  if (id != null) showToast(messenger, 'Đã lưu công thức'.tr);
   return id;
 }
 

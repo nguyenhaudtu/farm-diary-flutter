@@ -33,8 +33,6 @@ part 'app_database.g.dart';
     PlotTreeGroups,
     ImageBlobs,
     Outbox,
-    UndoSteps,
-    UndoEntries,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -54,8 +52,9 @@ class AppDatabase extends _$AppDatabase {
   /// v2: chuyển schema về 17 bảng của Code12.gs (chưa phát hành bản nào
   /// dùng v1 → tạo lại toàn bộ).
   /// v3: thêm bảng cục bộ `image_blobs` (ảnh mặt hàng / ca đã nén).
+  /// v4: bỏ 2 bảng Hoàn tác; lô thêm sơ đồ hàng.
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   /// Tên SQL của 17 bảng đồng bộ (đúng tên bảng trên Sheets).
   static const syncedTables = {
@@ -78,15 +77,6 @@ class AppDatabase extends _$AppDatabase {
     'expenses',
   };
 
-  /// Bảng không tham gia Hoàn tác/Làm lại.
-  static const nonUndoableTables = {
-    'undo_steps',
-    'undo_entries',
-    'settings',
-    'outbox',
-    'image_blobs',
-  };
-
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) => m.createAll(),
@@ -106,6 +96,13 @@ class AppDatabase extends _$AppDatabase {
             return;
           }
           if (from < 3) await m.createTable(imageBlobs);
+          if (from < 4) {
+            // 2.22.0: bỏ Hoàn tác / Làm lại.
+            await customStatement('DROP TABLE IF EXISTS "undo_entries"');
+            await customStatement('DROP TABLE IF EXISTS "undo_steps"');
+            // Lô: sơ đồ hàng cây (đồng bộ lên Sheet).
+            await m.addColumn(plots, plots.treeRows);
+          }
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA journal_mode = WAL');

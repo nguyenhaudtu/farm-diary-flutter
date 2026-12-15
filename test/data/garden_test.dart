@@ -4,20 +4,22 @@ import 'package:farm_diary/data/local/app_database.dart';
 import 'package:farm_diary/data/repositories/garden_repository.dart';
 import 'package:farm_diary/data/repositories/settings_repository.dart';
 import 'package:farm_diary/data/repositories/stock_repository.dart';
-import 'package:farm_diary/data/repositories/undo_repository.dart';
+import 'package:farm_diary/data/repositories/db_writes.dart';
 import 'package:farm_diary/domain/models/stock_item.dart';
+import 'package:farm_diary/domain/services/plot_rows.dart';
+import 'package:farm_diary/data/sync/sync_codec.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   late AppDatabase db;
-  late UndoRepository undo;
+  late DbWrites writes;
   late GardenRepository repo;
 
   setUp(() {
     db = AppDatabase(NativeDatabase.memory());
-    undo = UndoRepository(db);
-    repo = GardenRepository(db, undo);
+    writes = DbWrites(db);
+    repo = GardenRepository(db, writes);
   });
   tearDown(() => db.close());
 
@@ -33,8 +35,37 @@ void main() {
 
     await repo.deletePlot(id);
     expect((await db.select(db.plots).getSingle()).deleted, isTrue);
-    expect(await undo.undo(), isNotNull);
-    expect((await db.select(db.plots).getSingle()).deleted, isFalse);
+  });
+
+  test('lô theo sơ đồ hàng: số cây = tổng hàng; đồng bộ cột treeRows', () async {
+    final id = await repo.savePlot(
+        name: 'Lô B',
+        treeCount: 5,
+        rows: [...PlotRows.grid(3, 20, 2019), const PlotRowSpec(10)]);
+    final p = await db.select(db.plots).getSingle();
+    expect(p.treeCount, 70);
+    expect(PlotRows.decode(p.treeRows).length, 4);
+
+    final codec = SyncCodec(db);
+    final out = (await codec.read('plots', id))!;
+    expect(out['treeRows'], [
+      {'n': 20, 'y': 2019},
+      {'n': 20, 'y': 2019},
+      {'n': 20, 'y': 2019},
+      {'n': 10},
+    ]);
+    // Máy khác bỏ sơ đồ hàng (Sheet trả về []) → null trên máy này.
+    out['treeRows'] = <Object>[];
+    out['updatedAt'] = (out['updatedAt'] as int) + 1000;
+    expect(await codec.apply('plots', out), isTrue);
+    expect((await db.select(db.plots).getSingle()).treeRows, isNull);
+
+    // Bỏ sơ đồ hàng → số cây nhập tay.
+    await repo.savePlot(id: id, name: 'Lô B', treeCount: 50);
+    expect((await db.select(db.plots).getSingle()).treeCount, 50);
+    await expectLater(
+        repo.savePlot(name: 'C', rows: [const PlotRowSpec(5, 1800)]),
+        throwsA(isA<GardenException>()));
   });
 
   test('kiểm tra dữ liệu: tên trống, số âm, vụ ngược ngày, chu kỳ ngược ngày', () async {
@@ -59,8 +90,6 @@ void main() {
     await repo.deletePlot(id);
     final g = await db.select(db.plotTreeGroups).getSingle();
     expect(g.deleted, isTrue);
-    await undo.undo();
-    expect((await db.select(db.plotTreeGroups).getSingle()).deleted, isFalse);
   });
 
   test('vụ và chu kỳ ra hoa', () async {
@@ -103,7 +132,7 @@ void main() {
 
   group('Nhóm phân thuốc / vật tư', () {
     late StockRepository stock;
-    setUp(() => stock = StockRepository(db, undo));
+    setUp(() => stock = StockRepository(db, writes));
 
     Future<String> item(String name, StockKind k, String? group) =>
         stock.createItem(kind: k, name: name, unit: 'chai', groupName: group);
@@ -142,8 +171,6 @@ void main() {
       expect((await db.select(db.outbox).get()).where((o) => o.targetTable == 'items'),
           hasLength(2)); // đồng bộ lên Sheets
 
-      await undo.undo();
-      expect(await groupsOf(StockKind.pesticide), ['Nhóm cũ', 'Nhóm cũ', 'Khác nữa']);
     });
 
     test('xóa nhóm: mặt hàng về "Khác" (không bị xóa); nhóm hệ thống được bảo vệ',

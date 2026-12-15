@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import '../widgets/sync_dot.dart';
 import 'package:flutter/services.dart';
@@ -19,8 +21,6 @@ import '../../state/navigation/nav_controller.dart';
 import '../../state/settings/app_settings.dart';
 import '../pages/diary/diary_page.dart';
 import '../pages/inventory/inventory_page.dart';
-import '../pages/library/library_page.dart';
-import '../pages/money/money_page.dart';
 import '../pages/stats/stats_page.dart';
 import '../pages/today/today_page.dart';
 import '../widgets/auto_hide_bar.dart';
@@ -58,6 +58,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     // Chuyển tab → thoát chế độ chỉnh bố cục của trang cũ, hiện lại thanh.
     _nav = ref.read(navControllerProvider)
       ..currentIndex.addListener(_onTabChanged);
+    _barsVisible.addListener(_onBarsVisible);
   }
 
   late final NavController _nav;
@@ -66,6 +67,22 @@ class _AppShellState extends ConsumerState<AppShell> {
   /// Thanh lọc đang hiện (thu gọn khi cuộn xuống); các thanh lọc trong trang nghe.
   late final ValueNotifier<bool> _barsVisible = ref.read(barsVisibleProvider);
   late final ValueNotifier<double?> _drag = ref.read(barsDragProvider);
+
+  /// Đệm đáy theo trạng thái ĐÃ XONG của thanh điều hướng: hiện thì đổi ngay,
+  /// ẩn thì đổi khi thanh trượt xong → trang không xếp lại giữa hiệu ứng.
+  final ValueNotifier<bool> _reserveVisible = ValueNotifier(true);
+  Timer? _reserveTimer;
+
+  void _onBarsVisible() {
+    _reserveTimer?.cancel();
+    if (_barsVisible.value) {
+      _reserveVisible.value = true;
+    } else {
+      _reserveTimer = Timer(barSlideDuration, () {
+        if (mounted && !_barsVisible.value) _reserveVisible.value = false;
+      });
+    }
+  }
 
   /// Đã cuộn tới cuối trang (hiện nút lên đầu trang) + vị trí cuộn đang xem.
   final ValueNotifier<bool> _atEnd = ValueNotifier(false);
@@ -94,6 +111,9 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   void dispose() {
     _nav.currentIndex.removeListener(_onTabChanged);
+    _barsVisible.removeListener(_onBarsVisible);
+    _reserveTimer?.cancel();
+    _reserveVisible.dispose();
     super.dispose();
   }
 
@@ -344,7 +364,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     // Thanh dưới nằm ở khe bottomNavigationBar → thông báo nổi phía trên nó.
     Widget? phoneBottomBar() {
       final media = MediaQuery.of(context);
-      // Thanh điều hướng 5 tab luôn nằm dưới và luôn hiện.
+      // Thanh điều hướng 4 tab luôn nằm dưới và luôn hiện.
       final column = Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -368,7 +388,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       final mq = MediaQuery.of(context);
       final keyboard = mq.viewInsets.bottom > 0;
       return ValueListenableBuilder<bool>(
-        valueListenable: _barsVisible,
+        valueListenable: _reserveVisible,
         builder: (context, visible, _) {
           // Thanh điều hướng đã ẩn (cuộn xuống) → nội dung xuống sát đáy, chừa 12 px.
           final navHidden = hideNav && !visible && !wide;
@@ -504,8 +524,6 @@ class _ShellPageView extends ConsumerWidget {
         KeepAlivePage(child: DiaryPage()),
         KeepAlivePage(child: InventoryPage()),
         KeepAlivePage(child: StatsPage()),
-        KeepAlivePage(child: LibraryPage()),
-        KeepAlivePage(child: MoneyPage()),
       ],
     );
   }
@@ -639,7 +657,7 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// Thanh 5 tab + nút Thêm trên điện thoại (dưới đáy hoặc trên cùng).
+/// Thanh 4 tab + nút Thêm trên điện thoại (dưới đáy hoặc trên cùng).
 class _PhoneTabRow extends StatelessWidget {
   const _PhoneTabRow({required this.nav, required this.onTop});
 
@@ -659,7 +677,7 @@ class _PhoneTabRow extends StatelessWidget {
           children: [
             Expanded(child: PillNavBar(nav: nav)),
             const SizedBox(width: 10),
-            const QuickAddButton(size: PillNavBar.height),
+            const QuickAddButton(size: 52),
           ],
         ),
       ),

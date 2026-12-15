@@ -11,12 +11,13 @@ import '../../widgets/function_strip.dart' show StripAction;
 import '../../widgets/pill_segmented.dart';
 import '../../widgets/remembered_sub_tab.dart';
 import '../diary/diary_page.dart' show WorkStatsView;
+import '../money/money_page.dart';
 import '../money/money_stats.dart' show MoneyStatsView;
 import '../money/period_bar.dart';
 import 'recap_view.dart';
 
-/// Thống kê: Việc (ca làm) · Tổng chi (tiền) · Tổng kết. Ba tab dùng chung
-/// một thanh lọc kỳ (Tuần / Tháng / Vụ / Tùy chỉnh) như trang Tiền.
+/// Thống kê: Tiền (Công / Chi phí) · Việc · Tổng chi · Tổng kết. Các tab dùng
+/// chung một thanh lọc kỳ (Tuần / Tháng / Vụ).
 class StatsPage extends ConsumerStatefulWidget {
   const StatsPage({super.key});
 
@@ -28,35 +29,48 @@ class _StatsPageState extends ConsumerState<StatsPage> with RememberedSubTab {
   @override
   String get subTabKey => ViewMemory.statsTab;
   @override
-  int get subTabCount => 3;
+  int get subTabCount => StatsSub.count;
   @override
   AppTab get subTabOwner => AppTab.stats;
 
-  static const _labels = ['Việc', 'Tổng chi', 'Tổng kết'];
+  static const _labels = ['Tiền', 'Việc', 'Tổng chi', 'Tổng kết'];
   static const _icons = [
-    Icons.event_note_outlined,
     Icons.payments_outlined,
+    Icons.event_note_outlined,
+    Icons.pie_chart_outline_rounded,
     Icons.auto_awesome_outlined,
   ];
+
+  bool get _money => subTab == StatsSub.money;
 
   @override
   Widget build(BuildContext context) {
     return MasterDetail(
       tab: AppTab.stats,
-      emptyText: 'Chọn một mục để xem chi tiết.'.tr,
-      emptyIcon: Icons.bar_chart_rounded,
+      emptyText: _money
+          ? 'Chọn một người làm để xem công nợ.'.tr
+          : 'Chọn một mục để xem chi tiết.'.tr,
+      emptyIcon: _money ? Icons.groups_outlined : Icons.bar_chart_rounded,
       master: _master(),
     );
   }
 
   Widget _master() {
     return FunctionBarLayout(
-      filterActions: periodStripActions(context, ref),
+      filterActions: [
+        if (_money) ...moneyStripActions(ref),
+        ...periodStripActions(context, ref),
+      ],
       barActions: [
         for (final (i, l) in _labels.indexed)
           StripAction(_icons[i], l.tr, () => setSubTab(i), on: i == subTab),
       ],
-      filter: const PeriodBar(),
+      filter: _money
+          ? const Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [MoneySubBar(), PeriodBar()],
+            )
+          : const PeriodBar(),
       bar: PillSegmented(
         labels: [for (final l in _labels) l.tr],
         index: subTab,
@@ -64,7 +78,12 @@ class _StatsPageState extends ConsumerState<StatsPage> with RememberedSubTab {
       ),
       child: AnimatedIndexedStack(
         index: subTab,
-        children: const [WorkStatsView(), MoneyStatsView(), RecapView()],
+        children: [
+          MoneyView(index: ref.watch(moneyTabProvider)),
+          const WorkStatsView(),
+          const MoneyStatsView(),
+          const RecapView(),
+        ],
       ),
     );
   }

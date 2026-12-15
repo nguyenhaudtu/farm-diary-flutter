@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -44,17 +43,17 @@ class AppearanceSection extends ConsumerWidget {
             ButtonSegment(
               value: ThemeMode.system,
               label: segLabel('Hệ thống'.tr),
-              icon: segNarrow(context) ? null : Icon(Icons.brightness_auto_rounded),
+              icon: segNarrow(context) ? null : const Icon(Icons.brightness_auto_rounded),
             ),
             ButtonSegment(
               value: ThemeMode.light,
               label: segLabel('Sáng'.tr),
-              icon: segNarrow(context) ? null : Icon(Icons.light_mode_rounded),
+              icon: segNarrow(context) ? null : const Icon(Icons.light_mode_rounded),
             ),
             ButtonSegment(
               value: ThemeMode.dark,
               label: segLabel('Tối'.tr),
-              icon: segNarrow(context) ? null : Icon(Icons.dark_mode_rounded),
+              icon: segNarrow(context) ? null : const Icon(Icons.dark_mode_rounded),
             ),
           ],
           selected: {settings.themeMode},
@@ -62,14 +61,11 @@ class AppearanceSection extends ConsumerWidget {
           onSelectionChanged: (s) => ctrl.setThemeMode(s.first),
         ),
         GroupHeaderLite('Màu giao diện'.tr),
-        _SwatchGrid(
-          selected: settings.seedColor,
-          onPick: ctrl.setSeedColor,
-        ),
+        const _SchemePicker(),
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton.icon(
-            onPressed: ctrl.resetSeedColor,
+            onPressed: ctrl.resetScheme,
             icon: const Icon(Icons.restart_alt_rounded),
             label: Text('Về mặc định'.tr),
           ),
@@ -81,7 +77,7 @@ class AppearanceSection extends ConsumerWidget {
 
 // ============================================================== Điều hướng
 
-/// Mọi cài đặt của thanh điều hướng 5 tab và các thanh kính nổi (thanh chức năng,
+/// Mọi cài đặt của thanh điều hướng 4 tab và các thanh kính nổi (thanh chức năng,
 /// thanh lọc, ô tìm kiếm Cài đặt dùng chung blur / độ mờ).
 class NavBarSection extends ConsumerWidget {
   const NavBarSection({super.key});
@@ -102,7 +98,7 @@ class NavBarSection extends ConsumerWidget {
             contentPadding: EdgeInsets.zero,
             title: Text('Ẩn thanh điều hướng khi cuộn'.tr),
             subtitle: Text(
-                'Cuộn xuống ẩn luôn thanh điều hướng 5 tab (cùng thanh lọc); cuộn lên hoặc chạm cuối trang thì hiện lại, vừa khít nội dung.'.tr),
+                'Cuộn xuống ẩn luôn thanh điều hướng 4 tab (cùng thanh lọc); cuộn lên hoặc chạm cuối trang thì hiện lại, vừa khít nội dung.'.tr),
             value: settings.hideNavOnScroll,
             onChanged: ctrl.setHideNavOnScroll,
           ),
@@ -128,8 +124,8 @@ class NavBarSection extends ConsumerWidget {
           contentPadding: EdgeInsets.zero,
           title: Text('Hiệu ứng làm mờ (Blur)'.tr),
           subtitle: Text(kIsWeb
-              ? 'Làm mờ nền phía sau thanh điều hướng 5 tab. Bản web (nhất là iPhone) bật sẽ làm cuộn giật, nên mặc định tắt.'.tr
-              : 'Làm mờ nền phía sau thanh điều hướng 5 tab.'.tr),
+              ? 'Làm mờ nền phía sau thanh điều hướng 4 tab. Bản web (nhất là iPhone) bật sẽ làm cuộn giật, nên mặc định tắt.'.tr
+              : 'Làm mờ nền phía sau thanh điều hướng 4 tab.'.tr),
           value: settings.blur,
           onChanged: ctrl.setBlur,
         ),
@@ -200,12 +196,12 @@ class NavigationSection extends ConsumerWidget {
             ButtonSegment(
               value: NavSide.left,
               label: segLabel('Trái'.tr),
-              icon: segNarrow(context) ? null : Icon(Icons.align_horizontal_left_rounded),
+              icon: segNarrow(context) ? null : const Icon(Icons.align_horizontal_left_rounded),
             ),
             ButtonSegment(
               value: NavSide.right,
               label: segLabel('Phải'.tr),
-              icon: segNarrow(context) ? null : Icon(Icons.align_horizontal_right_rounded),
+              icon: segNarrow(context) ? null : const Icon(Icons.align_horizontal_right_rounded),
             ),
           ],
           selected: {settings.navSide},
@@ -217,7 +213,7 @@ class NavigationSection extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.only(top: 6),
           child: Text(
-            'Đặt thanh công cụ, 5 tab và nút Thêm sát tay đang cầm máy. Đổi nhanh bằng nút mũi tên hai chiều trên cụm điều hướng.'.tr,
+            'Đặt thanh công cụ, 4 tab và nút Thêm sát tay đang cầm máy. Đổi nhanh bằng nút mũi tên hai chiều trên cụm điều hướng.'.tr,
             style: theme.textTheme.bodySmall
                 ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
@@ -239,12 +235,12 @@ class NavigationSection extends ConsumerWidget {
             ButtonSegment(
               value: TabBarPos.bottom,
               label: segLabel('Dưới'.tr),
-              icon: segNarrow(context) ? null : Icon(Icons.vertical_align_bottom_rounded),
+              icon: segNarrow(context) ? null : const Icon(Icons.vertical_align_bottom_rounded),
             ),
             ButtonSegment(
               value: TabBarPos.top,
               label: segLabel('Trên'.tr),
-              icon: segNarrow(context) ? null : Icon(Icons.vertical_align_top_rounded),
+              icon: segNarrow(context) ? null : const Icon(Icons.vertical_align_top_rounded),
             ),
           ],
           selected: {settings.tabBarPos},
@@ -256,7 +252,7 @@ class NavigationSection extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.only(top: 6),
           child: Text(
-            'Thanh Tuần / Tháng / Ca làm / Thống kê (Nhật ký), Phân thuốc / Vật tư (Kho)… Thanh điều hướng 5 tab luôn nằm dưới.'.tr,
+            'Thanh Tuần / Tháng / Ca làm / Thống kê (Nhật ký), Phân thuốc / Vật tư (Kho)… Thanh điều hướng 4 tab luôn nằm dưới.'.tr,
             style: theme.textTheme.bodySmall
                 ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
@@ -557,7 +553,7 @@ class _FormatSectionState extends ConsumerState<FormatSection> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: EdgeInsets.only(bottom: 6),
+          padding: const EdgeInsets.only(bottom: 6),
           child: Text('Kiểu hiển thị ngày'.tr),
         ),
         Wrap(
@@ -586,7 +582,7 @@ class _FormatSectionState extends ConsumerState<FormatSection> {
           decoration: InputDecoration(
             labelText: 'Thử ô nhập tiền'.tr,
             suffixText: 'đ'.tr,
-            border: OutlineInputBorder(),
+            border: const OutlineInputBorder(),
           ),
           onChanged: (_) => setState(() {}),
         ),
@@ -612,7 +608,7 @@ class DemoSection extends ConsumerWidget {
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.dataset_outlined),
           title: Text('Nạp dữ liệu mẫu'.tr),
-          subtitle: Text('Thêm lô, kho, ca làm, chi phí mẫu để thử. Gộp thành 1 bước — Hoàn tác để xóa.'.tr),
+          subtitle: Text('Thêm lô, kho, ca làm, chi phí mẫu để thử. Xóa lại ở nút bên dưới.'.tr),
           onTap: () async {
             final messenger = ScaffoldMessenger.of(context);
             await ref.read(demoSeederProvider).run();
@@ -625,7 +621,7 @@ class DemoSection extends ConsumerWidget {
           leading: Icon(Icons.delete_sweep_outlined, color: scheme.error),
           title: Text('Xóa dữ liệu mẫu'.tr, style: TextStyle(color: scheme.error)),
           subtitle: Text(
-              'Chỉ xóa các dòng do "Nạp dữ liệu mẫu" tạo ra; dữ liệu bạn tự nhập được giữ nguyên. Có thể Hoàn tác.'.tr),
+              'Chỉ xóa các dòng do "Nạp dữ liệu mẫu" tạo ra; dữ liệu bạn tự nhập được giữ nguyên. Không hoàn tác được.'.tr),
           onTap: () async {
             final messenger = ScaffoldMessenger.of(context);
             final seeder = ref.read(demoSeederProvider);
@@ -662,118 +658,208 @@ class DemoSection extends ConsumerWidget {
 }
 // ================================================================== Phụ
 
-class _Swatch extends StatelessWidget {
-  const _Swatch({
+/// Ô xem trước một bảng phối: nền thẻ, tiêu đề, mô tả, đường kẻ, chấm nhấn.
+class _SchemeTile extends StatelessWidget {
+  const _SchemeTile({
     required this.name,
-    required this.color,
+    required this.roles,
     required this.selected,
     required this.onTap,
-    this.size = 40,
+    this.icon,
   });
 
   final String name;
-  final Color color;
-  final double size;
+  final SchemeRoles roles;
   final bool selected;
   final VoidCallback onTap;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
+    final r = roles;
+    final ring = Theme.of(context).colorScheme.primary;
     return Tooltip(
       message: name,
-      child: InkResponse(
+      child: InkWell(
         onTap: onTap,
-        radius: 26,
+        borderRadius: BorderRadius.circular(14),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
-          width: size,
-          height: size,
+          padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
           decoration: BoxDecoration(
-            color: color,
-            // Đen trắng: nửa đen nửa trắng.
-            gradient: AppPalette.isMono(color)
-                ? const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    stops: [0.5, 0.5],
-                    colors: [Colors.black, Colors.white])
-                : null,
-            shape: BoxShape.circle,
+            color: r.content,
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: selected
-                  ? Theme.of(context).colorScheme.onSurface
-                  : Theme.of(context).colorScheme.outlineVariant,
-              width: selected ? 3 : 1,
+              color: selected ? ring : r.divider,
+              width: selected ? 2.5 : 1,
             ),
           ),
-          child: selected
-              ? Icon(Icons.check_rounded,
-                  color: AppPalette.isMono(color)
-                      ? Colors.red
-                      : (color.computeLuminance() > 0.45
-                          ? Colors.black87
-                          : Colors.white),
-                  size: 20)
-              : null,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(children: [
+                Container(
+                  width: 14,
+                  height: 14,
+                  decoration:
+                      BoxDecoration(color: r.accent, shape: BoxShape.circle),
+                  child: icon == null
+                      ? null
+                      : Icon(icon, size: 10, color: r.content),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: r.title,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13),
+                  ),
+                ),
+                if (selected)
+                  Icon(Icons.check_circle_rounded, size: 16, color: r.accent),
+              ]),
+              const SizedBox(height: 6),
+              Container(height: 1, color: r.divider),
+              const SizedBox(height: 6),
+              Text(
+                'Mô tả'.tr,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: r.desc, fontSize: 12),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// Bảng màu: 3 hàng đều, canh giữa (kích thước ô co theo bề rộng).
-class _SwatchGrid extends StatelessWidget {
-  const _SwatchGrid({required this.selected, required this.onPick});
-
-  final Color selected;
-  final ValueChanged<Color> onPick;
-
-  static const _perRow = 5;
+/// Chọn bảng phối màu: các bảng có sẵn + Tùy chỉnh (đổi từng vai trò màu
+/// của chế độ Sáng / Tối đang hiển thị).
+class _SchemePicker extends ConsumerWidget {
+  const _SchemePicker();
 
   @override
-  Widget build(BuildContext context) {
-    const presets = AppPalette.presets;
-    // 8 màu có sẵn + ô chọn màu tùy chỉnh ở vị trí cuối (2 hàng x 5).
-    final total = presets.length + 1;
-    final rows = (total / _perRow).ceil();
-    return LayoutBuilder(builder: (context, c) {
-      final size = ((c.maxWidth - 8 * (_perRow - 1)) / _perRow).clamp(28.0, 44.0);
-      return Column(
-        children: [
-          for (var r = 0; r < rows; r++)
-            Padding(
-              padding: EdgeInsets.only(top: r == 0 ? 0 : 10),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (var i = r * _perRow;
-                      i < math.min(total, (r + 1) * _perRow);
-                      i++)
-                    Padding(
-                      padding: EdgeInsets.only(left: i % _perRow == 0 ? 0 : 8),
-                      child: i == presets.length
-                          ? _CustomSwatch(
-                              size: size,
-                              current: selected,
-                              isCustom: !presets.any((p) =>
-                                  p.$2.toARGB32() == selected.toARGB32()),
-                              onPick: onPick,
-                            )
-                          : _Swatch(
-                        name: presets[i].$1,
-                        color: presets[i].$2,
-                        size: size,
-                        selected:
-                            selected.toARGB32() == presets[i].$2.toARGB32(),
-                        onTap: () => onPick(presets[i].$2),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(appSettingsProvider);
+    final ctrl = ref.read(appSettingsProvider.notifier);
+    final b = Theme.of(context).brightness;
+    final custom = s.schemeId == AppPalette.customId;
+    final tiles = [
+      for (final p in AppPalette.presets)
+        _SchemeTile(
+          name: p.name.tr,
+          roles: p.of(b),
+          selected: s.schemeId == p.id,
+          onTap: () => ctrl.setScheme(p.id),
+        ),
+      _SchemeTile(
+        name: 'Tùy chỉnh'.tr,
+        roles: s.customOf(b),
+        selected: custom,
+        icon: Icons.tune_rounded,
+        onTap: () => ctrl.setScheme(AppPalette.customId),
+      ),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LayoutBuilder(builder: (context, c) {
+          final cols = (c.maxWidth / 120).floor().clamp(2, 5);
+          final w = (c.maxWidth - 8 * (cols - 1)) / cols;
+          return Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [for (final t in tiles) SizedBox(width: w, child: t)],
+          );
+        }),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          alignment: Alignment.topCenter,
+          child: !custom
+              ? const SizedBox(width: double.infinity)
+              : Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        (b == Brightness.dark
+                                ? 'Đang chỉnh bản Tối. Đổi sang Sáng ở trên để chỉnh bản Sáng.'
+                                : 'Đang chỉnh bản Sáng. Đổi sang Tối ở trên để chỉnh bản Tối.')
+                            .tr,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
-                    ),
-                ],
-              ),
-            ),
-        ],
-      );
-    });
+                      for (final role in SchemeRole.values)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          title: Text(role.label.tr),
+                          trailing: Container(
+                            width: 36,
+                            height: 26,
+                            decoration: BoxDecoration(
+                              color: s.customOf(b).of(role),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .outline),
+                            ),
+                          ),
+                          onTap: () async {
+                            final c = await showDialog<Color>(
+                              context: context,
+                              builder: (_) => _ColorDialog(
+                                  initial: s.customOf(b).of(role)),
+                            );
+                            if (c != null) ctrl.setCustomRole(b, role, c);
+                          },
+                        ),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: PopupMenuButton<String>(
+                          tooltip: 'Chép từ bảng có sẵn'.tr,
+                          onSelected: ctrl.copyToCustom,
+                          itemBuilder: (_) => [
+                            for (final p in AppPalette.presets)
+                              PopupMenuItem(value: p.id, child: Text(p.name.tr)),
+                          ],
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              Icon(Icons.content_copy_rounded,
+                                  size: 18,
+                                  color: Theme.of(context).colorScheme.primary),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text('Chép từ bảng có sẵn'.tr,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                        fontWeight: FontWeight.w600)),
+                              ),
+                            ]),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+        ),
+      ],
+    );
   }
 }
 
@@ -1050,65 +1136,6 @@ class _BarPosPreview extends StatelessWidget {
     );
   }
 }
-/// Ô thứ 18: chọn màu tùy ý (hộp thoại 3 thanh Sắc độ / Đậm nhạt / Sáng).
-class _CustomSwatch extends StatelessWidget {
-  const _CustomSwatch({
-    required this.size,
-    required this.current,
-    required this.isCustom,
-    required this.onPick,
-  });
-
-  final double size;
-  final Color current;
-  final bool isCustom;
-  final ValueChanged<Color> onPick;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: 'Chọn màu tùy chỉnh'.tr,
-      child: InkResponse(
-        radius: 26,
-        onTap: () async {
-          final c = await showDialog<Color>(
-            context: context,
-            builder: (_) => _ColorDialog(initial: current),
-          );
-          if (c != null) onPick(c);
-        },
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: isCustom
-                ? null
-                : const SweepGradient(colors: [
-                    Colors.red,
-                    Colors.yellow,
-                    Colors.green,
-                    Colors.cyan,
-                    Colors.blue,
-                    Colors.purple,
-                    Colors.red,
-                  ]),
-            color: isCustom ? current : null,
-            border: Border.all(
-              color: isCustom
-                  ? Theme.of(context).colorScheme.onSurface
-                  : Colors.transparent,
-              width: 3,
-            ),
-          ),
-          child: Icon(isCustom ? Icons.check_rounded : Icons.colorize_rounded,
-              color: Colors.white, size: 20),
-        ),
-      ),
-    );
-  }
-}
-
 class _ColorDialog extends StatefulWidget {
   const _ColorDialog({required this.initial});
 

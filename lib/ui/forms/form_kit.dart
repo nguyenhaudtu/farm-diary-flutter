@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/format/vn_format.dart';
 import '../../core/layout/breakpoints.dart';
-import '../../data/repositories/undo_repository.dart';
 import '../../core/i18n/i18n.dart';
 
 /// Mở form: màn rộng → hộp thoại giữa màn (rộng tối đa 560 px);
@@ -87,7 +86,7 @@ class _FormFrame extends StatelessWidget {
 
 /// Thân form cuộn được + hàng nút cố định ở đáy.
 class FormBody extends StatelessWidget {
-  FormBody({
+  const FormBody({
     super.key,
     required this.children,
     required this.onSave,
@@ -240,32 +239,28 @@ class SuggestChips extends StatelessWidget {
   }
 }
 
-/// Thông báo kèm nút Hoàn tác (tự tắt sau 4 giây).
-void showUndoToast(
-  ScaffoldMessengerState messenger,
-  UndoRepository undo,
-  String text,
-) {
-  messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(
-      content: Text(text),
-      persist: false,
-      duration: const Duration(seconds: 4),
-      action: SnackBarAction(
-          label: 'Hoàn tác'.tr, onPressed: () => runUndo(messenger, undo)),
-    ));
-}
-
-/// Hoàn tác (hoặc Làm lại nếu [redo]); báo lý do nếu bị chặn.
-Future<String?> runUndo(ScaffoldMessengerState messenger, UndoRepository undo,
-    {bool redo = false}) async {
-  try {
-    return await (redo ? undo.redo() : undo.undo());
-  } on UndoBlockedException catch (e) {
-    showToast(messenger, e.message.tr);
-    return null;
-  }
+/// Hỏi lại trước khi xóa (không còn Hoàn tác). Trả true khi người dùng bấm Xóa.
+Future<bool> confirmDelete(BuildContext context, String title,
+    {String? body}) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: Text(body ?? 'Không hoàn tác được.'.tr),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(ctx, false), child: Text('Hủy'.tr)),
+        FilledButton(
+          style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: Text('Xóa'.tr),
+        ),
+      ],
+    ),
+  );
+  return ok == true;
 }
 
 void showToast(ScaffoldMessengerState messenger, String text) => messenger

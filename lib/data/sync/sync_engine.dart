@@ -149,10 +149,16 @@ class SyncEngine {
   /// Bản Apps Script đầu tiên lưu trạng thái ca (cột shifts.status).
   static const minStatusScript = '1.15.0';
 
-  static bool statusOnServer(String v) {
+  /// Bản Apps Script đầu tiên lưu sơ đồ hàng của lô (cột plots.treeRows).
+  static const minRowsScript = '1.17.0';
+
+  static bool statusOnServer(String v) => atLeast(v, minStatusScript);
+
+  /// Phiên bản [v] (vd. `1.16.2`) ≥ [min]; chuỗi rỗng = không rõ → false.
+  static bool atLeast(String v, String min) {
     if (v.isEmpty) return false;
     List<int> p(String s) => s.split('.').map((e) => int.tryParse(e) ?? 0).toList();
-    final x = p(v), y = p(minStatusScript);
+    final x = p(v), y = p(min);
     for (var i = 0; i < 3; i++) {
       final a = i < x.length ? x[i] : 0, b = i < y.length ? y[i] : 0;
       if (a != b) return a > b;
@@ -167,6 +173,9 @@ class SyncEngine {
 
   /// Phiên bản Apps Script khi nó cũ hơn [minStatusScript] (null = đủ mới).
   String? _legacyScript;
+
+  /// Phiên bản Apps Script đọc được ở lần kéo gần nhất.
+  String _scriptVersion = '';
 
   /// [autoDownload] > 0: sau khi đồng bộ, tải tối đa số ảnh còn thiếu từ Drive.
   Future<SyncReport> sync({bool pushImages = true, int autoDownload = 0}) async {
@@ -198,6 +207,9 @@ class SyncEngine {
           if (_legacyScript != null)
             'Apps Script bản cũ (${_legacyScript!.isEmpty ? '?' : _legacyScript}) '
                 'chưa lưu trạng thái ca — dán lại Code.gs bản $minStatusScript',
+          if (await _rowsNeedNewScript())
+            'Apps Script bản cũ (${_scriptVersion.isEmpty ? '?' : _scriptVersion}) '
+                'chưa lưu sơ đồ hàng của lô — dán lại Code.gs bản $minRowsScript',
           ..._rejected,
           ...codec.failures,
         ],
@@ -205,6 +217,16 @@ class SyncEngine {
     } on SyncException catch (e) {
       return SyncReport(error: e.message, offline: e.offline);
     }
+  }
+
+  /// Có lô dùng sơ đồ hàng mà Apps Script chưa đủ mới để lưu cột này.
+  Future<bool> _rowsNeedNewScript() async {
+    if (atLeast(_scriptVersion, minRowsScript)) return false;
+    final n = await (db.select(db.plots)
+          ..where((p) => p.treeRows.isNotNull() & p.deleted.equals(false))
+          ..limit(1))
+        .get();
+    return n.isNotEmpty;
   }
 
   // ======================================== Đẩy máy này làm bản gốc
@@ -405,6 +427,7 @@ class SyncEngine {
       final v = '${res['version'] ?? ''}';
       legacy = !statusOnServer(v);
       _legacyScript = legacy ? v : null;
+      _scriptVersion = v;
       for (final r in _records(res['records'] ??
           res['tables'] ??
           res['data'] ??

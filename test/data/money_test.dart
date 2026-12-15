@@ -5,7 +5,7 @@ import 'package:farm_diary/data/repositories/farm_queries.dart';
 import 'package:farm_diary/data/repositories/money_repository.dart';
 import 'package:farm_diary/data/repositories/shift_repository.dart';
 import 'package:farm_diary/data/repositories/stock_repository.dart';
-import 'package:farm_diary/data/repositories/undo_repository.dart';
+import 'package:farm_diary/data/repositories/db_writes.dart';
 import 'package:farm_diary/domain/models/farm_enums.dart';
 import 'package:farm_diary/domain/models/money_entry.dart';
 import 'package:farm_diary/domain/models/shift.dart';
@@ -16,7 +16,7 @@ void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
   late AppDatabase db;
-  late UndoRepository undo;
+  late DbWrites writes;
   late ShiftRepository shifts;
   late StockRepository stock;
   late MoneyRepository money;
@@ -26,10 +26,10 @@ void main() {
 
   setUp(() async {
     db = AppDatabase(NativeDatabase.memory());
-    undo = UndoRepository(db);
-    stock = StockRepository(db, undo);
-    shifts = ShiftRepository(db, undo, stock);
-    money = MoneyRepository(db, undo);
+    writes = DbWrites(db);
+    stock = StockRepository(db, writes);
+    shifts = ShiftRepository(db, writes, stock);
+    money = MoneyRepository(db, writes);
     q = FarmQueries(db);
   });
   tearDown(() => db.close());
@@ -102,10 +102,6 @@ void main() {
     expect(await q.watchPayments().first, isEmpty);
     expect((await labor()).any((e) => e.paid), isFalse);
 
-    await undo.undo(); // lại có phiếu và công đã trả
-    pays = await q.watchPayments().first;
-    expect(pays, hasLength(1));
-    expect((await labor()).where((e) => e.paid), hasLength(1));
   });
 
   test('trả không hợp lệ: không chọn gì / công người khác', () async {
@@ -136,8 +132,6 @@ void main() {
 
     await money.deleteExpense(id);
     expect(await q.watchExpenses().first, isEmpty);
-    await undo.undo();
-    expect(await q.watchExpenses().first, hasLength(1));
 
     expect(
         () => money.addExpense(ExpenseInput(
@@ -219,8 +213,6 @@ void main() {
 
     await money.deleteHarvest(id1);
     expect((await q.watchHarvest().first).map((b) => b.id), [id2]);
-    await undo.undo();
-    expect(await q.watchHarvest().first, hasLength(2));
 
     expect(
         () => money.addHarvest(

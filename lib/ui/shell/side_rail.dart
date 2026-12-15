@@ -14,13 +14,13 @@ import '../../core/i18n/i18n.dart';
 
 /// Phần hiển thị của cột nút.
 enum RailMode {
-  /// Màn rộng: công cụ (icon + tên) + 5 tab + đổi cạnh + nút Thêm.
+  /// Màn rộng: công cụ (icon + tên) + 4 tab + đổi cạnh + nút Thêm.
   full,
 
   /// Điện thoại xoay ngang: chỉ cột công cụ (+ đổi cạnh).
   tools,
 
-  /// Điện thoại xoay ngang: chỉ 5 tab + nút Thêm.
+  /// Điện thoại xoay ngang: chỉ 4 tab + nút Thêm.
   nav,
 }
 
@@ -153,7 +153,7 @@ class SideRail extends ConsumerWidget {
                         _SwapButton(side: side, dense: dense),
                       if (navPart) ...[
                         const SizedBox(height: 2),
-                        QuickAddButton(size: dense ? 46 : 54),
+                        QuickAddButton(size: dense ? 44 : 50),
                       ],
                     ]),
                   ],

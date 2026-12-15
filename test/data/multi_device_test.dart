@@ -5,7 +5,7 @@ import 'package:drift/native.dart';
 import 'package:farm_diary/data/local/app_database.dart';
 import 'package:farm_diary/data/repositories/shift_repository.dart';
 import 'package:farm_diary/data/repositories/stock_repository.dart';
-import 'package:farm_diary/data/repositories/undo_repository.dart';
+import 'package:farm_diary/data/repositories/db_writes.dart';
 import 'package:farm_diary/data/sync/sync_engine.dart';
 import 'package:farm_diary/data/sync/sync_transport.dart';
 import 'package:farm_diary/domain/models/farm_enums.dart';
@@ -62,15 +62,15 @@ class SheetServer implements SyncTransport {
 class Device {
   Device(this.name, SheetServer server, DateTime Function() clock)
       : db = AppDatabase(NativeDatabase.memory()) {
-    undo = UndoRepository(db);
-    stock = StockRepository(db, undo);
-    shifts = ShiftRepository(db, undo, stock, clock: clock);
+    writes = DbWrites(db);
+    stock = StockRepository(db, writes);
+    shifts = ShiftRepository(db, writes, stock, clock: clock);
     engine = SyncEngine(db: db, transport: server);
   }
 
   final String name;
   final AppDatabase db;
-  late final UndoRepository undo;
+  late final DbWrites writes;
   late final StockRepository stock;
   late final ShiftRepository shifts;
   late final SyncEngine engine;
@@ -241,27 +241,5 @@ void main() {
     await expectSame();
     expect((await phone.shift(id)).deleted, isTrue);
     expect((await web.stockView())[itemId], 20);
-  });
-
-  test('Hoàn tác trên S24 sau khi Tablet đã sửa ca → bị chặn, không ghi đè',
-      () async {
-    final id = await phone.shifts.create(input(day(0)));
-    await phone.shifts.setStatus(id, ShiftStatus.done);
-    await expectSame();
-    await tablet.shifts.setStatus(id, ShiftStatus.planned);
-    await expectSame();
-    await expectLater(phone.undo.undo(), throwsA(isA<UndoBlockedException>()));
-    await expectSame();
-    expect((await web.shift(id)).status, ShiftStatus.planned);
-  });
-
-  test('Hoàn tác ngay trên cùng máy (chưa ai sửa) → mọi máy theo', () async {
-    final id = await phone.shifts.create(input(day(0)));
-    await phone.sync();
-    await phone.shifts.setStatus(id, ShiftStatus.done);
-    await phone.sync();
-    expect(await phone.undo.undo(), isNotNull);
-    await expectSame();
-    expect((await tablet.shift(id)).status, ShiftStatus.planned);
   });
 }

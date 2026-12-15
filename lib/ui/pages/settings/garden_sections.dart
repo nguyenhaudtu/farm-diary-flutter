@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/format/vn_format.dart';
 import '../../../data/local/app_database.dart';
@@ -8,6 +9,7 @@ import '../../../domain/models/farm_enums.dart';
 import '../../../domain/models/stock_item.dart';
 import '../../../state/item_groups.dart';
 import '../../../domain/services/today_rules.dart';
+import '../../../domain/services/plot_rows.dart';
 import '../../../domain/services/tree_rules.dart';
 import '../../../state/db_providers.dart';
 import '../../../state/today_data.dart';
@@ -29,7 +31,7 @@ Widget _empty(BuildContext context, String text) => Padding(
           style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
     );
 
-/// Hàng danh sách có Sửa / Xóa (xóa mềm, có Hoàn tác).
+/// Hàng danh sách có Sửa / Xóa (hỏi lại trước khi xóa).
 class _Row extends StatelessWidget {
   const _Row({
     required this.title,
@@ -61,16 +63,16 @@ class _Row extends StatelessWidget {
       );
 }
 
-Future<void> _deleteWithUndo(
+Future<void> _deleteConfirmed(
   BuildContext context,
   WidgetRef ref,
   Future<void> Function() action,
   String message,
 ) async {
   final messenger = ScaffoldMessenger.of(context);
-  final undo = ref.read(undoRepositoryProvider);
+  if (!await confirmDelete(context, 'Xóa mục này?'.tr)) return;
   await action();
-  showUndoToast(messenger, undo, message);
+  showToast(messenger, message);
 }
 
 // ================================================================== Lô
@@ -93,10 +95,12 @@ class PlotsSection extends ConsumerWidget {
             subtitle: [
               if (p.areaHa != null) '${qtyText(p.areaHa)} ha',
               if (p.treeCount != null) '{0} cây'.trf([p.treeCount]),
+              if (PlotRows.decode(p.treeRows) case final r when r.isNotEmpty)
+                '{0} hàng'.trf([r.length]),
               if ((p.note ?? '').isNotEmpty) p.note!,
             ].join(' · '),
             onEdit: () => showPlotForm(context, plot: p),
-            onDelete: () => _deleteWithUndo(context, ref,
+            onDelete: () => _deleteConfirmed(context, ref,
                 () => repo.deletePlot(p.id), 'Đã xóa lô "{0}"'.trf([p.name])),
           ),
         const SizedBox(height: 8),
@@ -162,6 +166,16 @@ class _LocationSectionState extends ConsumerState<LocationSection> {
     }
   }
 
+  /// Có tọa độ → ghim đúng chỗ; chưa có → mở bản đồ (tìm theo tên nơi nếu có)
+  /// để giữ tay lên vườn lấy tọa độ.
+  Future<void> _openMaps() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await launchUrl(
+        mapsUrl(parseQty(_lat.text), parseQty(_lng.text), _place.text),
+        mode: LaunchMode.externalApplication);
+    if (!ok) showToast(messenger, 'Không mở được Google Maps.'.tr);
+  }
+
   @override
   Widget build(BuildContext context) {
     final loc = ref.watch(gardenLocationProvider).value;
@@ -209,9 +223,18 @@ class _LocationSectionState extends ConsumerState<LocationSection> {
                 style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ),
         const SizedBox(height: 12),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: FilledButton(onPressed: _save, child: Text('Lưu vị trí'.tr)),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            FilledButton(onPressed: _save, child: Text('Lưu vị trí'.tr)),
+            // Xem tọa độ đang nhập trên bản đồ (hoặc tìm chỗ vườn để lấy tọa độ).
+            OutlinedButton.icon(
+              onPressed: _openMaps,
+              icon: const Icon(Icons.map_outlined),
+              label: Text('Mở Google Maps'.tr),
+            ),
+          ],
         ),
       ],
     );
@@ -330,28 +353,51 @@ class _TreesSectionState extends ConsumerState<TreesSection> {
                       style: theme.textTheme.titleSmall
                           ?.copyWith(fontWeight: FontWeight.w700)),
                 ),
-                TextButton.icon(
-                  onPressed: () => showTreeGroupForm(context, plot: p),
-                  icon: const Icon(Icons.add_rounded),
-                  label: Text('Thêm nhóm'.tr),
-                ),
+                // Lô có sơ đồ hàng: năm trồng sửa trong từng hàng của lô.
+                if (PlotRows.decode(p.treeRows).isNotEmpty)
+                  TextButton.icon(
+                    onPressed: () => showPlotForm(context, plot: p),
+                    icon: const Icon(Icons.view_week_outlined),
+                    label: Text('Sửa sơ đồ hàng'.tr),
+                  )
+                else
+                  TextButton.icon(
+                    onPressed: () => showTreeGroupForm(context, plot: p),
+                    icon: const Icon(Icons.add_rounded),
+                    label: Text('Thêm nhóm'.tr),
+                  ),
               ],
             ),
           ),
-          if (!groups.any((g) => g.plotId == p.id))
+          if (PlotRows.decode(p.treeRows) case final rows when rows.isNotEmpty)
+            for (final (y, n, trees) in PlotRows.byYear(rows))
+              _Row(
+                title: y == null
+                    ? 'Chưa rõ năm trồng · {0} hàng · {1} cây'.trf([n, trees])
+                    : 'Trồng {0} · {1} hàng · {2} cây'.trf([y, n, trees]),
+                subtitle: y == null
+                    ? 'Tính là cây kinh doanh'.tr
+                    : TreeRules.age(y, now) >= age
+                        ? 'Cây kinh doanh ({0} tuổi)'.trf([TreeRules.age(y, now)])
+                        : 'Cây tơ ({0} tuổi)'.trf([TreeRules.age(y, now)]),
+                onEdit: () => showPlotForm(context, plot: p),
+              )
+          else if (!groups.any((g) => g.plotId == p.id))
             _empty(
                 context,
                 p.treeCount == null
                     ? 'Chưa khai báo số cây.'.tr
-                    : '{0} cây (tính là cây kinh doanh).'.trf([p.treeCount])),
-          for (final g in groups.where((g) => g.plotId == p.id))
+                    : '{0} cây (tính là cây kinh doanh).'.trf([p.treeCount]))
+          else
+            for (final g in groups.where((g) => g.plotId == p.id))
             _Row(
               title: 'Trồng {0} · {1} cây{2}'.trf([g.plantedYear, g.treeCount, (g.variety ?? '').isEmpty ? '' : ' · ${g.variety}']),
               subtitle: TreeRules.age(g.plantedYear, now) >= age
                   ? 'Cây kinh doanh ({0} tuổi)'.trf([TreeRules.age(g.plantedYear, now)])
                   : 'Cây tơ ({0} tuổi)'.trf([TreeRules.age(g.plantedYear, now)]),
               onEdit: () => showTreeGroupForm(context, plot: p, group: g),
-              onDelete: () => repo.deleteTreeGroup(g.id),
+              onDelete: () => _deleteConfirmed(context, ref,
+                  () => repo.deleteTreeGroup(g.id), 'Đã xóa nhóm cây'.tr),
             ),
         ],
       ],
@@ -391,7 +437,7 @@ class CyclesSection extends ConsumerWidget {
               ],
             ].join(' · '),
             onEdit: () => showCycleForm(context, cycle: c),
-            onDelete: () => _deleteWithUndo(context, ref,
+            onDelete: () => _deleteConfirmed(context, ref,
                 () => repo.deleteCycle(c.id), 'Đã xóa chu kỳ ra hoa'.tr),
           ),
         const SizedBox(height: 8),
@@ -517,7 +563,7 @@ class SeasonsSection extends ConsumerWidget {
               if (s.endDate != null) '→ ${VnFormat.date(s.endDate!)}' else 'đang chạy'.tr,
             ].join(' '),
             onEdit: () => showSeasonForm(context, season: s),
-            onDelete: () => _deleteWithUndo(context, ref,
+            onDelete: () => _deleteConfirmed(context, ref,
                 () => repo.deleteSeason(s.id), 'Đã xóa vụ "{0}"'.trf([s.name])),
           ),
         const SizedBox(height: 8),
@@ -609,12 +655,11 @@ class _ItemGroupsSectionState extends ConsumerState<ItemGroupsSection> {
     ctl.dispose();
     if (ok != true || name == g.name || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
-    final undo = ref.read(undoRepositoryProvider);
     await _run(() async {
       await ref
           .read(gardenRepositoryProvider)
           .renameItemGroup(widget.kind, g.name, name);
-      showUndoToast(messenger, undo, 'Đã đổi tên nhóm'.tr);
+      showToast(messenger, 'Đã đổi tên nhóm'.tr);
     });
   }
 
@@ -625,7 +670,7 @@ class _ItemGroupsSectionState extends ConsumerState<ItemGroupsSection> {
         title: Text('Xóa nhóm "{0}"?'.trf([g.name])),
         content: Text(g.count == 0
             ? 'Nhóm chưa có mặt hàng nào.'.tr
-            : '{0} mặt hàng trong nhóm sẽ chuyển về nhóm "Khác" (không bị xóa). Có thể Hoàn tác.'.trf([g.count])),
+            : '{0} mặt hàng trong nhóm sẽ chuyển về nhóm "Khác" (không bị xóa). Không hoàn tác được.'.trf([g.count])),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
@@ -638,12 +683,11 @@ class _ItemGroupsSectionState extends ConsumerState<ItemGroupsSection> {
     );
     if (ok != true || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
-    final undo = ref.read(undoRepositoryProvider);
     await _run(() async {
       await ref
           .read(gardenRepositoryProvider)
           .deleteItemGroup(widget.kind, g.name);
-      showUndoToast(messenger, undo, 'Đã xóa nhóm "{0}"'.trf([g.name]));
+      showToast(messenger, 'Đã xóa nhóm "{0}"'.trf([g.name]));
     });
   }
 
@@ -729,4 +773,19 @@ class CsvSettingsSection extends ConsumerWidget {
           ),
         ],
       );
+}
+
+/// Liên kết Google Maps: có tọa độ → ghim tọa độ; chưa có → tìm theo tên nơi
+/// (trống thì mở bản đồ).
+Uri mapsUrl(double? lat, double? lng, String place) {
+  if (lat != null && lng != null) {
+    return Uri.https('www.google.com', '/maps/search/', {
+      'api': '1',
+      'query': '${lat.toStringAsFixed(6)},${lng.toStringAsFixed(6)}',
+    });
+  }
+  final q = place.trim();
+  return q.isEmpty
+      ? Uri.https('www.google.com', '/maps/')
+      : Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': q});
 }

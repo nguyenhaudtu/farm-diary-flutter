@@ -5,7 +5,7 @@ import 'package:drift/drift.dart';
 import '../local/app_database.dart';
 
 /// Cài đặt & trạng thái giao diện (bảng `settings`: id = khóa, value = JSON).
-/// Không tham gia Hoàn tác.
+/// Ghi thẳng, không qua DbWrites.
 ///
 /// Quy ước khóa: `app.*` (giao diện, cử chỉ), `garden.*` (vườn, ngưỡng tuổi
 /// trái, nhắc tưới), `ui.*` (Nhật ký đang xem Tuần/Tháng, tab Tiền, lọc Kho,

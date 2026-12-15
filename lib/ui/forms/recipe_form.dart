@@ -217,7 +217,7 @@ class _RecipeFormState extends ConsumerState<RecipeForm> {
         const SizedBox(height: 4),
         if (_rows.isEmpty)
           Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
+            padding: const EdgeInsets.symmetric(vertical: 8),
             child: Text('Chưa có phân thuốc nào.'.tr),
           )
         else
@@ -412,7 +412,7 @@ class _ItemPickerState extends ConsumerState<_ItemPicker> {
             autofocus: true,
             onChanged: (v) => setState(() => _q = v),
             decoration: InputDecoration(
-              prefixIcon: Icon(Icons.search_rounded),
+              prefixIcon: const Icon(Icons.search_rounded),
               hintText: 'Tìm trong kho'.tr,
               isDense: true,
             ),

@@ -232,7 +232,7 @@ class SyncService extends Notifier<SyncStatus> with WidgetsBindingObserver {
   }
 
   /// Ngắt kết nối máy này khỏi Google Sheets và XÓA SẠCH dữ liệu trên máy
-  /// (ca, kho, tiền, ảnh, lịch sử Hoàn tác, hàng đợi chưa đẩy, địa chỉ + mã
+  /// (ca, kho, tiền, ảnh, hàng đợi chưa đẩy, địa chỉ + mã
   /// khóa). Không đụng tới Sheet / Drive và các máy khác; máy này được bỏ
   /// khỏi danh sách máy trên Sheet. [remote] = do lệnh xóa từ máy khác.
   Future<void> disconnectAndWipe({bool remote = false}) async {

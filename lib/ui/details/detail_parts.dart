@@ -167,7 +167,7 @@ class DetailNote extends StatelessWidget {
   }
 }
 
-/// Mục đã bị xóa / không còn (vd Hoàn tác thao tác tạo).
+/// Mục đã bị xóa / không còn (vd đã xóa ở máy khác).
 class DetailMissing extends StatelessWidget {
   const DetailMissing(this.text, {super.key});
 

@@ -6,7 +6,7 @@
 - **Chế độ Sáng / Tối / Hệ thống:**
   - **Sáng:** nền `#F6F7F5`, thẻ `#FFFFFF`, chữ chính `#17261B`, chữ phụ `#3A493D`, chữ mờ `#6F7D72`, viền `#E6EBE6`, nền nhẹ `#EEF2EE`, màu nhấn `#1F5A45`, nền nhấn nhạt `#E3F1E7` / `#CFE8D6`.
   - **Tối:** nền `#111513`, thẻ `#1B201D`, chữ chính `#E8EFE9`, chữ mờ `#93A095`, màu nhấn `#2F8A63`, nhấn sáng `#72D1A0`, nền nhấn nhạt `#1E3A2C` / `#2B4C3A`.
-  - **8 màu chủ đạo + màu tùy chỉnh (2.15.0):** 7 màu pastel (xanh lá — mặc định, xanh bạc hà, xanh da trời, tím oải hương, hồng phấn, cam đào, vàng bơ) + **Đen trắng** (seed xám → `DynamicSchemeVariant.monochrome`: Sáng chữ/nút đen trên nền trắng, Tối ngược lại). Bảng 2 hàng × 5 ô.
+  - **Bảng phối màu 5 vai trò (2.22.0, thay 8 màu gốc cũ):** mỗi bảng có **Nhấn** (nút, tab chọn), **Tiêu đề** (chữ chính), **Mô tả** (chữ phụ, icon thường), **Nền thẻ** (nền trang suy ra: Sáng nhạt hơn 60%, Tối sẫm hơn 35%), **Phân cách** (đường kẻ, viền thẻ); bản Sáng và Tối riêng. 8 bảng có sẵn: Vườn xanh (mặc định), Sầu riêng, Bạc hà, Trời biển, Oải hương, Hồng phấn, Đất nung, Đen trắng (`monochrome`) + **Tùy chỉnh** (đổi từng vai trò cho chế độ đang hiển thị, chép từ bảng có sẵn). Code: `AppPalette` / `SchemeRoles` (`lib/core/theme/app_palette.dart`), `AppTheme.schemeOf`; prefs `settings.scheme`, `settings.scheme.light|dark`. Bản cũ lưu `settings.seedColor` tự đổi sang bảng gần nhất (màu tự chọn → Tùy chỉnh với màu Nhấn đó).
 - **Hình khối & Viên thuốc:**
   - Thẻ bo góc `20 px`, bóng nhẹ.
   - Thanh tab và nút bấm dạng **viên thuốc**, cao `46 px`.
@@ -17,9 +17,9 @@
   - Thay đổi cục bộ chỉ cập nhật phần đổi, không làm giật hay thay đổi kích thước thanh điều hướng.
 
 ## 2. Khung ứng dụng trên Điện thoại (< 720 px)
-- **Header trên cùng:** Logo lá + chữ `Diary` + icon đồng bộ xoay vòng bên cạnh; bên phải là cụm nút tròn công cụ: Hoàn tác, Làm lại, Lịch sử, Công thức, Cẩm nang, Cài đặt.
-- **Thanh điều hướng nổi ở đáy:** Khung viên thuốc bo `28–30 px`, nền kính mờ có viền nhạt, gồm 6 tab: **Hôm nay · Nhật ký (icon lịch hiện số ngày hôm nay) · Kho · Thống kê · Thư viện · Tiền** (2.17.0 tách Thống kê thành tab riêng). Tab đang chọn mở rộng thành viên thuốc nền nhấn có cả icon và chữ; tab khác chỉ hiện icon.
-- **Nút `+` tròn nổi (`58–60 px`):** Màu nhấn chủ đạo, nằm bên phải thanh điều hướng. Chạm = thêm nhanh theo trang hiện tại; nhấn giữ (~0,45s) = menu mở rộng (Công thức, Chi phí, Trả công, Vật tư, Phân thuốc, Nhân bản ca, Thêm ca).
+- **Header trên cùng:** Logo lá + chữ `Diary` + icon đồng bộ xoay vòng bên cạnh; bên phải là cụm nút tròn công cụ: Nhắc việc, Lịch sử, Cài đặt (2.22.0 bỏ Hoàn tác / Làm lại; Cẩm nang, Công thức chuyển vào Cài đặt › Vườn, bật "Hiện trên thanh công cụ" thì hiện lại — prefs `ui.tools.shown`).
+- **Thanh điều hướng nổi ở đáy:** Khung viên thuốc bo `28–30 px`, nền kính mờ có viền nhạt, gồm 4 tab: **Hôm nay · Nhật ký (icon lịch hiện số ngày hôm nay) · Kho · Thống kê** (2.22.0: Thư viện thành tab con của Kho — Phân thuốc / Vật tư / Thư viện; Tiền vào Thống kê — Tiền (Công / Chi phí) / Việc / Tổng chi / Tổng kết; `InventorySub`, `StatsSub`, chuyển tab con bằng `goToSubTab`). Tab đang chọn mở rộng thành viên thuốc nền nhấn có cả icon và chữ; tab khác chỉ hiện icon.
+- **Nút `+` tròn nổi (`52 px`, 2.22.0; rail 44–50 px):** Màu nhấn chủ đạo, nằm bên phải thanh điều hướng. Chạm = thêm nhanh theo trang hiện tại; nhấn giữ (~0,45s) = menu mở rộng (Công thức, Chi phí, Trả công, Vật tư, Phân thuốc, Nhân bản ca, Thêm ca).
 - **Vị trí thanh tab phụ (trên / dưới):** Tùy chọn trong Cài đặt. Khi đặt ở dưới, thứ tự từ dưới lên: **Thanh điều hướng → Tab phân loại (`.seg`) → Thanh kỳ Tuần / Tháng / Vụ** (2.19.0: bỏ hàng ◀ ▶; bấm lại nút đang chọn để chọn ngày đầu / vụ — xem `docs/04`). Thanh phụ dạng viên (`PillSegmented`) có `onReselect`: Nhật ký › Tuần / Tháng bấm lại mở lịch chọn ngày đầu.
 - **Thư viện — ngày ảnh (2.19.0):** ngày ảnh lấy theo `PhotoDates.of`: `shotDate` (YYYY-MM-DD; ISO có giờ UTC đổi về giờ máy; dd/mm/yyyy) → `ts` → ngày ca / `updated_at` mặt hàng (đều đồng bộ). Trước đây ảnh mặt hàng thiếu `shotDate` lấy `created_at` — cột chỉ có trên máy (giờ tải về) nên mỗi máy một ngày. Thứ tự (`PhotoRules.compare`): ngày → `ts` (ảnh mới ghi `ts` lúc thêm) → tên → tên tệp (số tự nhiên) → id; chỉ ngày và giờ đảo theo Mới/Cũ nhất trước.
 - **Web — thanh trạng thái (2.19.0):** `SystemUiOverlayStyle.statusBarColor` trên web thành meta `theme-color` → web dùng `scaffoldBackgroundColor` (trong suốt bị vẽ thành dải đen); `WebThemeColor` đặt lại sau mỗi khung hình; `web/index.html` chỉ còn một thẻ `id="flutterweb-theme"`.
@@ -28,16 +28,17 @@
   - Cuộn xuống **chạm cuối trang** hoặc kéo quá cuối trang → ẩn ngay (trang chỉ dài hơn màn hình một chút cũng ẩn được, 2.15.0);
   - Cuộn lên `≥ 70 px` (hoặc kéo nhẹ khi đã ở đỉnh trang) → hiện lại; ở đỉnh trang luôn hiện; bấm "Lên đầu trang" cũng hiện lại.
   - Sau khi ẩn, trang co lại (bớt đệm đáy) → vị trí cuộn tự lùi: 700 ms đầu bỏ qua cuộn không do ngón tay (`dragDetails == null`) để thanh không bật lại. Các trang chính luôn kéo được (`AlwaysScrollableScrollPhysics`) nên trang vừa đủ màn hình vẫn kéo xuống để hiện thanh.
+  - **Hiệu ứng ẩn/hiện (2.22.0):** mọi thanh cùng nhịp `barSlideDuration` 240 ms, mờ dần + trượt (`FadeTransition` + `SlideTransition`/co chiều cao, nội dung trong `RepaintBoundary`); bộ điều khiển chạy tuyến tính, đường cong `easeOutCubic` áp lên giá trị → vuốt nhanh đổi hướng giữa chừng thì quay đầu tại chỗ, không giật. Đệm đáy của trang chỉ đổi khi thanh đã ẩn xong (hiện thì đổi ngay) để trang không xếp lại giữa hiệu ứng.
 
 ## 3. Bố cục Màn hình lớn (Web Desktop) & Tablet (iPadOS & Android, ≥ 720 px)
 1. **Cụm điều hướng dọc & Đảo vị trí Thanh điều hướng:**
    - Toàn bộ cụm điều hướng gom thành thanh dọc (Navigation Rail) ở cạnh màn hình (720–1099 px dạng gọn 88 px; ≥ 1100 px dạng đầy đủ 220 px).
    - **Thứ tự từ trên xuống bắt buộc:**
-     1. **Thanh công cụ** (Hoàn tác, Làm lại, Lịch sử, Công thức, Cẩm nang, Cài đặt);
-     2. **Thanh điều hướng 6 tab** (nằm **bên dưới** thanh công cụ);
+     1. **Thanh công cụ** (Nhắc việc, Lịch sử, [Công thức, Cẩm nang nếu bật], Cài đặt);
+     2. **Thanh điều hướng 4 tab** (nằm **bên dưới** thanh công cụ);
      3. **Nút Menu / Thêm (`+`)** nằm dưới cùng.
 2. **Đổi vị trí Cụm điều hướng Trái ↔ Phải (Thao tác 1 tay):**
-   - Cho phép chuyển toàn bộ cụm điều hướng (công cụ + 6 tab + nút `+`; cửa sổ thấp tự thu ô tab còn 44 px để khỏi cuộn) sang **cạnh Trái** hoặc **cạnh Phải** màn hình để thuận tiện cầm tablet bằng 1 tay.
+   - Cho phép chuyển toàn bộ cụm điều hướng (công cụ + 4 tab + nút `+`; cửa sổ thấp tự thu ô tab còn 44 px để khỏi cuộn) sang **cạnh Trái** hoặc **cạnh Phải** màn hình để thuận tiện cầm tablet bằng 1 tay.
    - Đổi nhanh qua nút chuyển trên thanh công cụ hoặc trong Cài đặt › Giao diện; lưu cục bộ trên từng máy (`ui.navSide`).
 3. **Giao diện Master–Detail (vùng nội dung ≥ 900–1000 px):**
    - Chia đôi màn hình: cột **Master** bên trái là danh sách/lưới chính; khung **Detail** bên phải (rộng ~420–480 px, có nút đóng `✕` và phím `Esc`) hiển thị chi tiết ca làm, form thêm/sửa ca, chi tiết mặt hàng kho, công nợ từng người, ảnh lớn hoặc nội dung cài đặt.

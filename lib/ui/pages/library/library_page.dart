@@ -7,88 +7,82 @@ import '../../../domain/services/photo_rules.dart';
 import '../../../state/data_providers.dart';
 import '../../../state/db_providers.dart';
 import '../../../state/library_state.dart';
-import '../../../state/navigation/app_tab.dart';
 import '../../../state/navigation/detail_state.dart';
 import '../../details/master_detail.dart';
 import '../../forms/form_kit.dart';
 import '../../widgets/common.dart';
-import '../../widgets/auto_hide_bar.dart';
 import '../../widgets/function_strip.dart' show StripAction;
 import '../../widgets/pill_segmented.dart';
 import 'photo_viewer.dart';
 import '../../../core/i18n/i18n.dart';
 
-/// Thư viện ảnh: lọc, xem Ngày / Tuần / Tháng, lưới 3 cột có dải tên.
-class LibraryPage extends ConsumerWidget {
-  const LibraryPage({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return MasterDetail(
-      tab: AppTab.library,
-      emptyText: 'Chọn một ảnh để xem lớn.'.tr,
-      emptyIcon: Icons.photo_outlined,
-      master: _LibraryBody(),
-    );
-  }
-}
-
-class _LibraryBody extends ConsumerWidget {
-  const _LibraryBody();
+/// Thư viện ảnh (tab con thứ 3 của Kho): lọc, xem Ngày / Tuần / Tháng, lưới 3
+/// cột có dải tên. Kho dựng thanh tab con; phần này cung cấp nội dung, các
+/// thanh lọc và nút cho cột icon màn rộng.
+class LibraryView extends ConsumerWidget {
+  const LibraryView({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final all = ref.watch(photosProvider);
     final groups = ref.watch(libraryGroupsProvider);
-    // Thanh Ngày / Tuần / Tháng nằm liền kề thanh điều hướng; thanh lọc nguồn ở trên nó.
-    final f = ref.watch(libraryFilterProvider);
-    final lib = ref.read(libraryFilterProvider.notifier);
-    final tags = PhotoRules.tags(PhotoRules.filter(all, kind: f.kind));
-    return FunctionBarLayout(
-      barActions: [
-        for (final (m, icon) in [
-          (PhotoGroupMode.values[0], Icons.today_outlined),
-          (PhotoGroupMode.values[1], Icons.view_week_outlined),
-          (PhotoGroupMode.values[2], Icons.calendar_month_outlined),
-        ])
-          StripAction(icon, m.label, () => lib.setMode(m), on: f.mode == m),
-      ],
-      filterActions: [
-        for (final (k, icon) in [
-          (PhotoKindFilter.all, Icons.photo_library_outlined),
-          (PhotoKindFilter.pesticide, Icons.science_outlined),
-          (PhotoKindFilter.supply, Icons.handyman_outlined),
-          (PhotoKindFilter.shift, Icons.event_note_outlined),
-        ])
-          StripAction(icon, k.label, () => lib.setKind(k), on: f.kind == k),
-        const StripAction.divider(),
-        StripAction(
-            Icons.label_outline_rounded,
-            f.tag.isEmpty ? 'Lọc theo nhãn'.tr : 'Nhãn: {0}'.trf([f.tag]),
-            tags.isEmpty
-                ? null
-                : () => const _ModeBar()._pickTag(context, ref, tags),
-            on: f.tag.isNotEmpty),
-        StripAction(
-            f.newestFirst
-                ? Icons.arrow_downward_rounded
-                : Icons.arrow_upward_rounded,
-            f.newestFirst ? 'Mới nhất trước'.tr : 'Cũ nhất trước'.tr,
-            lib.toggleSort),
-        StripAction(Icons.storage_outlined, 'Bộ nhớ ảnh'.tr,
-            () => showImageCacheSheet(context, ref)),
-      ],
-      filter: _FilterBar(all: all),
-      bar: const _ModeBar(),
-      child: all.isEmpty
-          ? EmptyHint('Chưa có ảnh nào.'.tr,
-              icon: Icons.photo_library_outlined)
-          : groups.isEmpty
-              ? EmptyHint('Không có ảnh khớp bộ lọc.'.tr,
-                  icon: Icons.filter_alt_off_outlined)
-              : _Grid(groups: groups),
-    );
+    return all.isEmpty
+        ? EmptyHint('Chưa có ảnh nào.'.tr, icon: Icons.photo_library_outlined)
+        : groups.isEmpty
+            ? EmptyHint('Không có ảnh khớp bộ lọc.'.tr,
+                icon: Icons.filter_alt_off_outlined)
+            : _Grid(groups: groups);
   }
+}
+
+/// Thanh lọc của Thư viện: lọc nguồn + Ngày / Tuần / Tháng.
+class LibraryFilterBars extends ConsumerWidget {
+  const LibraryFilterBars({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _FilterBar(all: ref.watch(photosProvider)),
+          const _ModeBar(),
+        ],
+      );
+}
+
+/// Nút cột icon (màn rộng) của Thư viện.
+List<StripAction> libraryStripActions(BuildContext context, WidgetRef ref) {
+  final all = ref.watch(photosProvider);
+  final f = ref.watch(libraryFilterProvider);
+  final lib = ref.read(libraryFilterProvider.notifier);
+  final tags = PhotoRules.tags(PhotoRules.filter(all, kind: f.kind));
+  return [
+    for (final (m, icon) in [
+      (PhotoGroupMode.values[0], Icons.today_outlined),
+      (PhotoGroupMode.values[1], Icons.view_week_outlined),
+      (PhotoGroupMode.values[2], Icons.calendar_month_outlined),
+    ])
+      StripAction(icon, m.label, () => lib.setMode(m), on: f.mode == m),
+    const StripAction.divider(),
+    for (final (k, icon) in [
+      (PhotoKindFilter.all, Icons.photo_library_outlined),
+      (PhotoKindFilter.pesticide, Icons.science_outlined),
+      (PhotoKindFilter.supply, Icons.handyman_outlined),
+      (PhotoKindFilter.shift, Icons.event_note_outlined),
+    ])
+      StripAction(icon, k.label, () => lib.setKind(k), on: f.kind == k),
+    const StripAction.divider(),
+    StripAction(
+        Icons.label_outline_rounded,
+        f.tag.isEmpty ? 'Lọc theo nhãn'.tr : 'Nhãn: {0}'.trf([f.tag]),
+        tags.isEmpty ? null : () => const _ModeBar()._pickTag(context, ref, tags),
+        on: f.tag.isNotEmpty),
+    StripAction(
+        f.newestFirst ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded,
+        f.newestFirst ? 'Mới nhất trước'.tr : 'Cũ nhất trước'.tr,
+        lib.toggleSort),
+    StripAction(Icons.storage_outlined, 'Bộ nhớ ảnh'.tr,
+        () => showImageCacheSheet(context, ref)),
+  ];
 }
 
 /// Lọc theo nguồn: 4 nút bằng nhau, vừa bề ngang (không cuộn, không đổi chiều rộng).

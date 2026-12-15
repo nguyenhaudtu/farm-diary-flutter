@@ -196,7 +196,7 @@ class _WeekViewState extends ConsumerState<_WeekView> {
               padding: const EdgeInsets.symmetric(horizontal: side),
               child: days.isEmpty
                   ? Padding(
-                      padding: EdgeInsets.symmetric(vertical: 32),
+                      padding: const EdgeInsets.symmetric(vertical: 32),
                       child: Center(child: Text('Tuần này chưa có ca nào.'.tr)),
                     )
                   : _DayMasonry(
@@ -490,7 +490,7 @@ class _MonthViewState extends ConsumerState<_MonthView> {
       ),
       if (daySelected.isEmpty)
         Padding(
-          padding: EdgeInsets.all(8),
+          padding: const EdgeInsets.all(8),
           child: Text('Không có ca nào.'.tr),
         ),
       for (final s in daySelected)

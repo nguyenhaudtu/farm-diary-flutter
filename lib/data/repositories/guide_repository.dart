@@ -4,7 +4,7 @@ import '../../domain/models/farm_enums.dart';
 import '../../domain/services/guide_rules.dart';
 import '../local/app_database.dart';
 import '../local/id_gen.dart';
-import 'undo_repository.dart';
+import 'db_writes.dart';
 
 /// Nội dung sửa được của một mục Cẩm nang.
 class GuideFields {
@@ -26,11 +26,11 @@ class GuideFields {
 }
 
 class GuideRepository {
-  GuideRepository(this.db, this.undo, {String Function()? newId})
+  GuideRepository(this.db, this.writes, {String Function()? newId})
       : _newId = newId ?? IdGen.next;
 
   final AppDatabase db;
-  final UndoRepository undo;
+  final DbWrites writes;
   final String Function() _newId;
 
   static GuideEntry toEntry(StageGuideRow r) => GuideEntry(
@@ -53,7 +53,7 @@ class GuideRepository {
   Future<int> seedIfEmpty() async {
     final any = await (db.select(db.stageGuides)..limit(1)).get();
     if (any.isNotEmpty) return 0;
-    await undo.record('Nạp cẩm nang mẫu', (w) async {
+    await writes.run((w) async {
       for (final d in GuideRules.defaults) {
         final id = _newId();
         await w.upsert(
@@ -76,7 +76,7 @@ class GuideRepository {
 
   Future<String> create(GuideFields f) {
     final task = f.task.trim();
-    return undo.record('Thêm mục cẩm nang "$task"', (w) async {
+    return writes.run((w) async {
       final id = _newId();
       await w.upsert(
         db.stageGuides,
@@ -96,7 +96,7 @@ class GuideRepository {
   }
 
   Future<void> update(String id, GuideFields f) {
-    return undo.record('Sửa mục cẩm nang "${f.task.trim()}"', (w) async {
+    return writes.run((w) async {
       await w.patch(
         db.stageGuides,
         id,
@@ -114,7 +114,7 @@ class GuideRepository {
   }
 
   Future<void> delete(String id, String task) {
-    return undo.record('Xóa mục cẩm nang "$task"', (w) async {
+    return writes.run((w) async {
       await w.patch(
         db.stageGuides,
         id,

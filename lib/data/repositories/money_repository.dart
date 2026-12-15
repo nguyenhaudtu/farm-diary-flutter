@@ -4,7 +4,7 @@ import '../../domain/models/farm_enums.dart';
 import '../../domain/services/day.dart';
 import '../local/app_database.dart';
 import '../local/id_gen.dart';
-import 'undo_repository.dart';
+import 'db_writes.dart';
 
 /// Nội dung form Chi phí khác.
 class ExpenseInput {
@@ -59,11 +59,11 @@ class MoneyException implements Exception {
 
 /// Trả công, chi phí khác và thu hoạch. Mọi ghi đi qua `undo.record`.
 class MoneyRepository {
-  MoneyRepository(this.db, this.undo, {String Function()? newId})
+  MoneyRepository(this.db, this.writes, {String Function()? newId})
       : _newId = newId ?? IdGen.next;
 
   final AppDatabase db;
-  final UndoRepository undo;
+  final DbWrites writes;
   final String Function() _newId;
 
   // ============================================================ Trả công
@@ -90,7 +90,7 @@ class MoneyRepository {
     final sum = rows.fold<int>(0, (s, l) => s + l.amount) + debt;
     if (sum <= 0) throw const MoneyException('Chưa chọn khoản nào để trả.');
     final dates = await _dates(rows);
-    return undo.record('Trả công $worker', (w) async {
+    return writes.run((w) async {
       final id = _newId();
       await w.upsert(
         db.payments,
@@ -136,7 +136,7 @@ class MoneyRepository {
           ..where((l) => l.paidBy.equals(id) & l.deleted.equals(false)))
         .get();
     final dates = await _dates(newRows);
-    await undo.record('Sửa phiếu trả ${p.worker}', (w) async {
+    await writes.run((w) async {
       for (final l in old) {
         if (!laborIds.contains(l.id)) {
           await w.patch(db.labor, l.id, const LaborCompanion(paidBy: Value(null)));
@@ -163,11 +163,11 @@ class MoneyRepository {
 
   /// Xóa phiếu: các ngày công đã trả tự mở lại thành chưa trả.
   Future<void> deletePayment(String id) async {
-    final p = await _payment(id);
+    await _payment(id);
     final paid = await (db.select(db.labor)
           ..where((l) => l.paidBy.equals(id) & l.deleted.equals(false)))
         .get();
-    await undo.record('Xóa phiếu trả ${p.worker}', (w) async {
+    await writes.run((w) async {
       for (final l in paid) {
         await w.patch(db.labor, l.id, const LaborCompanion(paidBy: Value(null)));
       }
@@ -200,7 +200,7 @@ class MoneyRepository {
 
   Future<String> addExpense(ExpenseInput e) {
     _checkExpense(e);
-    return undo.record('Thêm chi phí ${e.category.label}', (w) async {
+    return writes.run((w) async {
       final id = _newId();
       await w.upsert(
         db.expenses,
@@ -222,7 +222,7 @@ class MoneyRepository {
   Future<void> updateExpense(String id, ExpenseInput e) async {
     _checkExpense(e);
     await (db.select(db.expenses)..where((x) => x.id.equals(id))).getSingle();
-    await undo.record('Sửa chi phí ${e.category.label}', (w) async {
+    await writes.run((w) async {
       await w.patch(
         db.expenses,
         id,
@@ -240,10 +240,9 @@ class MoneyRepository {
   }
 
   Future<void> deleteExpense(String id) async {
-    final e = await (db.select(db.expenses)..where((x) => x.id.equals(id)))
+    await (db.select(db.expenses)..where((x) => x.id.equals(id)))
         .getSingle();
-    await undo.record('Xóa chi phí ${e.category.label}',
-        (w) => w.delete(db.expenses, id));
+    await writes.run((w) => w.delete(db.expenses, id));
   }
 
   static void _checkExpense(ExpenseInput e) {
@@ -267,7 +266,7 @@ class MoneyRepository {
   Future<String> addHarvest(HarvestInput h) async {
     _checkHarvest(h);
     final no = await nextBatchNo(h.seasonId);
-    return undo.record('Thêm đợt thu hoạch $no', (w) async {
+    return writes.run((w) async {
       final id = _newId();
       await w.upsert(
         db.harvestBatches,
@@ -288,9 +287,9 @@ class MoneyRepository {
 
   Future<void> updateHarvest(String id, HarvestInput h) async {
     _checkHarvest(h);
-    final b = await (db.select(db.harvestBatches)..where((x) => x.id.equals(id)))
+    await (db.select(db.harvestBatches)..where((x) => x.id.equals(id)))
         .getSingle();
-    await undo.record('Sửa đợt thu hoạch ${b.batchNo}', (w) async {
+    await writes.run((w) async {
       await w.patch(
         db.harvestBatches,
         id,
@@ -312,12 +311,12 @@ class MoneyRepository {
   }
 
   Future<void> deleteHarvest(String id) async {
-    final b = await (db.select(db.harvestBatches)..where((x) => x.id.equals(id)))
+    await (db.select(db.harvestBatches)..where((x) => x.id.equals(id)))
         .getSingle();
     final grades = await (db.select(db.harvestGrades)
           ..where((g) => g.batchId.equals(id) & g.deleted.equals(false)))
         .get();
-    await undo.record('Xóa đợt thu hoạch ${b.batchNo}', (w) async {
+    await writes.run((w) async {
       for (final g in grades) {
         await w.delete(db.harvestGrades, g.id);
       }
@@ -326,7 +325,7 @@ class MoneyRepository {
   }
 
   Future<void> _writeGrades(
-      UndoWriter w, String batchId, List<GradeInput> grades) async {
+      DbWriter w, String batchId, List<GradeInput> grades) async {
     for (final g in grades) {
       if (g.kg <= 0) continue;
       final gid = _newId();

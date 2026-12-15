@@ -38,11 +38,11 @@ Tồn kho và giá vốn được tính lại tuần tự từ toàn bộ lịch
 ## 4. Chi tiết mặt hàng, Thao tác & Quản lý ảnh
 - **Thông tin mặt hàng:** Tên, nhóm, đơn vị tính, giá nhập gần nhất, tồn tối thiểu (`minStock`), số ngày cách ly (`phiDays` — 2.19.0 bỏ ô nhập trong form, giá trị cũ vẫn giữ), thành phần, công dụng, **Liều lượng** (`doseQty`) + **Đơn vị sử dụng** (`doseUnit`), lượng nước (`waterL`), cách dùng (`methods`), bộ ảnh đính kèm.
 - **Lịch sử mặt hàng:** Danh sách các lần nhập/xuất/kiểm kê trên 1 hàng gọn (`dd/mm/yy · số lượng · tiền`); bấm vào dòng xuất theo ca mở thẳng trang chi tiết ca đó.
-- **Menu thao tác (nút menu tròn nổi góc dưới phải):** `Nhập kho`, `Xuất kho`, `Kiểm kê`, `Sửa`, `Gộp mặt hàng`, `Xóa`, `Đóng` (mọi thao tác đều ghi lịch sử để Hoàn tác được).
+- **Menu thao tác (nút menu tròn nổi góc dưới phải):** `Nhập kho`, `Xuất kho`, `Kiểm kê`, `Sửa`, `Gộp mặt hàng`, `Xóa`, `Đóng`.
 - **Gợi ý tên trùng:** Khi thêm mới hoặc sửa tên mặt hàng, nếu tên gần giống mặt hàng đã có (bỏ qua dấu, hoa/thường), hiển thị cảnh báo kèm nút mở mặt hàng cũ hoặc gộp.
 - **Ảnh mặt hàng & Ca làm:**
   - Chụp từ camera hoặc chọn nhiều ảnh từ máy.
-  - **Chọn ảnh ngay trong form (2.15.0):** form Thêm/Sửa phân thuốc – vật tư có 2 nút `Thêm ảnh` / `Chụp ảnh` ở đầu form; form Thêm/Sửa ca có mục `Hình ảnh` dưới Ghi chú (sửa ca: bỏ được ảnh cũ). Dải ảnh nhỏ: chạm đổi nhãn, `X` bỏ ảnh. Ảnh nén + lưu trên máy ngay khi chọn; hủy form thì xóa dữ liệu ảnh chưa gắn (`ImageRepository.discard`). Thêm mặt hàng: ảnh lưu cùng bước Hoàn tác tạo mặt hàng; ca dài ngày: ảnh chỉ gắn ca đầu chuỗi.
+  - **Chọn ảnh ngay trong form (2.15.0):** form Thêm/Sửa phân thuốc – vật tư có 2 nút `Thêm ảnh` / `Chụp ảnh` ở đầu form; form Thêm/Sửa ca có mục `Hình ảnh` dưới Ghi chú (sửa ca: bỏ được ảnh cũ). Dải ảnh nhỏ: chạm đổi nhãn, `X` bỏ ảnh. Ảnh nén + lưu trên máy ngay khi chọn; hủy form thì xóa dữ liệu ảnh chưa gắn (`ImageRepository.discard`). Thêm mặt hàng: ảnh lưu cùng giao dịch tạo mặt hàng; ca dài ngày: ảnh chỉ gắn ca đầu chuỗi.
   - Nén ảnh phía client: cạnh dài tối đa `1280 px`, chất lượng JPEG `0.78` (nếu dung lượng vẫn `> 400 KB` thì nén lại ở `0.65`), kèm ảnh thu nhỏ `320 px` chất lượng `0.7`.
   - Gắn nhãn ảnh (`Mặt trước`, `Mặt sau`, `Thành phần`, `Bệnh - sâu hại`, `Hóa đơn` hoặc nhãn tùy chỉnh quản lý trong Cài đặt).
   - Đặt tên file chuẩn theo tên mặt hàng hoặc tên ca kèm nhãn và ngày.

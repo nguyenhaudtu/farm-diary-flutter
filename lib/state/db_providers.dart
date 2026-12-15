@@ -10,6 +10,7 @@ import '../data/local/app_database.dart';
 import '../data/repositories/garden_repository.dart';
 import '../data/repositories/image_repository.dart';
 import '../domain/services/tree_rules.dart';
+import '../domain/services/plot_rows.dart';
 import '../data/repositories/money_repository.dart';
 import '../data/repositories/recipe_repository.dart';
 import '../data/repositories/guide_repository.dart';
@@ -18,7 +19,7 @@ import 'data_providers.dart' show shiftsStreamProvider;
 import '../data/repositories/settings_repository.dart';
 import '../data/repositories/shift_repository.dart';
 import '../data/repositories/stock_repository.dart';
-import '../data/repositories/undo_repository.dart';
+import '../data/repositories/db_writes.dart';
 import '../core/i18n/i18n.dart';
 
 /// CSDL cục bộ. Test override bằng `AppDatabase(NativeDatabase.memory())`.
@@ -28,23 +29,23 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
   return db;
 });
 
-final undoRepositoryProvider =
-    Provider((ref) => UndoRepository(ref.watch(appDatabaseProvider)));
+final dbWritesProvider =
+    Provider((ref) => DbWrites(ref.watch(appDatabaseProvider)));
 
 final stockRepositoryProvider = Provider((ref) => StockRepository(
-    ref.watch(appDatabaseProvider), ref.watch(undoRepositoryProvider)));
+    ref.watch(appDatabaseProvider), ref.watch(dbWritesProvider)));
 
 final shiftRepositoryProvider = Provider((ref) => ShiftRepository(
       ref.watch(appDatabaseProvider),
-      ref.watch(undoRepositoryProvider),
+      ref.watch(dbWritesProvider),
       ref.watch(stockRepositoryProvider),
     ));
 
 final moneyRepositoryProvider = Provider((ref) => MoneyRepository(
-    ref.watch(appDatabaseProvider), ref.watch(undoRepositoryProvider)));
+    ref.watch(appDatabaseProvider), ref.watch(dbWritesProvider)));
 
 final gardenRepositoryProvider = Provider((ref) => GardenRepository(
-    ref.watch(appDatabaseProvider), ref.watch(undoRepositoryProvider)));
+    ref.watch(appDatabaseProvider), ref.watch(dbWritesProvider)));
 
 /// Cây theo năm trồng của từng lô.
 final treeGroupsStreamProvider = StreamProvider<List<PlotTreeGroupRow>>((ref) {
@@ -80,7 +81,11 @@ final treeCountsProvider = Provider<TreeCounts>((ref) {
   var mature = 0;
   var young = 0;
   for (final p in plots) {
-    final c = TreeRules.forPlot(
+    // Lô có sơ đồ hàng: tính theo năm trồng của từng hàng.
+    final rows = PlotRows.decode(p.treeRows);
+    final c = rows.isNotEmpty
+        ? PlotRows.counts(rows, now: now, matureAge: age)
+        : TreeRules.forPlot(
       plotTotal: p.treeCount,
       groups: [
         for (final g in groups)
@@ -104,13 +109,13 @@ final totalTreesProvider =
 });
 
 final guideRepositoryProvider = Provider((ref) => GuideRepository(
-    ref.watch(appDatabaseProvider), ref.watch(undoRepositoryProvider)));
+    ref.watch(appDatabaseProvider), ref.watch(dbWritesProvider)));
 
 final guideStreamProvider = StreamProvider<List<GuideEntry>>(
     (ref) => ref.watch(guideRepositoryProvider).watchAll());
 
 final recipeRepositoryProvider =Provider((ref) => RecipeRepository(
-    ref.watch(appDatabaseProvider), ref.watch(undoRepositoryProvider)));
+    ref.watch(appDatabaseProvider), ref.watch(dbWritesProvider)));
 
 final recipesStreamProvider = StreamProvider<List<RecipeRow>>(
     (ref) => ref.watch(recipeRepositoryProvider).watchAll());
@@ -211,15 +216,9 @@ final itemRowProvider = StreamProvider.autoDispose.family<ItemRow?, String>(
 final settingsRepositoryProvider =
     Provider((ref) => SettingsRepository(ref.watch(appDatabaseProvider)));
 
-final undoStackProvider = StreamProvider<UndoStackState>(
-    (ref) => ref.watch(undoRepositoryProvider).watchState());
-
-final undoHistoryProvider = StreamProvider<List<UndoStepRow>>(
-    (ref) => ref.watch(undoRepositoryProvider).watchHistory());
-
 final demoSeederProvider = Provider((ref) => DemoSeeder(
       db: ref.watch(appDatabaseProvider),
-      undo: ref.watch(undoRepositoryProvider),
+      writes: ref.watch(dbWritesProvider),
       stock: ref.watch(stockRepositoryProvider),
       shifts: ref.watch(shiftRepositoryProvider),
       settings: ref.watch(settingsRepositoryProvider),

@@ -7,7 +7,7 @@ import '../../domain/services/day.dart';
 import '../../domain/services/stock_ledger.dart';
 import '../local/app_database.dart';
 import '../local/id_gen.dart';
-import 'undo_repository.dart';
+import 'db_writes.dart';
 
 class InsufficientStockException implements Exception {
   const InsufficientStockException({
@@ -69,11 +69,11 @@ class ItemFields {
 }
 
 class StockRepository {
-  StockRepository(this.db, this.undo, {String Function()? newId})
+  StockRepository(this.db, this.writes, {String Function()? newId})
       : _newId = newId ?? IdGen.next;
 
   final AppDatabase db;
-  final UndoRepository undo;
+  final DbWrites writes;
   final String Function() _newId;
 
   // ================================================================ Đọc
@@ -139,7 +139,7 @@ class StockRepository {
     // Ảnh chọn ngay trong form thêm mặt hàng (JSON như `ItemImage.toJson`).
     List<Object?> images = const [],
   }) {
-    return undo.record('Thêm ${kind.label} "$name"', (w) async {
+    return writes.run((w) async {
       final id = _newId();
       await w.upsert(
         db.items,
@@ -192,7 +192,7 @@ class StockRepository {
     }
     if (qty <= 0) throw ArgumentError.value(qty, 'qty', 'phải > 0');
     final it = await item(itemId);
-    return undo.record('${type.label} "${it.name}"', (w) async {
+    return writes.run((w) async {
       final r = await ledger(itemId);
       if (type == StockMoveType.xuat && qty > r.quantity + 1e-9) {
         throw InsufficientStockException(
@@ -226,8 +226,8 @@ class StockRepository {
     String? note,
   }) async {
     if (actual < 0) throw ArgumentError.value(actual, 'actual', 'phải ≥ 0');
-    final it = await item(itemId);
-    return undo.record('Kiểm kê "${it.name}"', (w) async {
+    await item(itemId);
+    return writes.run((w) async {
       final r = await ledger(itemId);
       final delta = actual - r.quantity;
       if (delta.abs() < 1e-9) return null;
@@ -253,7 +253,7 @@ class StockRepository {
     if (StockSource.isShift(m.source)) {
       throw ArgumentError('Phiếu của ca: sửa/xóa ca để thay đổi.');
     }
-    await undo.record('Xóa phiếu ${m.type.label}', (w) async {
+    await writes.run((w) async {
       await voidMove(w, moveId);
       await refreshItem(w, m.itemId);
     });
@@ -269,7 +269,7 @@ class StockRepository {
     if (from.kind != into.kind) {
       throw ArgumentError('Chỉ gộp cùng loại (${from.kind.label}).');
     }
-    await undo.record('Gộp "${from.name}" vào "${into.name}"', (w) async {
+    await writes.run((w) async {
       final moves = await (db.select(db.stockMoves)
             ..where((m) => m.itemId.equals(fromId)))
           .get();
@@ -328,7 +328,7 @@ class StockRepository {
   /// Sửa thông tin mặt hàng (không đổi loại, không đụng tồn/giá vốn).
   Future<void> updateItem(String id, ItemFields f) async {
     await item(id); // báo lỗi nếu không có
-    await undo.record('Sửa "${f.name.trim()}"', (w) async {
+    await writes.run((w) async {
       await w.patch(db.items, id, ItemsCompanion(
         name: Value(f.name.trim()),
         unit: Value(f.unit.trim()),
@@ -364,7 +364,7 @@ class StockRepository {
     final it = await item(id);
     final used = await shiftUseCount(id);
     if (used > 0) throw ItemInUseException(itemName: it.name, shifts: used);
-    await undo.record('Xóa "${it.name}"', (w) async {
+    await writes.run((w) async {
       final moves = await (db.select(db.stockMoves)
             ..where((m) => m.itemId.equals(id) & m.deleted.equals(false)))
           .get();
@@ -380,11 +380,11 @@ class StockRepository {
 
   // ---------------------------------------------------------------- Ảnh
 
-  /// Thêm ảnh (dữ liệu ảnh đã nằm sẵn trong `image_blobs`): 1 bước Hoàn tác.
+  /// Thêm ảnh (dữ liệu ảnh đã nằm sẵn trong `image_blobs`).
   Future<void> addImages(String itemId, List<ItemImage> images) async {
     if (images.isEmpty) return;
-    final it = await item(itemId);
-    await undo.record('Thêm ${images.length} ảnh "${it.name}"', (w) async {
+    await item(itemId);
+    await writes.run((w) async {
       final cur = await item(itemId);
       await w.patch(db.items, itemId, ItemsCompanion(
         images: Value([
@@ -402,7 +402,7 @@ class StockRepository {
             for (final i in list) i.id == image.id ? image : i,
           ]);
 
-  /// Gỡ ảnh khỏi mặt hàng (Hoàn tác được; dữ liệu ảnh giữ lại trên máy).
+  /// Gỡ ảnh khỏi mặt hàng (dữ liệu ảnh giữ lại trên máy).
   Future<void> removeImage(String itemId, String imageId) =>
       _editImages(itemId, 'Xóa ảnh', (list) => [
             for (final i in list)
@@ -411,7 +411,7 @@ class StockRepository {
 
   Future<void> _editImages(String itemId, String label,
       List<ItemImage> Function(List<ItemImage>) edit) async {
-    await undo.record(label, (w) async {
+    await writes.run((w) async {
       final cur = await item(itemId);
       final next = edit(ItemImage.listFrom(cur.images));
       await w.patch(db.items, itemId, ItemsCompanion(
@@ -427,7 +427,7 @@ class StockRepository {
   // ================================================================ Nội bộ
 
   Future<String> _insertMove(
-    UndoWriter w, {
+    DbWriter w, {
     required String itemId,
     required StockMoveType type,
     required DateTime date,
@@ -479,7 +479,7 @@ class StockRepository {
   /// id `sm_<dòng>`, type xuat, source = id ca, giá = unitCostSnap.
   /// Trả về true nếu có thay đổi.
   Future<bool> putShiftUse(
-    UndoWriter w, {
+    DbWriter w, {
     required ShiftItemRow line,
     required DateTime date,
   }) async {
@@ -519,7 +519,7 @@ class StockRepository {
   }
 
   /// Hoàn kho: xóa MỀM phiếu xuất (giữ hàng để đồng bộ việc xóa lên Sheets).
-  Future<void> voidMove(UndoWriter w, String moveId) => w.patch(
+  Future<void> voidMove(DbWriter w, String moveId) => w.patch(
         db.stockMoves,
         moveId,
         StockMovesCompanion(
@@ -532,7 +532,7 @@ class StockRepository {
       '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
 
   /// Tính lại bộ nhớ đệm tồn / bình quân và giá / ngày nhập gần nhất.
-  Future<void> refreshItem(UndoWriter w, String itemId) async {
+  Future<void> refreshItem(DbWriter w, String itemId) async {
     final r = await ledger(itemId);
     await w.patch(
       db.items,

@@ -4,7 +4,7 @@ import 'package:farm_diary/data/local/app_database.dart';
 import 'package:farm_diary/data/repositories/recipe_repository.dart';
 import 'package:farm_diary/data/repositories/shift_repository.dart';
 import 'package:farm_diary/data/repositories/stock_repository.dart';
-import 'package:farm_diary/data/repositories/undo_repository.dart';
+import 'package:farm_diary/data/repositories/db_writes.dart';
 import 'package:farm_diary/domain/models/farm_enums.dart';
 import 'package:farm_diary/domain/models/stock_item.dart';
 import 'package:farm_diary/domain/services/recipe_suggest.dart';
@@ -66,7 +66,7 @@ void main() {
 
   group('RecipeRepository', () {
     late AppDatabase db;
-    late UndoRepository undo;
+    late DbWrites writes;
     late StockRepository stock;
     late ShiftRepository shifts;
     late RecipeRepository recipes;
@@ -74,10 +74,10 @@ void main() {
 
     setUp(() async {
       db = AppDatabase(NativeDatabase.memory());
-      undo = UndoRepository(db);
-      stock = StockRepository(db, undo);
-      shifts = ShiftRepository(db, undo, stock);
-      recipes = RecipeRepository(db, undo);
+      writes = DbWrites(db);
+      stock = StockRepository(db, writes);
+      shifts = ShiftRepository(db, writes, stock);
+      recipes = RecipeRepository(db, writes);
       a = await stock.createItem(
           kind: StockKind.pesticide, name: 'Aliette', unit: 'gói',
           initialQty: 50, initialPrice: 1000);
@@ -119,10 +119,6 @@ void main() {
       expect(RecipeLine.listFrom(r.lines).map((l) => l.itemId), [b, a]);
       expect(r.stage, isNull);
       expect(r.method, isNull);
-      await undo.undo();
-      r = await recipes.recipe(id);
-      expect(RecipeLine.listFrom(r.lines).map((l) => l.itemId), [a, b]);
-      expect(r.waterL, 200);
 
       final copy = await recipes.duplicate(id);
       expect((await recipes.recipe(copy)).name, 'Phun ngừa (bản sao)');
@@ -130,8 +126,6 @@ void main() {
       await recipes.delete(copy);
       expect((await recipes.recipe(copy)).deleted, isTrue);
       expect(await recipes.watchAll().first, hasLength(1));
-      await undo.undo();
-      expect(await recipes.watchAll().first, hasLength(2));
     });
 
     test('Gộp mặt hàng đổi luôn dòng công thức, giữ thứ tự', () async {

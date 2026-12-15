@@ -5,7 +5,7 @@ import '../../domain/services/recipe_suggest.dart';
 export '../../domain/services/recipe_suggest.dart' show RecipeSuggestion;
 import '../local/app_database.dart';
 import '../local/id_gen.dart';
-import 'undo_repository.dart';
+import 'db_writes.dart';
 
 /// Một dòng công thức: mặt hàng + liều, theo THỨ TỰ PHA (vị trí trong danh sách).
 class RecipeLine {
@@ -63,11 +63,11 @@ class RecipeFields {
 }
 
 class RecipeRepository {
-  RecipeRepository(this.db, this.undo, {String Function()? newId})
+  RecipeRepository(this.db, this.writes, {String Function()? newId})
       : _newId = newId ?? IdGen.next;
 
   final AppDatabase db;
-  final UndoRepository undo;
+  final DbWrites writes;
   final String Function() _newId;
 
   // ================================================================ Đọc
@@ -155,7 +155,7 @@ class RecipeRepository {
 
   Future<String> create(RecipeFields f) {
     final name = f.name.trim();
-    return undo.record('Thêm công thức "$name"', (w) async {
+    return writes.run((w) async {
       final id = _newId();
       await w.upsert(
         db.recipes,
@@ -177,7 +177,7 @@ class RecipeRepository {
 
   Future<void> update(String id, RecipeFields f) async {
     await recipe(id);
-    await undo.record('Sửa công thức "${f.name.trim()}"', (w) async {
+    await writes.run((w) async {
       await w.patch(db.recipes, id, RecipesCompanion(
         name: Value(f.name.trim()),
         kind: Value(f.kind),
@@ -207,8 +207,8 @@ class RecipeRepository {
 
   /// Xóa mềm. Các ca đã dùng giữ nguyên `recipeId` (chỉ là tham chiếu cũ).
   Future<void> delete(String id) async {
-    final r = await recipe(id);
-    await undo.record('Xóa công thức "${r.name}"', (w) async {
+    await recipe(id);
+    await writes.run((w) async {
       await w.patch(db.recipes, id, RecipesCompanion(
         deleted: const Value(true),
         updatedAt: Value(DateTime.now()),

@@ -9,7 +9,6 @@ import '../../../domain/models/money_entry.dart';
 import '../../../domain/services/money_rules.dart';
 import '../../../state/data_providers.dart';
 import '../../../state/money_period.dart';
-import '../../../state/navigation/app_tab.dart';
 import '../../../state/navigation/detail_state.dart';
 import '../../../state/settings/view_memory.dart';
 import '../../details/detail_parts.dart';
@@ -17,70 +16,71 @@ import '../../details/master_detail.dart';
 import '../../forms/money_forms.dart';
 import '../../widgets/animated_indexed_stack.dart';
 import '../../widgets/common.dart';
-import '../../widgets/auto_hide_bar.dart';
 import '../../widgets/function_strip.dart' show StripAction;
 import '../../widgets/pill_segmented.dart';
-import '../../widgets/remembered_sub_tab.dart';
-import 'period_bar.dart';
 import '../../../core/i18n/i18n.dart';
 
 export 'money_stats.dart' show moneyStatsLayout;
 
-/// Tiền: Công / Chi phí (Tổng chi nằm ở tab Thống kê).
-class MoneyPage extends ConsumerStatefulWidget {
-  const MoneyPage({super.key});
+/// Tiền (tab con đầu của Thống kê): Công / Chi phí. Thống kê dựng thanh tab
+/// con và thanh kỳ; phần này chỉ là nội dung.
+class MoneyView extends StatelessWidget {
+  const MoneyView({super.key, required this.index});
+
+  /// 0 = Công, 1 = Chi phí.
+  final int index;
 
   @override
-  ConsumerState<MoneyPage> createState() => _MoneyPageState();
+  Widget build(BuildContext context) => AnimatedIndexedStack(
+        index: index,
+        children: const [_LaborView(), _ExpenseView()],
+      );
 }
 
-class _MoneyPageState extends ConsumerState<MoneyPage>
-    with RememberedSubTab {
+/// Công / Chi phí trong Tiền (ghi nhớ lựa chọn).
+class MoneyTabNotifier extends Notifier<int> {
   @override
-  String get subTabKey => ViewMemory.moneyTab;
-  @override
-  int get subTabCount => 2;
-  @override
-  AppTab get subTabOwner => AppTab.money;
+  int build() => ref.read(viewMemoryProvider).index(ViewMemory.moneyTab, 2);
+
+  void set(int i) {
+    if (i == state) return;
+    state = i;
+    ref.read(viewMemoryProvider).setIndex(ViewMemory.moneyTab, i);
+  }
+}
+
+final moneyTabProvider =
+    NotifierProvider<MoneyTabNotifier, int>(MoneyTabNotifier.new);
+
+/// Thanh Công / Chi phí (nằm trên thanh kỳ khi đang ở Tiền).
+class MoneySubBar extends ConsumerWidget {
+  const MoneySubBar({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return MasterDetail(
-      tab: AppTab.money,
-      emptyText: 'Chọn một người làm để xem công nợ.'.tr,
-      emptyIcon: Icons.groups_outlined,
-      master: _master(),
-    );
-  }
+  Widget build(BuildContext context, WidgetRef ref) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+        child: PillSegmented(
+          labels: ['Công'.tr, 'Chi phí'.tr],
+          icons: const [Icons.groups_outlined, Icons.receipt_long_outlined],
+          index: ref.watch(moneyTabProvider),
+          onChanged: ref.read(moneyTabProvider.notifier).set,
+        ),
+      );
+}
 
-  Widget _master() {
-    return FunctionBarLayout(
-      filterActions: periodStripActions(context, ref),
-      barActions: [
-        for (final (i, l) in ['Công', 'Chi phí'].indexed)
-          StripAction(
-            const [
-              Icons.groups_outlined,
-              Icons.receipt_long_outlined,
-            ][i],
-            l.tr,
-            () => setSubTab(i),
-            on: i == subTab,
-          ),
-      ],
-      filter: const PeriodBar(),
-      bar: PillSegmented(
-        labels: ['Công'.tr, 'Chi phí'.tr],
-        index: subTab,
-        onChanged: setSubTab,
-      ),
-      child: AnimatedIndexedStack(
-        index: subTab,
-        children: const [_LaborView(), _ExpenseView()],
-      ),
-    );
-  }
-}/// Thẻ số liệu nhỏ: nhãn + giá trị (Công / Trả / Còn …).
+/// Nút cột icon (màn rộng) cho Công / Chi phí.
+List<StripAction> moneyStripActions(WidgetRef ref) {
+  final i = ref.watch(moneyTabProvider);
+  final n = ref.read(moneyTabProvider.notifier);
+  return [
+    StripAction(Icons.groups_outlined, 'Công'.tr, () => n.set(0), on: i == 0),
+    StripAction(Icons.receipt_long_outlined, 'Chi phí'.tr, () => n.set(1),
+        on: i == 1),
+    const StripAction.divider(),
+  ];
+}
+
+/// Thẻ số liệu nhỏ: nhãn + giá trị (Công / Trả / Còn …).
 class _Money extends StatelessWidget {
   const _Money(this.label, this.value, {this.color});
 

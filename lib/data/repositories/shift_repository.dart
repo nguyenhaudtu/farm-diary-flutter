@@ -11,7 +11,7 @@ import '../../domain/services/shift_rules.dart';
 import '../local/app_database.dart';
 import '../local/id_gen.dart';
 import 'stock_repository.dart';
-import 'undo_repository.dart';
+import 'db_writes.dart';
 
 /// Một dòng phân thuốc / vật tư trong ca (`shift_items`).
 class MaterialInput {
@@ -143,7 +143,7 @@ class WorkerRate {
 class ShiftRepository {
   ShiftRepository(
     this.db,
-    this.undo,
+    this.writes,
     this.stock, {
     DateTime Function()? clock,
     String Function()? newId,
@@ -151,7 +151,7 @@ class ShiftRepository {
         _newId = newId ?? IdGen.next;
 
   final AppDatabase db;
-  final UndoRepository undo;
+  final DbWrites writes;
   final StockRepository stock;
   final DateTime Function() _clock;
   final String Function() _newId;
@@ -240,10 +240,7 @@ class ShiftRepository {
     final title = input.title ?? await _autoName(input);
     final plan = ShiftRules.seriesPlan(
         start: input.date, n: input.days, status: input.status, today: _today);
-    final label = input.days > 1
-        ? 'Thêm ca "$title" (${input.days} ngày)'
-        : 'Thêm ca "$title"';
-    return undo.record(label, (w) async {
+    return writes.run((w) async {
       final first = _newId();
       for (var i = 0; i < plan.length; i++) {
         final (date, status) = plan[i];
@@ -313,12 +310,10 @@ class ShiftRepository {
 
   /// Đặt / bỏ tên ca mẫu ([name] rỗng hoặc null = bỏ mẫu).
   Future<void> saveTemplate(String id, String? name) async {
-    final row = await _live(id);
+    await _live(id);
     final n = name?.trim();
     final value = (n == null || n.isEmpty) ? null : n;
-    await undo.record(
-      value == null ? 'Bỏ ca mẫu "${row.title}"' : 'Lưu ca mẫu "$value"',
-      (w) => w.patch(db.shifts, id, ShiftsCompanion(
+    await writes.run((w) => w.patch(db.shifts, id, ShiftsCompanion(
         tplName: Value(value),
         updatedAt: Value(DateTime.now()),
       )),
@@ -406,7 +401,7 @@ class ShiftRepository {
   }) async {
     final row = await _live(id);
     final title = input.title ?? await _autoName(input);
-    await undo.record('Sửa ca "$title"', (w) async {
+    await writes.run((w) async {
       final status =
           ShiftRules.normalizeStatus(input.date, row.status, _today);
       await _writeShift(w, id, input, title,
@@ -458,7 +453,7 @@ class ShiftRepository {
       throw const ShiftRuleException('Chỉ áp dụng cho ca thứ 2 trở đi.');
     }
     final next = ser.copyWith(useLeft: useLeft, more: more);
-    await undo.record('${row.title}: tùy chọn phân thuốc', (w) async {
+    await writes.run((w) async {
       await w.patch(db.shifts, id, ShiftsCompanion(
         ser: Value(next.toJson()),
         updatedAt: Value(DateTime.now()),
@@ -487,7 +482,7 @@ class ShiftRepository {
     final sid = ser?.id ?? row.id;
     final n = i + 1;
     final input = (await inputOf(id)).asCopy(day);
-    return undo.record('Làm tiếp ca "${row.title}"', (w) async {
+    return writes.run((w) async {
       for (final m in mem) {
         final s = seriesOf(m) ?? ShiftSeries(id: sid, i: 1, n: 1);
         await w.patch(db.shifts, m.id, ShiftsCompanion(
@@ -508,11 +503,11 @@ class ShiftRepository {
 
   /// Xóa một ca (không đụng các ca khác trong chuỗi).
   Future<void> delete(String id) async {
-    final row = await _live(id);
-    await undo.record('Xóa ca "${row.title}"', (w) => _remove(w, id));
+    await _live(id);
+    await writes.run((w) => _remove(w, id));
   }
 
-  Future<void> _remove(UndoWriter w, String id) async {
+  Future<void> _remove(DbWriter w, String id) async {
     final moves = await _shiftMoves(id);
     final items = {for (final m in moves) m.itemId};
     for (final m in moves) {
@@ -537,7 +532,7 @@ class ShiftRepository {
   }
 
   Future<void> _writeShift(
-    UndoWriter w,
+    DbWriter w,
     String id,
     ShiftInput input,
     String title, {
@@ -583,7 +578,7 @@ class ShiftRepository {
   /// id và giá chụp (như bản PWA) → phiếu `sm_<id>` không đổi mã; dòng bị bỏ
   /// được xóa mềm (phiếu xuất của nó bị hủy ở bước đồng bộ kho).
   Future<void> _writeLines(
-    UndoWriter w,
+    DbWriter w,
     String shiftId,
     List<MaterialInput> rows, {
     required bool keepOld,
@@ -633,7 +628,7 @@ class ShiftRepository {
 
   /// Thay công của ca (giữ các dòng đã trả công).
   Future<void> _replaceLabor(
-      UndoWriter w, String shiftId, List<LaborInput> rows) async {
+      DbWriter w, String shiftId, List<LaborInput> rows) async {
     for (final l in await labor(shiftId)) {
       if (l.paidBy == null || l.paidBy!.isEmpty) {
         await w.delete(db.labor, l.id);
@@ -686,14 +681,13 @@ class ShiftRepository {
     final mem = ser == null ? const <ShiftRow>[] : await members(ser.id);
     final ops = ShiftRules.setStatus(stateOf(row), status, _today,
         members: mem.map(stateOf));
-    await _run('${row.title}: ${status.label}', ops);
+    await _run(ops);
   }
 
   /// Ca dự kiến quá hạn → hoàn thành vào ngày đã chọn.
   Future<void> completeOn(String id, DateTime day) async {
     final row = await _live(id);
-    await _run('${row.title}: Đã làm',
-        [ShiftRules.completeOn(stateOf(row), day, _today)]);
+    await _run([ShiftRules.completeOn(stateOf(row), day, _today)]);
   }
 
   /// "Chưa làm hôm nay": dời ca này (và các ca Chưa làm phía sau trong
@@ -702,8 +696,7 @@ class ShiftRepository {
     final row = await _live(id);
     final ser = seriesOf(row);
     final mem = ser == null ? const <ShiftRow>[] : await members(ser.id);
-    await _run('${row.title}: dời 1 ngày',
-        ShiftRules.slip(stateOf(row), _today, members: mem.map(stateOf)));
+    await _run(ShiftRules.slip(stateOf(row), _today, members: mem.map(stateOf)));
   }
 
   /// Ca quá hạn → dời sang hôm nay (kéo theo các ca Chưa làm phía sau trong
@@ -712,16 +705,15 @@ class ShiftRepository {
     final row = await _live(id);
     final ser = seriesOf(row);
     final mem = ser == null ? const <ShiftRow>[] : await members(ser.id);
-    await _run('${row.title}: dời sang hôm nay',
-        ShiftRules.moveTo(stateOf(row), _today, members: mem.map(stateOf)));
+    await _run(ShiftRules.moveTo(stateOf(row), _today, members: mem.map(stateOf)));
   }
 
-  Future<void> _run(String label, List<ShiftOp> ops) =>
-      undo.record(label, (w) => _apply(w, ops));
+  Future<void> _run(List<ShiftOp> ops) =>
+      writes.run((w) => _apply(w, ops));
 
   /// Áp thao tác: ghi ngày/trạng thái (hoặc bỏ ca), rồi MỚI đồng bộ kho cho
   /// mọi ca bị ảnh hưởng (tránh báo thiếu kho giả ở bước trung gian).
-  Future<void> _apply(UndoWriter w, List<ShiftOp> ops) async {
+  Future<void> _apply(DbWriter w, List<ShiftOp> ops) async {
     final touched = <String>{};
     for (final op in ops) {
       switch (op) {
@@ -746,7 +738,7 @@ class ShiftRepository {
   }
 
   /// Sau mỗi thay đổi ca: đồng bộ phiếu kho và nhắc "ca dự kiến".
-  Future<void> _afterChange(UndoWriter w, String id) async {
+  Future<void> _afterChange(DbWriter w, String id) async {
     await _syncStock(w, id);
     await _syncPlan(w, await shift(id));
   }
@@ -754,7 +746,7 @@ class ShiftRepository {
   // ================================================================ Nhắc ke_hoach
 
   /// Ca Chưa làm / Đang làm ↔ nhắc `ke_hoach` đang chờ; Đã làm → nhắc xong.
-  Future<void> _syncPlan(UndoWriter w, ShiftRow row) async {
+  Future<void> _syncPlan(DbWriter w, ShiftRow row) async {
     final rid = planId(row.id);
     final old = await (db.select(db.reminders)..where((r) => r.id.equals(rid)))
         .getSingleOrNull();
@@ -806,7 +798,7 @@ class ShiftRepository {
   /// - Không trừ (Chưa làm / chỉ dùng phần còn lại): xóa MỀM phiếu = hoàn kho.
   /// Phiếu theo ca khác (dòng đã bỏ, dữ liệu cũ) cũng bị xóa mềm.
   /// Không cho xuất vượt tồn → [InsufficientStockException], hủy cả giao dịch.
-  Future<void> _syncStock(UndoWriter w, String shiftId) async {
+  Future<void> _syncStock(DbWriter w, String shiftId) async {
     final row = await shift(shiftId);
     final state = stateOf(row);
     final lines = await materials(shiftId);
@@ -882,11 +874,7 @@ class ShiftRepository {
         shifts: open.map(stateOf), now: now, closeDay: closeDay);
 
     if (result.ops.isNotEmpty) {
-      await _run(
-          closeDay
-              ? 'Chốt cuối ngày ${closed.day}/${closed.month}'
-              : 'Ca tương lai về Chưa làm',
-          result.ops);
+      await _run(result.ops);
     }
     if (closeDay) await _writeLastRollover(closed);
     return result.ops.length;
@@ -918,7 +906,7 @@ class ShiftRepository {
         if (s.status.isPending != waiting(s.id)) s,
     ];
     if (fix.isEmpty) return 0;
-    await undo.system((w) async {
+    await writes.run((w) async {
       for (final s in fix) {
         await _syncPlan(w, s);
       }
@@ -942,7 +930,7 @@ class ShiftRepository {
           .getSingleOrNull();
       final dead = row == null || row.deleted;
       if (dead || !ShiftRules.deductsStock(stateOf(row))) {
-        await undo.system((w) async {
+        await writes.run((w) async {
           if (dead) {
             final orphan = moves.where((m) => m.source == id).toList();
             for (final m in orphan) {

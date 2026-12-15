@@ -154,11 +154,66 @@ class WeatherSnapshot {
   }
 }
 
-/// Đọc phản hồi Open-Meteo.
+/// Đọc phản hồi Open-Meteo, một mô hình hoặc nhiều mô hình (`models=`).
+///
+/// Nhiều mô hình: mỗi biến có một cột riêng theo mô hình (vd.
+/// `temperature_2m_max_gfs_seamless`). Nhiệt độ, UV lấy **trung vị**; mưa chỉ
+/// tính khi **đa số mô hình cùng báo** (5 mô hình: 3; 3–4 mô hình: 2), lượng
+/// mưa là trung vị của các mô hình báo mưa. Xác suất mưa: trung vị cột xác
+/// suất nếu có, không thì tỉ lệ mô hình báo mưa.
 abstract final class OpenMeteoParser {
   /// Ngưỡng coi một giờ là có mưa.
   static const rainMm = 0.1;
   static const rainProb = 50;
+
+  /// Ngưỡng coi một ngày là có mưa (mm, theo từng mô hình).
+  static const rainDayMm = 0.5;
+
+  /// Các mô hình gộp lại (đều miễn phí, không cần khóa).
+  static const models = [
+    'ecmwf_ifs025',
+    'gfs_seamless',
+    'icon_seamless',
+    'gem_seamless',
+    'jma_seamless',
+  ];
+
+  /// Số mô hình phải cùng báo mưa khi có [n] mô hình có số liệu.
+  static int agreeNeeded(int n) => n <= 1 ? 1 : (n / 2).ceil();
+
+  static double? median(Iterable<double> xs) {
+    final l = xs.toList()..sort();
+    if (l.isEmpty) return null;
+    final m = l.length ~/ 2;
+    return l.length.isOdd ? l[m] : (l[m - 1] + l[m]) / 2;
+  }
+
+  /// Các cột của biến [base]: cột không hậu tố + cột theo từng mô hình.
+  static List<List<Object?>> _cols(Map<String, Object?> sec, String base) => [
+        for (final e in sec.entries)
+          if (e.key == base ||
+              (e.key.startsWith('${base}_') &&
+                  models.contains(e.key.substring(base.length + 1))))
+            if (e.value is List) (e.value as List).cast<Object?>(),
+      ];
+
+  static List<double> _at(List<List<Object?>> cols, int i) => [
+        for (final c in cols)
+          if (i < c.length && c[i] is num) (c[i] as num).toDouble(),
+      ];
+
+  /// Lượng mưa đã gộp + xác suất từ các giá trị của từng mô hình.
+  static (double mm, int prob, bool wet) _rain(
+      List<double> mm, List<double> probs, double wetAt) {
+    if (mm.isEmpty) return (0, 0, false);
+    final wetVals = [for (final v in mm) if (v >= wetAt) v];
+    final wet = wetVals.length >= agreeNeeded(mm.length);
+    final amount = wet ? median(wetVals)! : median(mm)!;
+    final prob = probs.isNotEmpty
+        ? median(probs)!.round()
+        : (wetVals.length * 100 / mm.length).round();
+    return (amount, prob, wet);
+  }
 
   static WeatherSnapshot parse(
     Map<String, Object?> json, {
@@ -168,32 +223,41 @@ abstract final class OpenMeteoParser {
   }) {
     final daily = (json['daily'] as Map?)?.cast<String, Object?>() ?? {};
     final times = (daily['time'] as List?) ?? const [];
-    List<Object?> col(String k) => (daily[k] as List?)?.cast<Object?>() ?? const [];
-    double? num_(List<Object?> l, int i) =>
-        i < l.length && l[i] is num ? (l[i] as num).toDouble() : null;
-    DateTime? time(List<Object?> l, int i) =>
-        i < l.length ? DateTime.tryParse('${l[i]}') : null;
+    double? med(String k, int i) => median(_at(_cols(daily, k), i));
+    DateTime? firstTime(String k, int i) {
+      for (final c in _cols(daily, k)) {
+        final t = i < c.length ? DateTime.tryParse('${c[i] ?? ''}') : null;
+        if (t != null) return t;
+      }
+      return null;
+    }
 
+    final rainCols = _cols(daily, 'precipitation_sum');
+    final probCols = _cols(daily, 'precipitation_probability_max');
     final days = [
       for (var i = 0; i < times.length; i++)
-        WeatherDay(
-          date: DateTime.parse('${times[i]}'),
-          tmin: num_(col('temperature_2m_min'), i),
-          tmax: num_(col('temperature_2m_max'), i),
-          tmean: num_(col('temperature_2m_mean'), i),
-          rain: num_(col('precipitation_sum'), i),
-          rainProb: num_(col('precipitation_probability_max'), i)?.round(),
-          uv: num_(col('uv_index_max'), i),
-          sunrise: time(col('sunrise'), i),
-          sunset: time(col('sunset'), i),
-        ),
+        () {
+          final mm = _at(rainCols, i);
+          final (amount, prob, _) = _rain(mm, _at(probCols, i), rainDayMm);
+          return WeatherDay(
+            date: DateTime.parse('${times[i]}'),
+            tmin: med('temperature_2m_min', i),
+            tmax: med('temperature_2m_max', i),
+            tmean: med('temperature_2m_mean', i),
+            rain: mm.isEmpty ? null : double.parse(amount.toStringAsFixed(1)),
+            rainProb: mm.isEmpty && _at(probCols, i).isEmpty ? null : prob,
+            uv: med('uv_index_max', i),
+            sunrise: firstTime('sunrise', i),
+            sunset: firstTime('sunset', i),
+          );
+        }(),
     ];
 
-    // Khung giờ mưa: gộp các giờ liên tiếp có mưa.
+    // Khung giờ mưa: gộp các giờ liên tiếp có mưa (đa số mô hình đồng ý).
     final hourly = (json['hourly'] as Map?)?.cast<String, Object?>() ?? {};
     final ht = (hourly['time'] as List?) ?? const [];
-    final hp = (hourly['precipitation'] as List?) ?? const [];
-    final hpr = (hourly['precipitation_probability'] as List?) ?? const [];
+    final hp = _cols(hourly, 'precipitation');
+    final hpr = _cols(hourly, 'precipitation_probability');
     final windows = <String, List<RainWindow>>{};
     String? day;
     int? start;
@@ -216,9 +280,9 @@ abstract final class OpenMeteoParser {
         close(24);
         day = key;
       }
-      final p = i < hp.length && hp[i] is num ? (hp[i] as num).toDouble() : 0.0;
-      final pr = i < hpr.length && hpr[i] is num ? (hpr[i] as num).round() : 0;
-      if (p >= rainMm || pr >= rainProb && p > 0) {
+      final probs = _at(hpr, i);
+      final (p, pr, wet) = _rain(_at(hp, i), probs, rainMm);
+      if (wet || (probs.isNotEmpty && pr >= rainProb && p > 0)) {
         start ??= t.hour;
         mm += p;
         if (pr > prob) prob = pr;
@@ -228,11 +292,21 @@ abstract final class OpenMeteoParser {
     }
     close(24);
 
+    final current = (json['current'] as Map?)?.cast<String, Object?>() ?? {};
+    final nowTemps = [
+      for (final e in current.entries)
+        if ((e.key == 'temperature_2m' ||
+                (e.key.startsWith('temperature_2m_') &&
+                    models.contains(e.key.substring(15)))) &&
+            e.value is num)
+          (e.value as num).toDouble(),
+    ];
+
     return WeatherSnapshot(
       fetchedAt: now,
       lat: lat,
       lng: lng,
-      tempNow: ((json['current'] as Map?)?['temperature_2m'] as num?)?.toDouble(),
+      tempNow: median(nowTemps),
       days: days,
       rainWindows: windows,
     );
@@ -270,8 +344,11 @@ class WeatherService {
       (s.lng - lng).abs() < 0.01 &&
       _clock().difference(s.fetchedAt) < ttl;
 
-  static Uri url(double lat, double lng) =>
+  /// [multi] = gộp nhiều mô hình ([OpenMeteoParser.models]); false = mô hình
+  /// mặc định của Open-Meteo (dùng khi gọi nhiều mô hình lỗi).
+  static Uri url(double lat, double lng, {bool multi = true}) =>
       Uri.https('api.open-meteo.com', '/v1/forecast', {
+        if (multi) 'models': OpenMeteoParser.models.join(','),
         'latitude': lat.toStringAsFixed(4),
         'longitude': lng.toStringAsFixed(4),
         'current': 'temperature_2m',
@@ -291,8 +368,13 @@ class WeatherService {
     final old = await cached();
     if (!force && isFresh(old, lat, lng)) return old;
     try {
-      final res =
+      var res =
           await _client.get(url(lat, lng)).timeout(const Duration(seconds: 20));
+      if (res.statusCode != 200) {
+        res = await _client
+            .get(url(lat, lng, multi: false))
+            .timeout(const Duration(seconds: 20));
+      }
       if (res.statusCode != 200) return old;
       final json = jsonDecode(utf8.decode(res.bodyBytes)) as Map;
       final snap = OpenMeteoParser.parse(json.cast<String, Object?>(),

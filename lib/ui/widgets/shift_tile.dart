@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/format/vn_format.dart';
 import '../../data/repositories/stock_repository.dart';
-import '../../data/repositories/undo_repository.dart';
 import '../../domain/models/shift.dart';
 import '../../domain/services/day.dart';
 import '../../domain/services/shift_rules.dart';
@@ -12,7 +11,6 @@ import '../../state/db_providers.dart';
 import '../../state/settings/app_settings.dart';
 import '../../state/navigation/detail_state.dart';
 import '../details/master_detail.dart';
-import '../forms/form_kit.dart';
 import '../pages/diary/shift_actions_sheet.dart';
 import 'common.dart';
 import '../../core/i18n/i18n.dart';
@@ -21,7 +19,7 @@ import '../../core/i18n/i18n.dart';
 /// - vuốt trái → **Nhân bản** sang hôm nay (ca dự kiến);
 /// - vuốt phải → **Xong** (ca Chưa làm/Đang làm) hoặc **Chưa làm** (ca đã
 ///   xong). Ca ở tương lai luôn Chưa làm nên chỉ vuốt trái được.
-/// Ô bật lại chỗ cũ, thao tác báo kèm nút Hoàn tác.
+/// Ô bật lại chỗ cũ, thao tác báo bằng thông báo ngắn.
 class ShiftTile extends ConsumerWidget {
   const ShiftTile({
     super.key,
@@ -119,7 +117,6 @@ class ShiftTile extends ConsumerWidget {
                     borderRadius: BorderRadius.circular(20),
                     onTap: () => _runSwipe(
                         ScaffoldMessenger.of(context),
-                        ref.read(undoRepositoryProvider),
                         () => ref
                             .read(shiftRepositoryProvider)
                             .moveToToday(shift.id),
@@ -177,7 +174,6 @@ class ShiftTile extends ConsumerWidget {
           HapticFeedback.mediumImpact();
           final messenger = ScaffoldMessenger.of(context);
           final repo = ref.read(shiftRepositoryProvider);
-          final undo = ref.read(undoRepositoryProvider);
           if (direction == DismissDirection.endToStart) {
             // Vuốt nhầm khi cuộn rất dễ tạo ca thừa ở mọi máy → hỏi lại.
             final ok = await showDialog<bool>(
@@ -201,13 +197,12 @@ class ShiftTile extends ConsumerWidget {
               ),
             );
             if (ok != true) return false;
-            _runSwipe(messenger, undo,
+            _runSwipe(messenger,
                 () => repo.duplicate(shift.id, Day.of(DateTime.now())),
                 'Đã nhân bản sang hôm nay'.tr);
           } else {
             _runSwipe(
                 messenger,
-                undo,
                 () => repo.setStatus(shift.id,
                     pending ? ShiftStatus.done : ShiftStatus.planned),
                 pending ? 'Đã đánh dấu Xong'.tr : 'Đã chuyển về Chưa làm'.tr);
@@ -223,24 +218,17 @@ class ShiftTile extends ConsumerWidget {
 
 Future<void> _runSwipe(
   ScaffoldMessengerState messenger,
-  UndoRepository undo,
   Future<Object?> Function() action,
   String done,
 ) async {
-  void toast(String text, {bool withUndo = false}) => messenger
+  void toast(String text) => messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
       content: Text(text),
-      // Có nút vẫn tự tắt sau 4 giây (mặc định material_ui giữ nguyên).
-      persist: false,
-      duration: const Duration(seconds: 4),
-      action: withUndo
-          ? SnackBarAction(label: 'Hoàn tác'.tr, onPressed: () => runUndo(messenger, undo))
-          : null,
     ));
   try {
     await action();
-    toast(done, withUndo: true);
+    toast(done);
   } on ShiftRuleException catch (e) {
     toast(e.message);
   } on InsufficientStockException catch (e) {

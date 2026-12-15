@@ -5,78 +5,62 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/layout/breakpoints.dart';
 import '../../state/settings/app_settings.dart';
-import '../forms/shift_actions.dart';
 import '../pages/misc/guide_page.dart';
 import '../pages/misc/history_page.dart';
-import '../pages/misc/memory_page.dart';
 import '../pages/misc/recipes_page.dart';
 import '../pages/misc/remind_page.dart';
 import '../pages/settings/settings_page.dart';
 import '../../core/i18n/i18n.dart';
 
 /// Công cụ trên Header (điện thoại) / cột trái (màn rộng).
-/// Hoàn tác / Làm lại nằm trong trang Lịch sử.
+/// Cẩm nang và Công thức mặc định ẩn (bật ở Cài đặt › Vườn).
 enum ShellTool {
   remind('Nhắc lại', Icons.notifications_none_rounded),
   history('Lịch sử', Icons.history_rounded),
-  memories('Kỷ niệm', Icons.psychology_outlined),
-  recipes('Công thức', Icons.science_outlined),
-  guide('Cẩm nang', Icons.menu_book_outlined),
+  recipes('Công thức', Icons.science_outlined, optional: true),
+  guide('Cẩm nang', Icons.menu_book_outlined, optional: true),
   settings('Cài đặt', Icons.settings_outlined);
 
-  const ShellTool(this._label, this.icon);
+  const ShellTool(this._label, this.icon, {this.optional = false});
+
+  /// Chỉ hiện trên thanh công cụ khi bật ở Cài đặt › Vườn.
+  final bool optional;
   final String _label;
   String get label => _label.tr;
   final IconData icon;
 }
 
 /// Thứ tự nút theo cài đặt (giữ lâu để đổi); tên lạ bỏ, nút thiếu thêm cuối.
-List<ShellTool> orderTools(List<String> saved) {
+List<ShellTool> orderTools(List<String> saved, {Set<String> shown = const {}}) {
+  bool on(ShellTool t) => !t.optional || shown.contains(t.name);
   final out = <ShellTool>[];
   for (final n in saved) {
     final t = ShellTool.values.where((e) => e.name == n).firstOrNull;
-    if (t != null && !out.contains(t)) out.add(t);
+    if (t != null && on(t) && !out.contains(t)) out.add(t);
   }
   for (final t in ShellTool.values) {
-    if (!out.contains(t)) out.add(t);
+    if (on(t) && !out.contains(t)) out.add(t);
   }
   return out;
 }
 
 final orderedToolsProvider = Provider<List<ShellTool>>(
-  (ref) => orderTools(ref.watch(appSettingsProvider.select((s) => s.toolOrder))),
+  (ref) => orderTools(ref.watch(appSettingsProvider.select((s) => s.toolOrder)),
+      shown: ref.watch(appSettingsProvider.select((s) => s.shownTools))),
 );
 
 void runShellTool(BuildContext context, WidgetRef ref, ShellTool tool) {
   // Mọi màn hình: một cửa sổ popup chung, bấm / vuốt thanh chọn để đổi công cụ.
   _openTools(context, ref, tool);
-  return;
-  // ignore: dead_code
-  switch (tool) {
-    case ShellTool.remind:
-      remindShiftFlow(context, ref);
-    case ShellTool.history:
-      Navigator.of(context)
-          .push(MaterialPageRoute<void>(builder: (_) => const HistoryPage()));
-    case ShellTool.memories:
-      Navigator.of(context)
-          .push(MaterialPageRoute<void>(builder: (_) => const MemoryPage()));
-    case ShellTool.recipes:
-      Navigator.of(context)
-          .push(MaterialPageRoute<void>(builder: (_) => const RecipesPage()));
-    case ShellTool.guide:
-      Navigator.of(context)
-          .push(MaterialPageRoute<void>(builder: (_) => const GuidePage()));
-    case ShellTool.settings:
-      Navigator.of(context)
-          .push(MaterialPageRoute<void>(builder: (_) => const SettingsPage()));
-  }
 }
+
+/// Mở trang của công cụ thành một trang riêng (từ Cài đặt › Vườn).
+void openToolPage(BuildContext context, ShellTool tool) => Navigator.of(context)
+    .push(MaterialPageRoute<void>(builder: (_) => _toolPage(tool)));
 
 Widget _toolPage(ShellTool t) => switch (t) {
       ShellTool.remind => const RemindPage(),
       ShellTool.history => const HistoryPage(),
-      ShellTool.memories => const MemoryPage(),
       ShellTool.recipes => const RecipesPage(),
       ShellTool.guide => const GuidePage(),
       ShellTool.settings => const SettingsPage(),
@@ -263,7 +247,8 @@ class _ToolOrderDialogState extends State<_ToolOrderDialog> {
       actions: [
         TextButton(
           onPressed: () {
-            setState(() => _list = [...ShellTool.values]);
+            setState(() => _list = orderTools(const [],
+                shown: {for (final t in _list) t.name}));
             widget.onChanged(_list);
           },
           child: Text('Mặc định'.tr),

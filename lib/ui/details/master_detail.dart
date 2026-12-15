@@ -61,7 +61,7 @@ class MasterDetail extends ConsumerWidget {
         ),
       );
 
-  MasterDetail({
+  const MasterDetail({
     super.key,
     required this.tab,
     required this.master,

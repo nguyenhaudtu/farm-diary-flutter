@@ -22,14 +22,13 @@ Future<bool> showExpenseForm(
   ExpenseEntry? entry,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
-  final undo = ref.read(undoRepositoryProvider);
   final r = await showFormSheet<String>(
     context,
     title: entry == null ? 'Thêm chi phí'.tr : 'Sửa chi phí'.tr,
     builder: (_) => _ExpenseForm(entry: entry),
   );
   if (r == null) return false;
-  showUndoToast(messenger, undo, r);
+  showToast(messenger, r);
   return true;
 }
 
@@ -113,6 +112,7 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> {
   }
 
   Future<void> _delete() async {
+    if (!await confirmDelete(context, 'Xóa khoản chi này?'.tr)) return;
     await ref.read(moneyRepositoryProvider).deleteExpense(widget.entry!.id);
     if (mounted) Navigator.of(context).pop('Đã xóa chi phí'.tr);
   }
@@ -194,14 +194,13 @@ Future<bool> showPayForm(
   PaymentEntry? payment,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
-  final undo = ref.read(undoRepositoryProvider);
   final r = await showFormSheet<String>(
     context,
     title: payment == null ? 'Trả tiền công'.tr : 'Sửa phiếu trả'.tr,
     builder: (_) => _PayForm(worker: worker ?? payment?.worker, payment: payment),
   );
   if (r == null) return false;
-  showUndoToast(messenger, undo, r);
+  showToast(messenger, r);
   return true;
 }
 
@@ -296,6 +295,10 @@ class _PayFormState extends ConsumerState<_PayForm> {
   }
 
   Future<void> _delete() async {
+    if (!await confirmDelete(context, 'Xóa phiếu trả công này?'.tr,
+        body: 'Các công đã trả sẽ trở lại chưa trả. Không hoàn tác được.'.tr)) {
+      return;
+    }
     await ref.read(moneyRepositoryProvider).deletePayment(widget.payment!.id);
     if (mounted) Navigator.of(context).pop('Đã xóa phiếu trả'.tr);
   }
@@ -461,14 +464,13 @@ Future<bool> showHarvestForm(
   HarvestBatchView? batch,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
-  final undo = ref.read(undoRepositoryProvider);
   final r = await showFormSheet<String>(
     context,
     title: batch == null ? 'Ghi nhận đợt thu hoạch'.tr : 'Sửa đợt {0}'.trf([batch.batchNo]),
     builder: (_) => _HarvestForm(seasonId: seasonId, batch: batch),
   );
   if (r == null) return false;
-  showUndoToast(messenger, undo, r);
+  showToast(messenger, r);
   return true;
 }
 
@@ -573,6 +575,7 @@ class _HarvestFormState extends ConsumerState<_HarvestForm> {
   }
 
   Future<void> _delete() async {
+    if (!await confirmDelete(context, 'Xóa đợt thu hoạch {0}?'.trf([_no]))) return;
     await ref.read(moneyRepositoryProvider).deleteHarvest(widget.batch!.id);
     if (mounted) Navigator.of(context).pop('Đã xóa đợt {0}'.trf([_no]));
   }

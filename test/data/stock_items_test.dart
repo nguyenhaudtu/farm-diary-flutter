@@ -5,7 +5,7 @@ import 'package:farm_diary/data/local/app_database.dart';
 import 'package:farm_diary/data/repositories/image_repository.dart';
 import 'package:farm_diary/data/repositories/shift_repository.dart';
 import 'package:farm_diary/data/repositories/stock_repository.dart';
-import 'package:farm_diary/data/repositories/undo_repository.dart';
+import 'package:farm_diary/data/repositories/db_writes.dart';
 import 'package:farm_diary/domain/models/farm_enums.dart';
 import 'package:farm_diary/domain/models/item_image.dart';
 import 'package:farm_diary/domain/models/stock_item.dart';
@@ -93,14 +93,14 @@ void main() {
 
   group('StockRepository: sửa, xóa, ảnh', () {
     late AppDatabase db;
-    late UndoRepository undo;
+    late DbWrites writes;
     late StockRepository stock;
     late String id;
 
     setUp(() async {
       db = AppDatabase(NativeDatabase.memory());
-      undo = UndoRepository(db);
-      stock = StockRepository(db, undo);
+      writes = DbWrites(db);
+      stock = StockRepository(db, writes);
       id = await stock.createItem(
         kind: StockKind.pesticide,
         name: 'Aliette',
@@ -123,22 +123,18 @@ void main() {
           composition: 'Fosetyl-Al',
         ),
       );
-      var r = await stock.item(id);
+      final r = await stock.item(id);
       expect(r.name, 'Aliette 80WG');
       expect(r.groupName, 'Thuốc BVTV');
       expect(r.phiDays, 7);
       expect(r.qtyOnHand, 10); // không đụng tồn
-      await undo.undo();
-      r = await stock.item(id);
-      expect(r.name, 'Aliette');
-      expect(r.phiDays, isNull);
     });
 
     test('xóa: bỏ cả phiếu tay; đang dùng trong ca → chặn', () async {
       final other = await stock.createItem(
           kind: StockKind.pesticide, name: 'Humic', unit: 'bao',
           initialQty: 5, initialPrice: 1000);
-      final shifts = ShiftRepository(db, undo, stock);
+      final shifts = ShiftRepository(db, writes, stock);
       await shifts.create(ShiftInput(
         workTypes: const [WorkType.boPhan],
         date: DateTime.now().add(const Duration(days: 3)),
@@ -153,9 +149,6 @@ void main() {
             ..where((m) => m.itemId.equals(id) & m.deleted.equals(false)))
           .get();
       expect(live, isEmpty);
-      await undo.undo();
-      expect((await stock.item(id)).deleted, isFalse);
-      expect((await stock.ledger(id)).quantity, 10);
     });
 
     test('thêm / sửa nhãn / gỡ ảnh, mỗi thao tác 1 bước Hoàn tác', () async {
@@ -186,12 +179,6 @@ void main() {
       await stock.removeImage(id, blob);
       expect(await read(), isEmpty);
       // Hoàn tác lần lượt: ảnh trở lại, nhãn cũ trở lại.
-      await undo.undo();
-      expect((await read()).single.tag, ImageTag.invoice);
-      await undo.undo();
-      expect((await read()).single.tag, ImageTag.packaging);
-      // Dữ liệu ảnh vẫn còn trên máy.
-      expect(await store.full(blob), isNotNull);
     });
   });
 }

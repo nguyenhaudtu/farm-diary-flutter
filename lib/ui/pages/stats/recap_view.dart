@@ -8,7 +8,7 @@ import '../../../domain/services/money_rules.dart';
 import '../../../domain/services/recap_rules.dart';
 import '../../../state/money_period.dart';
 import '../../../state/navigation/app_tab.dart';
-import '../../../state/navigation/nav_controller.dart';
+import '../../../state/navigation/sub_tab_request.dart';
 import '../../../state/recap_state.dart';
 import '../../widgets/common.dart';
 import '../../../domain/models/shift.dart';
@@ -61,7 +61,7 @@ class RecapView extends ConsumerWidget {
           RecapSection.labor => () =>
               showCostBreakdown(context, CostBreakdownKind.labor),
           RecapSection.photos => () =>
-              ref.read(navControllerProvider).goTo(AppTab.library),
+              goToSubTab(ref.read, AppTab.inventory, InventorySub.library),
           _ => null,
         };
 
@@ -276,7 +276,7 @@ class RecapView extends ConsumerWidget {
       ),
       if (r.photos > 0)
         TextButton(
-          onPressed: () => ref.read(navControllerProvider).goTo(AppTab.library),
+          onPressed: () => goToSubTab(ref.read, AppTab.inventory, InventorySub.library),
           child: Text('Xem Thư viện'.tr),
         ),
     ]);

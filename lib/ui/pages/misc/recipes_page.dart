@@ -80,9 +80,9 @@ class _RecipesPageState extends ConsumerState<RecipesPage> {
                         textAlignVertical: TextAlignVertical.center,
                         decoration: InputDecoration(
                           isDense: true,
-                          contentPadding: EdgeInsets.symmetric(vertical: 14),
+                          contentPadding: const EdgeInsets.symmetric(vertical: 14),
                           hintText: 'Tìm công thức, phân thuốc…'.tr,
-                          prefixIcon: Icon(Icons.search_rounded),
+                          prefixIcon: const Icon(Icons.search_rounded),
                           filled: false,
                           border: InputBorder.none,
                           enabledBorder: InputBorder.none,
@@ -195,7 +195,7 @@ class _RecipeList extends ConsumerWidget {
           TextField(
             onChanged: onQuery,
             decoration: InputDecoration(
-              prefixIcon: Icon(Icons.search_rounded),
+              prefixIcon: const Icon(Icons.search_rounded),
               hintText: 'Tìm công thức, phân thuốc…'.tr,
               isDense: true,
             ),
@@ -207,7 +207,7 @@ class _RecipeList extends ConsumerWidget {
         ],
         if (recipes.isEmpty && suggestions.isEmpty)
           Padding(
-            padding: EdgeInsets.only(top: 48),
+            padding: const EdgeInsets.only(top: 48),
             child: EmptyHint(
               'Chưa có công thức.\nBấm + để thêm, hoặc dùng cùng một tổ hợp phân thuốc từ 2 ca để được gợi ý.'.tr,
               icon: Icons.science_outlined,
@@ -215,7 +215,7 @@ class _RecipeList extends ConsumerWidget {
           )
         else if (shown.isEmpty && recipes.isNotEmpty)
           Padding(
-            padding: EdgeInsets.only(top: 48),
+            padding: const EdgeInsets.only(top: 48),
             child: EmptyHint('Không có công thức phù hợp.'.tr),
           ),
         for (final k in RecipeKind.values) ...[
@@ -362,7 +362,6 @@ class RecipeDetail extends ConsumerWidget {
       }
     }
     final repo = ref.read(recipeRepositoryProvider);
-    final undo = ref.read(undoRepositoryProvider);
     final messenger = ScaffoldMessenger.of(context);
 
     return Column(
@@ -438,7 +437,7 @@ class RecipeDetail extends ConsumerWidget {
                   initial: RecipeFields.fromRow(r),
                 );
                 if (id != null) {
-                  showUndoToast(messenger, undo, 'Đã lưu "{0}"'.trf([r.name]));
+                  showToast(messenger, 'Đã lưu "{0}"'.trf([r.name]));
                 }
               },
               icon: const Icon(Icons.edit_outlined),
@@ -447,7 +446,7 @@ class RecipeDetail extends ConsumerWidget {
             OutlinedButton.icon(
               onPressed: () async {
                 await repo.duplicate(r.id);
-                showUndoToast(messenger, undo, 'Đã nhân bản "{0}"'.trf([r.name]));
+                showToast(messenger, 'Đã nhân bản "{0}"'.trf([r.name]));
               },
               icon: const Icon(Icons.copy_all_rounded),
               label: Text('Nhân bản'.tr),
@@ -461,7 +460,7 @@ class RecipeDetail extends ConsumerWidget {
                   builder: (ctx) => AlertDialog(
                     title: Text('Xóa "{0}"?'.trf([r.name])),
                     content: Text(
-                        'Các ca đã dùng công thức này không bị ảnh hưởng. Có thể Hoàn tác.'.tr),
+                        'Các ca đã dùng công thức này không bị ảnh hưởng. Không hoàn tác được.'.tr),
                     actions: [
                       TextButton(
                         onPressed: () => Navigator.pop(ctx, false),
@@ -477,7 +476,7 @@ class RecipeDetail extends ConsumerWidget {
                 if (ok != true) return;
                 await repo.delete(r.id);
                 onClose();
-                showUndoToast(messenger, undo, 'Đã xóa "{0}"'.trf([r.name]));
+                showToast(messenger, 'Đã xóa "{0}"'.trf([r.name]));
               },
               icon: const Icon(Icons.delete_outline_rounded),
               label: Text('Xóa'.tr),

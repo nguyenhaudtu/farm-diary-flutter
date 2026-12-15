@@ -134,7 +134,7 @@ class BackupService {
     );
   }
 
-  /// XÓA SẠCH dữ liệu trên máy này (mọi bảng, ảnh, lịch sử Hoàn tác, hàng đợi,
+  /// XÓA SẠCH dữ liệu trên máy này (mọi bảng, ảnh, hàng đợi,
   /// cấu hình đồng bộ). Chỉ giữ tùy chọn giao diện `ui.*` của máy. Không đụng
   /// tới Google Sheets / Drive.
   Future<void> wipeAll() async {
@@ -151,7 +151,7 @@ class BackupService {
   }
 
   /// Thay TOÀN BỘ dữ liệu trên máy bằng bản sao lưu (một giao dịch: lỗi thì
-  /// giữ nguyên dữ liệu cũ). Hoàn tác bị xóa; mọi bản ghi được xếp vào hàng
+  /// giữ nguyên dữ liệu cũ).; mọi bản ghi được xếp vào hàng
   /// đợi để đồng bộ lại (máy chủ so `updatedAt` quyết định bản nào mới hơn).
   Future<RestoreResult> restore(String json) async {
     final m = _parse(json);
@@ -200,8 +200,6 @@ class BackupService {
       // thắng theo updatedAt), không bỏ sót thay đổi sau thời điểm sao lưu.
       await db.customStatement(
           "DELETE FROM settings WHERE id = 'sys.sync.cursor'");
-      await db.customStatement('DELETE FROM undo_entries');
-      await db.customStatement('DELETE FROM undo_steps');
       await db.customStatement('DELETE FROM outbox');
       for (final t in AppDatabase.syncedTables) {
         if (t == 'settings') continue;

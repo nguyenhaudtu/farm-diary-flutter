@@ -11,6 +11,7 @@ import '../../state/db_providers.dart';
 import '../../state/navigation/app_tab.dart';
 import '../../state/navigation/detail_state.dart';
 import '../../state/navigation/nav_controller.dart';
+import '../../state/navigation/sub_tab_request.dart';
 import '../../core/i18n/i18n.dart';
 import '../../state/settings/app_settings.dart';
 import '../../state/weather_state.dart';
@@ -144,7 +145,10 @@ class _HomeWidgetHostState extends ConsumerState<HomeWidgetHost>
       case WidgetAdd(:final action):
         await performQuickAdd(context, ref, action);
       case WidgetTab(:final tab):
-        nav.goTo(tab);
+        // Widget Thống kê tháng → Thống kê › Tổng chi.
+        tab == AppTab.stats
+            ? goToSubTab(ref.read, AppTab.stats, StatsSub.cost)
+            : nav.goTo(tab);
       case WidgetShift(:final id):
         nav.goTo(AppTab.diary);
         final detail = DetailRef.shift(id);

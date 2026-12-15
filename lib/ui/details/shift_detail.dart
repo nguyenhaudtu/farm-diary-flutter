@@ -25,7 +25,7 @@ import 'detail_parts.dart';
 import '../../core/i18n/i18n.dart';
 
 /// Chi tiết ca. Đổi trạng thái / kiểu dùng phân thuốc / số lượng chỉ là bản
-/// nháp: bấm **Lưu** mới ghi (một bước Hoàn tác) và vẫn ở lại trang; **Đóng**
+/// nháp: bấm **Lưu** mới ghi và vẫn ở lại trang; **Đóng**
 /// thoát không lưu. Ba nút tròn (Lưu, Đóng, Menu) nổi ở góc dưới màn hình.
 /// Dùng chung cho khung phải và bảng trượt lên.
 class ShiftDetail extends ConsumerStatefulWidget {
@@ -143,12 +143,11 @@ class _ShiftDetailState extends ConsumerState<ShiftDetail> {
     if (shift == null || !_dirty || _saving) return;
     final messenger = ScaffoldMessenger.of(context);
     final repo = ref.read(shiftRepositoryProvider);
-    final undo = ref.read(undoRepositoryProvider);
     final lines = _lines;
     _touch(() => _saving = true);
     try {
-      // Mọi thay đổi gộp thành MỘT bước Hoàn tác.
-      await undo.record('Lưu ca "{0}"'.trf([shift.name]), (w) async {
+      // Mọi thay đổi ghi trong MỘT giao dịch.
+      await ref.read(dbWritesProvider).run((w) async {
         if (_optionsChanged) {
           await repo.setSeriesOptions(shift.id,
               useLeft: _useLeft, more: _more);
@@ -199,7 +198,7 @@ class _ShiftDetailState extends ConsumerState<ShiftDetail> {
       if (!mounted) return;
       _discard();
       _touch(() => _saving = false);
-      showUndoToast(messenger, undo, 'Đã lưu ca "{0}"'.trf([shift.name]));
+      showToast(messenger, 'Đã lưu ca "{0}"'.trf([shift.name]));
     } on ShiftRuleException catch (e) {
       _fail(messenger, e.message);
     } on InsufficientStockException catch (e) {
@@ -433,7 +432,7 @@ class _ShiftDetailState extends ConsumerState<ShiftDetail> {
           builder: (ctx) => AlertDialog(
             title: Text('Xóa ca này?'.tr),
             content: Text(
-                'Phân thuốc/vật tư đã trừ sẽ được hoàn lại kho. Có thể Hoàn tác.'.tr),
+                'Phân thuốc/vật tư đã trừ sẽ được hoàn lại kho. Không hoàn tác được.'.tr),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
@@ -472,7 +471,6 @@ class _ShiftDetailState extends ConsumerState<ShiftDetail> {
     if (shift == null) return;
     final messenger = ScaffoldMessenger.of(context);
     final repo = ref.read(shiftRepositoryProvider);
-    final undo = ref.read(undoRepositoryProvider);
     final from = Day.add(Day.of(shift.date), 1);
     final picked = await showDatePicker(
       context: context,
@@ -484,8 +482,7 @@ class _ShiftDetailState extends ConsumerState<ShiftDetail> {
     if (picked == null) return;
     try {
       await repo.continueLeftover(shift.id, date: picked);
-      showUndoToast(messenger, undo,
-          'Đã thêm ca làm tiếp {0} (dùng thuốc dư)'.trf([VnFormat.date(picked)]));
+      showToast(messenger, 'Đã thêm ca làm tiếp {0} (dùng thuốc dư)'.trf([VnFormat.date(picked)]));
     } on ShiftRuleException catch (e) {
       showToast(messenger, e.message.tr);
     }
@@ -701,7 +698,7 @@ class _ShiftDetailState extends ConsumerState<ShiftDetail> {
         DetailHeader('Trạng thái'.tr),
         if (future)
           Padding(
-            padding: EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.only(bottom: 6),
             child: DetailNote(
                 'Ca ở tương lai luôn là Chưa làm — kho chưa bị trừ.'.tr),
           ),
@@ -716,7 +713,7 @@ class _ShiftDetailState extends ConsumerState<ShiftDetail> {
         ),
         if (canEndEarly && !future)
           Padding(
-            padding: EdgeInsets.only(top: 6),
+            padding: const EdgeInsets.only(top: 6),
             child: DetailNote(
                 'Kết thúc sớm: bỏ các ca Chưa làm phía sau trong chuỗi.'.tr),
           ),

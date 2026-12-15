@@ -3,7 +3,7 @@ import 'package:drift/native.dart';
 import 'package:farm_diary/data/local/app_database.dart';
 import 'package:farm_diary/data/repositories/shift_repository.dart';
 import 'package:farm_diary/data/repositories/stock_repository.dart';
-import 'package:farm_diary/data/repositories/undo_repository.dart';
+import 'package:farm_diary/data/repositories/db_writes.dart';
 import 'package:farm_diary/domain/models/farm_enums.dart';
 import 'package:farm_diary/domain/models/shift.dart';
 import 'package:farm_diary/domain/models/stock_item.dart';
@@ -13,7 +13,7 @@ void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
   late AppDatabase db;
-  late UndoRepository undo;
+  late DbWrites writes;
   late StockRepository stock;
   late ShiftRepository shifts;
   late String a, b;
@@ -21,9 +21,9 @@ void main() {
 
   setUp(() async {
     db = AppDatabase(NativeDatabase.memory());
-    undo = UndoRepository(db);
-    stock = StockRepository(db, undo);
-    shifts = ShiftRepository(db, undo, stock);
+    writes = DbWrites(db);
+    stock = StockRepository(db, writes);
+    shifts = ShiftRepository(db, writes, stock);
     a = await stock.createItem(
         kind: StockKind.pesticide, name: 'Aliette', unit: 'gói',
         initialQty: 50, initialPrice: 1000);
@@ -79,17 +79,13 @@ void main() {
         workTypes: const [WorkType.tuoi], date: day.add(const Duration(days: 1))));
     await shifts.saveTemplate(s1, '  Tưới 20p  ');
     await shifts.saveTemplate(s2, 'Tưới 20p'); // trùng tên → chỉ hiện 1
-    var t = await shifts.watchTemplates().first;
+    final t = await shifts.watchTemplates().first;
     expect(t, hasLength(1));
     expect(t.single.tplName, 'Tưới 20p');
 
     await shifts.saveTemplate(s2, null);
     await shifts.saveTemplate(s1, '');
     expect(await shifts.watchTemplates().first, isEmpty);
-    await undo.undo();
-    t = await shifts.watchTemplates().first;
-    expect(t, hasLength(1));
-    expect(await shifts.inputOf(s1), isA<ShiftInput>());
   });
 
   test('người làm: giá / kiểu công gần nhất của mỗi người', () async {

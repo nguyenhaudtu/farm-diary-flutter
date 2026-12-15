@@ -75,8 +75,9 @@ class SyncCodec {
   static const _jsonCols = {
     'items.images', 'items.methods', 'shifts.workTypes', 'shifts.plotIds',
     'shifts.images', 'shifts.remind', 'shifts.mix', 'shifts.ser', 'recipes.lines',
+    'plots.treeRows',
   };
-  static const _nullWhenEmpty = {'shifts.mix', 'shifts.ser'};
+  static const _nullWhenEmpty = {'shifts.mix', 'shifts.ser', 'plots.treeRows'};
 
   static const _alwaysLocal = {'createdAt', 'syncedAt'};
   static const _localOnly = {
@@ -243,7 +244,7 @@ class SyncCodec {
         serverStamp != null &&
         !serverStamp.isAfter(localStamp)) {
       // Cũ hơn, hoặc CÙNG mốc = chính bản máy này vừa đẩy lên quay về:
-      // giữ nguyên, khỏi ghi lại (tránh lệch định dạng làm khóa Hoàn tác).
+      // giữ nguyên, khỏi ghi lại.
       return false;
     }
 

@@ -217,8 +217,7 @@ Future<void> addItemImages(
     return;
   }
   await ref.read(stockRepositoryProvider).addImages(itemId, images);
-  showUndoToast(messenger, ref.read(undoRepositoryProvider),
-      'Đã thêm {0} ảnh'.trf([images.length]));
+  showToast(messenger, 'Đã thêm {0} ảnh'.trf([images.length]));
 }
 
 /// Chụp 1 ảnh / chọn nhiều ảnh từ [source], nén (cạnh dài 1280 px + ảnh nhỏ
@@ -478,8 +477,7 @@ class _ImageViewerState extends ConsumerState<_ImageViewer> {
     );
     if (next.tag != widget.image.tag || next.name != widget.image.name) {
       await ref.read(stockRepositoryProvider).updateImage(widget.itemId, next);
-      showUndoToast(
-          messenger, ref.read(undoRepositoryProvider), 'Đã lưu ảnh'.tr);
+      showToast(messenger, 'Đã lưu ảnh'.tr);
     }
     nav.pop();
   }
@@ -487,10 +485,11 @@ class _ImageViewerState extends ConsumerState<_ImageViewer> {
   Future<void> _delete() async {
     final nav = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    if (!await confirmDelete(context, 'Xóa ảnh này?'.tr)) return;
     await ref
         .read(stockRepositoryProvider)
         .removeImage(widget.itemId, widget.image.id);
-    showUndoToast(messenger, ref.read(undoRepositoryProvider), 'Đã xóa ảnh'.tr);
+    showToast(messenger, 'Đã xóa ảnh'.tr);
     nav.pop();
   }
 
@@ -527,7 +526,7 @@ class _ImageViewerState extends ConsumerState<_ImageViewer> {
                         height: 200,
                         child: Center(
                           child: Text('Ảnh chưa có trên máy này'.tr,
-                              style: TextStyle(color: Colors.white70)),
+                              style: const TextStyle(color: Colors.white70)),
                         ),
                       ),
                   },

@@ -1,3 +1,14 @@
+## 2.22.0 (67)
+- Gọn lại: thanh điều hướng còn 4 tab Hôm nay · Nhật ký · Kho · Thống kê. Thư viện ảnh nằm trong Kho (Phân thuốc / Vật tư / Thư viện); Tiền nằm trong Thống kê (Tiền / Việc / Tổng chi / Tổng kết).
+- Bỏ Hoàn tác / Làm lại. Mọi nút Xóa đều hỏi lại trước khi xóa.
+- Cẩm nang và Công thức chuyển vào Cài đặt › Vườn; bật "Hiện trên thanh công cụ" nếu muốn có nút trên thanh công cụ.
+- Kỷ niệm đổi thành Lịch sử, thêm mục Việc gần nhất: mỗi loại việc (tưới, bón phân, phun…) cho biết lần gần nhất cách đây mấy ngày, số lần trong 30 ngày và trong vụ; chạm để xem các ca liên quan và số lần theo tháng.
+- Màu giao diện: 8 bảng phối màu (Vườn xanh, Sầu riêng, Bạc hà, Trời biển, Oải hương, Hồng phấn, Đất nung, Đen trắng), mỗi bảng 5 màu Nhấn / Tiêu đề / Mô tả / Nền thẻ / Phân cách, có bản Sáng và Tối riêng; mục Tùy chỉnh để tự phối từng màu.
+- Thanh điều hướng, thanh công cụ ẩn / hiện khi cuộn mượt hơn (mờ dần + trượt), vuốt nhanh đổi hướng không còn giật.
+- Nút + nhỏ lại. Ô tìm kiếm trong Cài đặt gọn hơn (chỉ còn chữ "Nhập để tìm"), bỏ nút về màn hình ứng dụng.
+- Thời tiết chính xác hơn: lấy từ 5 mô hình dự báo (ECMWF, GFS, ICON, GEM, JMA) và lấy giá trị chung; chỉ báo mưa khi đa số mô hình cùng báo.
+- Vị trí vườn: nút Mở Google Maps.
+- Lô: thêm Sơ đồ hàng (số hàng × số cây mỗi hàng, năm trồng từng hàng); số cây và "Số cây theo tuổi" tự tính từ các hàng. Sơ đồ hàng đồng bộ lên Google Sheet — cần dán lại Code.gs bản 1.17.0 vào Apps Script rồi triển khai phiên bản mới.
 ## 2.21.0 (66)
 - Farm Diary thành dự án mã nguồn mở (giấy phép GPL-3.0) trên GitHub: ai cũng xem được mã, báo lỗi và tải bản cài.
 - Cập nhật tự động lấy bản mới từ GitHub Releases (dùng được cho mọi người), vẫn hỏi thêm thư mục APK trên Drive nếu đã kết nối Apps Script.

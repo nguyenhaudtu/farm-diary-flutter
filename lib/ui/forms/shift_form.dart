@@ -1066,7 +1066,7 @@ class _RecipePicker extends ConsumerWidget {
     ];
     if (list.isEmpty) {
       return Padding(
-        padding: EdgeInsets.symmetric(vertical: 24),
+        padding: const EdgeInsets.symmetric(vertical: 24),
         child: EmptyHint('Chưa có công thức nào để chọn.'.tr,
             icon: Icons.science_outlined),
       );
@@ -1105,7 +1105,7 @@ class _ShiftPicker extends ConsumerWidget {
       final rows = ref.watch(shiftTemplatesProvider).value ?? const [];
       if (rows.isEmpty) {
         return Padding(
-          padding: EdgeInsets.symmetric(vertical: 24),
+          padding: const EdgeInsets.symmetric(vertical: 24),
           child: EmptyHint(
               'Chưa có ca mẫu.\nMở một ca → "Lưu mẫu" để tạo.'.tr,
               icon: Icons.bookmark_outline_rounded),
@@ -1133,7 +1133,7 @@ class _ShiftPicker extends ConsumerWidget {
     ].take(30).toList();
     if (shifts.isEmpty) {
       return Padding(
-        padding: EdgeInsets.symmetric(vertical: 24),
+        padding: const EdgeInsets.symmetric(vertical: 24),
         child: EmptyHint('Chưa có ca nào.'.tr),
       );
     }

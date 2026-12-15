@@ -5,7 +5,7 @@ import 'package:farm_diary/data/repositories/farm_queries.dart';
 import 'package:farm_diary/data/repositories/settings_repository.dart';
 import 'package:farm_diary/data/repositories/shift_repository.dart';
 import 'package:farm_diary/data/repositories/stock_repository.dart';
-import 'package:farm_diary/data/repositories/undo_repository.dart';
+import 'package:farm_diary/data/repositories/db_writes.dart';
 import 'package:farm_diary/domain/models/farm_enums.dart';
 import 'package:farm_diary/domain/models/money_entry.dart';
 import 'package:farm_diary/domain/models/shift.dart';
@@ -18,7 +18,7 @@ void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
   late AppDatabase db;
-  late UndoRepository undo;
+  late DbWrites writes;
   late StockRepository stock;
   late ShiftRepository shifts;
   late DateTime now;
@@ -36,9 +36,9 @@ void main() {
   setUp(() async {
     now = DateTime(2026, 11, 26, 10);
     db = AppDatabase(NativeDatabase.memory());
-    undo = UndoRepository(db);
-    stock = StockRepository(db, undo);
-    shifts = ShiftRepository(db, undo, stock, clock: () => now);
+    writes = DbWrites(db);
+    stock = StockRepository(db, writes);
+    shifts = ShiftRepository(db, writes, stock, clock: () => now);
     itemId = await stock.createItem(
       kind: StockKind.pesticide,
       name: 'Kali trắng',
@@ -112,7 +112,7 @@ void main() {
       expect(keys, contains('shifts|$id'));
       expect(keys, contains('items|$itemId'));
       expect(box.where((o) => o.rowId == id).length, 1);
-      expect(box.any((o) => o.targetTable.startsWith('undo')), isFalse);
+      expect(box.any((o) => o.targetTable.startsWith('writes')), isFalse);
 
       // Khóa cục bộ không đẩy lên Sheets.
       await db.delete(db.outbox).go();
@@ -603,111 +603,21 @@ void main() {
     });
   });
 
-  group('Hoàn tác / Làm lại', () {
-    test('hoàn tác trả lại cả trạng thái ca lẫn tồn kho; làm lại áp dụng lại',
-        () async {
+  group('Ghi của hệ thống', () {
+    test('khớp trạng thái / hoàn kho vẫn đưa vào hàng đợi đồng bộ', () async {
       final id = await shifts.create(input(day(0)));
-      await shifts.setStatus(id, ShiftStatus.inProgress);
-      expect((await item()).qtyOnHand, 7);
-
-      expect(await undo.undo(), contains('Đang làm'));
-      expect((await shiftRow(id)).status, ShiftStatus.planned);
-      expect((await item()).qtyOnHand, 10);
-      expect(await movesOf(id), isEmpty);
-
-      expect(await undo.redo(), contains('Đang làm'));
-      expect((await shiftRow(id)).status, ShiftStatus.inProgress);
-      expect((await item()).qtyOnHand, 7);
-    });
-
-    test('hoàn tác thao tác tạo ca → ca bị xóa mềm; thao tác mới xóa ngăn Làm lại',
-        () async {
-      final id = await shifts.create(input(day(0)));
-      await undo.undo();
-      final row = await shiftRow(id);
-      expect(row.deleted, isTrue);
-      expect(row.syncedAt, isNull);
-      expect(await shifts.materials(id), isEmpty);
-      expect(
-          (await db.select(db.shiftItems).get()).every((l) => l.deleted), isTrue);
-      expect(
-          (await db.select(db.outbox).get()).any((o) => o.rowId == id), isTrue);
-
-      final state1 = await undo.watchState().first;
-      expect(state1.canRedo, isTrue);
-
-      await shifts.create(input(day(0)));
-      final state2 = await undo.watchState().first;
-      expect(state2.canRedo, isFalse);
-      expect(state2.canUndo, isTrue);
-    });
-
-    test('máy khác sửa ca sau bước đó → chặn Hoàn tác, không ghi đè',
-        () async {
-      final id = await shifts.create(input(day(0)));
-      await shifts.setStatus(id, ShiftStatus.done);
-      // Mô phỏng đồng bộ: máy khác đổi tên ca (ghi thẳng, không qua Hoàn tác).
-      await (db.update(db.shifts)..where((s) => s.id.equals(id))).write(
-          ShiftsCompanion(
-              title: const Value('Sửa từ máy khác'),
-              updatedAt: Value(DateTime(2030))));
-      await expectLater(undo.undo(), throwsA(isA<UndoBlockedException>()));
-      final row = await shiftRow(id);
-      expect(row.status, ShiftStatus.done);
-      expect(row.title, 'Sửa từ máy khác');
-      // Bước bị khóa (cùng các bước cũ hơn): nút Hoàn tác tắt.
-      expect((await undo.watchState().first).canUndo, isFalse);
-    });
-
-    test('đẩy lên Sheets (chỉ đổi synced_at) vẫn Hoàn tác được', () async {
-      final id = await shifts.create(input(day(0)));
-      await shifts.setStatus(id, ShiftStatus.done);
-      await (db.update(db.shifts)..where((s) => s.id.equals(id)))
-          .write(ShiftsCompanion(syncedAt: Value(DateTime(2030))));
-      expect(await undo.undo(), isNotNull);
-      expect((await shiftRow(id)).status, ShiftStatus.planned);
-    });
-
-    test('khớp trạng thái / hoàn kho là việc hệ thống: không thành bước Hoàn tác',
-        () async {
-      final id = await shifts.create(input(day(0)));
-      final before = (await db.select(db.undoSteps).get()).length;
       await (db.update(db.shifts)..where((s) => s.id.equals(id)))
           .write(ShiftRepository.statusFields(ShiftStatus.done));
       expect(await shifts.reconcilePlans(), 1);
-      expect((await db.select(db.undoSteps).get()).length, before);
       expect(
           (await db.select(db.outbox).get())
               .any((o) => o.rowId == ShiftRepository.planId(id)),
           isTrue);
     });
-
-    test('mỗi thao tác lưu = 1 bước (tạo chuỗi / Kết thúc sớm cũng 1 bước)',
-        () async {
-      final before = (await db.select(db.undoSteps).get()).length;
-      final first = await shifts.create(
-          input(day(0), days: 3, status: ShiftStatus.inProgress, qty: 1));
-      expect((await db.select(db.undoSteps).get()).length, before + 1);
-
-      await shifts.setStatus(first, ShiftStatus.endedEarly);
-      expect((await db.select(db.undoSteps).get()).length, before + 2);
-      expect((await shifts.members(first)).length, 1);
-
-      await undo.undo();
-      final c = await shifts.members(first);
-      expect(c.length, 3);
-      expect(c.first.status, ShiftStatus.inProgress);
-      expect((await shifts.materials(c[2].id)).length, 1);
-
-      await undo.undo();
-      expect(await shifts.members(first), isEmpty);
-      expect((await item()).qtyOnHand, 10);
-    });
   });
 
-  group('Xóa mềm + Hoàn tác', () {
-    test('xóa ca: ca, dòng vật tư, công, nhắc, phiếu kho đều xóa mềm; '
-        'Hoàn tác khôi phục đủ, Làm lại xóa lại', () async {
+  group('Xóa mềm', () {
+    test('xóa ca: ca, dòng vật tư, công, nhắc, phiếu kho đều xóa mềm', () async {
       // Chưa làm → Đã làm: có cả nhắc ke_hoach (đã xong) lẫn phiếu kho.
       final id = await shifts.create(input(day(0)));
       await shifts.setStatus(id, ShiftStatus.done);
@@ -733,20 +643,9 @@ void main() {
       // Ca đã xóa không thao tác được nữa.
       await expectLater(shifts.setStatus(id, ShiftStatus.planned),
           throwsA(isA<ShiftRuleException>()));
-
-      await undo.undo();
-      expect(await del(db.shifts, id), isFalse);
-      expect(await del(db.shiftItems, line.id), isFalse);
-      expect(await del(db.labor, lab.id), isFalse);
-      expect(await del(db.stockMoves, 'sm_${line.id}'), isFalse);
-      expect((await item()).qtyOnHand, 7);
-
-      await undo.redo();
-      expect(await del(db.shifts, id), isTrue);
-      expect((await item()).qtyOnHand, 10);
     });
 
-    test('mọi lần ghi / Hoàn tác: updatedAt mới, syncedAt = null, vào outbox',
+    test('mọi lần ghi: updatedAt mới, syncedAt = null, vào outbox',
         () async {
       final id = await shifts.create(input(day(0)));
       // Giả lập đã đồng bộ.
@@ -756,18 +655,12 @@ void main() {
       await db.delete(db.outbox).go();
 
       await shifts.setStatus(id, ShiftStatus.inProgress);
-      var row = await shiftRow(id);
+      final row = await shiftRow(id);
       expect(row.syncedAt, isNull);
       expect(row.updatedAt.isAfter(synced), isTrue);
 
       await (db.update(db.shifts)..where((s) => s.id.equals(id)))
           .write(ShiftsCompanion(syncedAt: Value(synced)));
-      await db.delete(db.outbox).go();
-      await undo.undo(); // khôi phục bản cũ nhưng là thay đổi MỚI
-      row = await shiftRow(id);
-      expect(row.status, ShiftStatus.planned);
-      expect(row.syncedAt, isNull);
-      expect(row.updatedAt.isAfter(synced), isTrue);
       expect((await db.select(db.outbox).get()).map((o) => o.rowId),
           contains(id));
     });
