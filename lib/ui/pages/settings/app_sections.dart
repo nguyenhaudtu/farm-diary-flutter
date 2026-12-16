@@ -21,6 +21,8 @@ import '../../shell/day_reminder.dart';
 import 'connect_sections.dart' show GroupHeaderLite;
 import '../../../core/i18n/i18n.dart';
 import '../../widgets/language_picker.dart';
+import '../../widgets/app_logo.dart';
+import '../../../core/platform/launcher_icon.dart';
 import '../../widgets/seg_label.dart';
 
 // ============================================================== Giao diện
@@ -60,6 +62,8 @@ class AppearanceSection extends ConsumerWidget {
           showSelectedIcon: false,
           onSelectionChanged: (s) => ctrl.setThemeMode(s.first),
         ),
+        GroupHeaderLite('Logo ứng dụng'.tr),
+        const _LogoPicker(),
         GroupHeaderLite('Màu giao diện'.tr),
         const _SchemePicker(),
         Align(
@@ -70,6 +74,61 @@ class AppearanceSection extends ConsumerWidget {
             label: Text('Về mặc định'.tr),
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// Chọn logo: đổi hình trong app và (Android) icon ngoài màn hình chính.
+class _LogoPicker extends ConsumerWidget {
+  const _LogoPicker();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cur = AppLogo.of(ref.watch(appSettingsProvider.select((s) => s.logo)));
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            for (final l in AppLogo.values)
+              InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () =>
+                    ref.read(appSettingsProvider.notifier).setLogo(l.code),
+                child: Container(
+                  width: 84,
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: l == cur ? scheme.primary : Colors.transparent,
+                      width: 2,
+                    ),
+                  ),
+                  child: Column(children: [
+                    AppLogoView(l, size: 64),
+                    const SizedBox(height: 4),
+                    Text(l.label.tr,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12)),
+                  ]),
+                ),
+              ),
+          ],
+        ),
+        if (LauncherIcon.supported)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              'Đổi cả icon ngoài màn hình chính; launcher có thể mất vài giây để cập nhật.'.tr,
+              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+            ),
+          ),
       ],
     );
   }

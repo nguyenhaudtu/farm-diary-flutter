@@ -828,4 +828,12 @@ const Map<String, String> enR2 = {
   'Tính là cây kinh doanh': 'Counted as bearing trees',
   'Làm mờ nền phía sau thanh điều hướng 4 tab. Bản web (nhất là iPhone) bật sẽ làm cuộn giật, nên mặc định tắt.':
       'Blurs the background behind the 4-tab navigation bar. On the web (especially iPhone) it makes scrolling stutter, so it is off by default.',
+  'Logo ứng dụng': 'App logo',
+  'Sổ nhật ký': 'Notebook',
+  'Mầm non': 'Seedling',
+  'Ruộng và mặt trời': 'Field and sun',
+  'Cây sầu riêng': 'Durian tree',
+  'Bông lúa': 'Wheat',
+  'Đổi cả icon ngoài màn hình chính; launcher có thể mất vài giây để cập nhật.':
+      'Also changes the home-screen icon; the launcher may take a few seconds to update.',
 };

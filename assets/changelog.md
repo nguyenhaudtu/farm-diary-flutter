@@ -1,3 +1,6 @@
+## 2.23.0 (69)
+- Logo mới: Sổ nhật ký (nền be, bìa xanh, có đổ bóng) làm logo mặc định.
+- Cài đặt › Giao diện › Logo ứng dụng: chọn 1 trong 6 logo (Sổ nhật ký, Sầu riêng, Mầm non, Ruộng và mặt trời, Cây sầu riêng, Bông lúa). Trên Android, icon ngoài màn hình chính đổi theo; launcher có thể mất vài giây để cập nhật.
 ## 2.22.1 (68)
 - Ô "Nhập để tìm" trong Cài đặt: chữ nằm sát lề trái, giữa theo chiều dọc.
 - Nút tìm kiếm ở Kho trượt nhẹ xuống cuối trang thay vì biến mất rồi hiện lại.

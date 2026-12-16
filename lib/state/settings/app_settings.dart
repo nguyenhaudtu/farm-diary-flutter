@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/format/vn_format.dart';
+import '../../core/platform/launcher_icon.dart';
 import '../../core/theme/app_palette.dart';
 import '../../domain/services/day_reminder.dart';
 import '../db_providers.dart';
@@ -66,6 +67,7 @@ class AppSettings {
     this.navOpacity = 0.8,
     this.pageAnimSpeed = 1,
     this.dateFormat = 'dmy',
+    this.logo = 'notebook',
     this.scrollTopButton = true,
     this.alwaysOpenPane = false,
     this.freeLayout = false,
@@ -135,6 +137,9 @@ class AppSettings {
   /// Kiểu hiển thị ngày: dmy, dmy-, ymd, dm, dmyy.
   final String dateFormat;
 
+  /// Logo ứng dụng (mã `AppLogo`), đổi cả icon ngoài màn hình chính trên Android.
+  final String logo;
+
   /// Nút "lên đầu trang" khi cuộn tới cuối.
   final bool scrollTopButton;
 
@@ -171,6 +176,7 @@ class AppSettings {
     double? navOpacity,
     int? pageAnimSpeed,
     String? dateFormat,
+    String? logo,
     bool? scrollTopButton,
     bool? alwaysOpenPane,
     bool? freeLayout,
@@ -198,6 +204,7 @@ class AppSettings {
       navOpacity: navOpacity ?? this.navOpacity,
       pageAnimSpeed: pageAnimSpeed ?? this.pageAnimSpeed,
       dateFormat: dateFormat ?? this.dateFormat,
+      logo: logo ?? this.logo,
       scrollTopButton: scrollTopButton ?? this.scrollTopButton,
       alwaysOpenPane: alwaysOpenPane ?? this.alwaysOpenPane,
       freeLayout: freeLayout ?? this.freeLayout,
@@ -234,6 +241,7 @@ class AppSettingsController extends Notifier<AppSettings> {
   static const kNavOpacity = 'ui.navOpacity';
   static const kPageAnim = 'ui.pageAnim';
   static const kDateFormat = 'ui.dateFormat';
+  static const kLogo = 'ui.logo';
   static const kScrollTop = 'ui.scrollTop';
   static const kAlwaysPane = 'ui.alwaysPane';
   static const kFreeLayout = 'ui.freeLayout';
@@ -298,6 +306,7 @@ class AppSettingsController extends Notifier<AppSettings> {
           (prefs.getDouble(kNavOpacity) ?? 0.8).clamp(0, 1).toDouble(),
       pageAnimSpeed: (prefs.getInt(kPageAnim) ?? 1).clamp(0, 2),
       dateFormat: prefs.getString(kDateFormat) ?? 'dmy',
+      logo: prefs.getString(kLogo) ?? 'notebook',
       scrollTopButton: prefs.getBool(kScrollTop) ?? true,
       alwaysOpenPane: prefs.getBool(kAlwaysPane) ?? false,
       freeLayout: prefs.getBool(kFreeLayout) ?? false,
@@ -498,6 +507,13 @@ class AppSettingsController extends Notifier<AppSettings> {
     state = state.copyWith(dateFormat: code);
     VnFormat.dateStyle = code;
     _prefs.setString(kDateFormat, code);
+  }
+
+  void setLogo(String code) {
+    if (code == state.logo) return;
+    state = state.copyWith(logo: code);
+    _prefs.setString(kLogo, code);
+    LauncherIcon.apply(code);
   }
 
   void setDayRemindOn(bool on) {

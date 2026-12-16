@@ -5,7 +5,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
-import vn.farmdiary.farmoducer.MainActivity
+import vn.farmdiary.farmoducer.AppActivity
 
 /** Tiện ích chung cho 3 widget: mở app theo đường dẫn, đọc khóa `w.*` an toàn. */
 internal object WidgetKit {
@@ -13,7 +13,7 @@ internal object WidgetKit {
     fun open(context: Context, path: String): PendingIntent =
         HomeWidgetLaunchIntent.getActivity(
             context,
-            MainActivity::class.java,
+            AppActivity::class.java,
             Uri.parse("farmdiary://widget/$path"),
         )
 

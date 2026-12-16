@@ -12,7 +12,7 @@
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
-            android:name=".MainActivity"
+            android:name=".AppActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:taskAffinity=""
@@ -28,11 +28,51 @@
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
+        </activity>
+        <!-- Icon ngoài màn hình chính: mỗi logo một alias, chỉ một alias được bật
+             (Cài đặt › Giao diện › Logo). Alias .MainActivity giữ tên cũ nên lối tắt đã ghim vẫn dùng được. -->
+        <activity-alias android:name=".MainActivity" android:targetActivity=".AppActivity"
+            android:exported="true" android:enabled="true" android:icon="@mipmap/ic_launcher">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-        </activity>
+        </activity-alias>
+        <activity-alias android:name=".LogoDurian" android:targetActivity=".AppActivity"
+            android:exported="true" android:enabled="false" android:icon="@mipmap/ic_logo_durian">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LogoSeedling" android:targetActivity=".AppActivity"
+            android:exported="true" android:enabled="false" android:icon="@mipmap/ic_logo_seedling">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LogoField" android:targetActivity=".AppActivity"
+            android:exported="true" android:enabled="false" android:icon="@mipmap/ic_logo_field">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LogoTree" android:targetActivity=".AppActivity"
+            android:exported="true" android:enabled="false" android:icon="@mipmap/ic_logo_tree">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LogoWheat" android:targetActivity=".AppActivity"
+            android:exported="true" android:enabled="false" android:icon="@mipmap/ic_logo_wheat">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
         <receiver android:exported="false"
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
         <receiver android:exported="false"
