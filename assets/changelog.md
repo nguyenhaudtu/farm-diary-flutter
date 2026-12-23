@@ -1,3 +1,6 @@
+## 2.23.1 (70)
+- Sửa bản web hay bị màn đen: lỗi thiếu thư mục assets khi triển khai.
+- Đồng bộ ngầm mỗi khi đổi trang (cách nhau tối thiểu 8 giây) để dữ liệu giữa các máy luôn khớp.
 ## 2.23.0 (69)
 - Logo mới: Sổ nhật ký (nền be, bìa xanh, có đổ bóng) làm logo mặc định.
 - Cài đặt › Giao diện › Logo ứng dụng: chọn 1 trong 6 logo (Sổ nhật ký, Sầu riêng, Mầm non, Ruộng và mặt trời, Cây sầu riêng, Bông lúa). Trên Android, icon ngoài màn hình chính đổi theo; launcher có thể mất vài giây để cập nhật.

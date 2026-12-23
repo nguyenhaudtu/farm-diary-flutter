@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../widgets/sync_dot.dart';
 import 'package:flutter/services.dart';
@@ -59,6 +60,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 
   late final NavController _nav;
+  Timer? _navSync;
   bool _immersive = false;
 
   /// Thanh lọc đang hiện (thu gọn khi cuộn xuống); các thanh lọc trong trang nghe.
@@ -87,11 +89,17 @@ class _AppShellState extends ConsumerState<AppShell> {
     _atEnd.value = false;
     // Khung chi tiết mỗi trang được nhớ: quay lại vẫn còn mở.
     _syncTopShown();
+    // Đồng bộ ngầm sau khi trang trượt xong (tránh giật lúc chuyển).
+    _navSync?.cancel();
+    _navSync = Timer(const Duration(milliseconds: 600), () {
+      if (mounted) ref.read(syncServiceProvider.notifier).syncOnNavigate();
+    });
   }
 
   @override
   void dispose() {
     _nav.currentIndex.removeListener(_onTabChanged);
+    _navSync?.cancel();
     super.dispose();
   }
 

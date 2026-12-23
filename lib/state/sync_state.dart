@@ -170,6 +170,19 @@ class SyncService extends Notifier<SyncStatus> with WidgetsBindingObserver {
     unawaited(syncNow());
   }
 
+  DateTime? _lastNavSync;
+
+  /// Đổi trang: đồng bộ ngầm (đẩy thay đổi chưa gửi + kéo thay đổi từ máy khác) để dữ liệu
+  /// luôn khớp trước khi xem. Cách nhau tối thiểu 8 giây; không làm gì nếu chưa cấu hình.
+  void syncOnNavigate() {
+    if (!_started || !state.configured || _running != null) return;
+    final now = DateTime.now();
+    final last = _lastNavSync;
+    if (last != null && now.difference(last) < const Duration(seconds: 8)) return;
+    _lastNavSync = now;
+    unawaited(syncNow());
+  }
+
   /// Đồng bộ ngay (gộp nếu đang chạy). [reload] = tải lại toàn bộ từ đầu.
   Future<SyncReport> syncNow({bool reload = false}) {
     final running = _running;
