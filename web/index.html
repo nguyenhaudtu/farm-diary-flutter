@@ -40,6 +40,26 @@
     if (matchMedia('(prefers-color-scheme: dark)').matches)
       document.getElementById('flutterweb-theme').content = '#11140f';
   </script>
+  <!-- iOS (lưu ra màn hình chính): documentElement.clientHeight thấp hơn màn hình ~60 px nên
+       Flutter vẽ thiếu một dải ở đáy (mảng đen). Khi chênh 8–120 px thì báo đủ chiều cao màn hình;
+       lệch lớn hơn (bàn phím…) giữ nguyên số thật. -->
+  <script>
+    (function () {
+      if (!navigator.standalone) return;
+      var de = document.documentElement;
+      var real = Object.getOwnPropertyDescriptor(Element.prototype, 'clientHeight').get;
+      Object.defineProperty(de, 'clientHeight', {
+        configurable: true,
+        get: function () {
+          var h = real.call(de);
+          var s = Math.min(screen.width, screen.height);
+          var l = Math.max(screen.width, screen.height);
+          var want = window.innerWidth > window.innerHeight ? s : l;
+          return want - h >= 8 && want - h <= 120 ? want : h;
+        }
+      });
+    })();
+  </script>
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #f8faf0; }
     @media (prefers-color-scheme: dark) { html, body { background: #11140f; } }
