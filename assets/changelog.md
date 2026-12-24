@@ -1,3 +1,9 @@
+## 2.24.0 (71)
+- Trang Hôm nay đổi thành Tổng quan: các widget xếp như màn hình chính iPhone (Lịch, Thời tiết, Chi phí, Ca dự kiến, Ca làm, Chu kỳ, Kho, Công & nợ, Thu hoạch & lãi).
+- 3 cỡ Nhỏ / Vừa / Lớn, mỗi widget có biểu đồ và % tăng giảm so với kỳ trước.
+- Bấm giữ để chỉnh và kéo luôn; nút trừ để ẩn, Thêm widget, Thêm màn hình; Xong mới lưu.
+- Nút Kỳ có hai mũi tên; widget có thể xem riêng Tháng / Năm / Tất cả.
+- Màn hình cập nhật ứng dụng đổi giao diện mới.
 ## 2.23.1 (70)
 - Sửa bản web hay bị màn đen: lỗi thiếu thư mục assets khi triển khai.
 - Đồng bộ ngầm mỗi khi đổi trang (cách nhau tối thiểu 8 giây) để dữ liệu giữa các máy luôn khớp.

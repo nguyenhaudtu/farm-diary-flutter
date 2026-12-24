@@ -4,7 +4,7 @@ import '../../core/i18n/i18n.dart';
 
 /// 4 tab chính. Thư viện nằm trong Kho, Tiền nằm trong Thống kê (từ 2.22.0).
 enum AppTab {
-  today('Hôm nay', Icons.wb_sunny_outlined, Icons.wb_sunny_rounded),
+  today('Tổng quan', Icons.wb_sunny_outlined, Icons.wb_sunny_rounded),
   diary('Nhật ký', Icons.calendar_today_outlined, Icons.calendar_today_rounded),
   inventory('Kho', Icons.inventory_2_outlined, Icons.inventory_2_rounded),
   stats('Thống kê', Icons.bar_chart_outlined, Icons.bar_chart_rounded);

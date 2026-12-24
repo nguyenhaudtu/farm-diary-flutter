@@ -118,92 +118,177 @@ class UpdateDialog extends ConsumerWidget {
         ),
       );
     }
-    // Hai nút nhỏ, nằm giữa.
-    Widget slot(Widget w) => Flexible(
-        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 150), child: w));
     final notes = (info.notes.isEmpty ? 'Cải tiến và sửa lỗi.'.tr : info.notes)
         .split('\n')
         .map((l) => l.replaceFirst(RegExp(r'^\s*[-*]\s*'), '').trim())
         .where((l) => l.isNotEmpty)
         .toList();
-    return Scaffold(
-      appBar: AppBar(title: Text('Có phiên bản mới {0}'.trf([info.version]))),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+    final cur = ref.watch(appBuildProvider).asData?.value;
+    const stadium = StadiumBorder();
+    const btnPad = EdgeInsets.symmetric(vertical: 16);
+    // Mỗi dòng ghi chú: "Tiêu đề: nội dung" → tiêu đề đậm + mô tả; không có
+    // dấu hai chấm thì cả dòng là nội dung.
+    (String?, String) split(String l) {
+      final i = l.indexOf(': ');
+      if (i > 0 && i <= 40) return (l.substring(0, i), l.substring(i + 2));
+      return (null, l);
+    }
+
+    return Material(
+      color: scheme.surface,
+      child: Column(
         children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Có gì mới'.tr,
-                      style: theme.textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 8),
-                  for (final l in notes)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Padding(
-                            padding: EdgeInsets.only(top: 7, right: 8),
-                            child: Icon(Icons.circle, size: 6),
-                          ),
-                          Expanded(child: Text(l)),
-                        ],
+          // Đầu: vòng tròn phiên bản, tiêu đề, phiên bản đang dùng.
+          Container(
+            width: double.infinity,
+            color: scheme.primaryContainer.withValues(alpha: 0.45),
+            padding: const EdgeInsets.fromLTRB(20, 24, 20, 18),
+            child: Column(
+              children: [
+                Container(
+                  width: 96,
+                  height: 96,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                        color: scheme.primary.withValues(alpha: 0.18), width: 8),
+                  ),
+                  child: FittedBox(
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Text(
+                        info.version.split('.').take(2).join('.'),
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: scheme.onPrimaryContainer),
                       ),
                     ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text('Có gì mới trong {0}'.trf([info.version]),
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleLarge
+                        ?.copyWith(fontWeight: FontWeight.w800)),
+                if (cur != null) ...[
+                  const SizedBox(height: 4),
+                  Text('Đang dùng {0}'.trf([cur.version]),
+                      style: theme.textTheme.bodySmall
+                          ?.copyWith(color: scheme.onSurfaceVariant)),
+                ],
+              ],
+            ),
+          ),
+          // Giữa: mỗi thay đổi là một thẻ bo tròn.
+          Expanded(
+            child: Scrollbar(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                children: [
+                  for (final l in notes)
+                    Builder(builder: (_) {
+                      final (title, body) = split(l);
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerHighest
+                              .withValues(alpha: 0.55),
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (title != null)
+                              Text(title,
+                                  style: theme.textTheme.titleSmall
+                                      ?.copyWith(fontWeight: FontWeight.w800)),
+                            if (title != null) const SizedBox(height: 4),
+                            Text(body,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: title != null
+                                        ? scheme.onSurfaceVariant
+                                        : null)),
+                          ],
+                        ),
+                      );
+                    }),
+                  if (s.error.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(s.error,
+                          style: TextStyle(color: scheme.error)),
+                    ),
+                  Text('Cài đè, giữ nguyên toàn bộ dữ liệu trên máy.'.tr,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall
+                          ?.copyWith(color: scheme.onSurfaceVariant)),
                 ],
               ),
             ),
           ),
-          if (s.installing || s.installMessage.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            LinearProgressIndicator(
-                value: s.progress == null ? null : s.progress! / 100),
-            const SizedBox(height: 6),
-            Text(
-              s.installMessage.isNotEmpty
-                  ? s.installMessage
-                  : 'Đang tải {0}%'.trf([s.progress ?? 0]),
-              style: theme.textTheme.bodySmall,
+          if (s.installing || s.installMessage.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                        minHeight: 6,
+                        value: s.progress == null ? null : s.progress! / 100),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    s.installMessage.isNotEmpty
+                        ? s.installMessage
+                        : 'Đang tải {0}%'.trf([s.progress ?? 0]),
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
+              ),
             ),
-          ],
-          if (s.error.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Text(s.error, style: TextStyle(color: scheme.error)),
-          ],
-          const SizedBox(height: 8),
-          Text('Cài đè, giữ nguyên toàn bộ dữ liệu trên máy.'.tr,
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: scheme.onSurfaceVariant)),
-        ],
-      ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: Row(
-            // Màn rộng: hai nút nhỏ, nằm giữa.
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (s.installing)
-                slot(OutlinedButton(
-                    onPressed: ctrl.cancel, child: Text('Hủy tải'.tr)))
-              else ...[
-                slot(OutlinedButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: Text('Để sau'.tr))),
-                const SizedBox(width: 12),
-                slot(FilledButton(
-                    onPressed: ctrl.install,
-                    child: Text(
-                        s.error.isNotEmpty ? 'Thử lại'.tr : 'Tải và cài đặt'.tr))),
-              ],
-            ],
+          // Đáy: hai nút viên thuốc.
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+              child: Row(
+                children: [
+                  if (s.installing)
+                    Expanded(
+                      child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                              shape: stadium, padding: btnPad),
+                          onPressed: ctrl.cancel,
+                          child: Text('Hủy tải'.tr)),
+                    )
+                  else ...[
+                    Expanded(
+                      child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                              shape: stadium, padding: btnPad),
+                          onPressed: () => Navigator.of(context).pop(),
+                          child: Text('Để sau'.tr)),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                          style: FilledButton.styleFrom(
+                              shape: stadium, padding: btnPad),
+                          onPressed: ctrl.install,
+                          child: Text(s.error.isNotEmpty
+                              ? 'Thử lại'.tr
+                              : 'Cập nhật'.tr)),
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ),
-        ),
+        ],
       ),
     );
   }

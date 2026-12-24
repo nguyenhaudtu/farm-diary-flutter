@@ -85,3 +85,11 @@
 - Lần mở app đầu tiên mỗi ngày (kể cả quay lại app sang ngày mới) mở bảng **Ủng hộ Farm Diary**: lời cảm ơn, ảnh mã QR, ngân hàng · chủ tài khoản, nút **Lưu mã QR** (bảng chia sẻ / lưu ảnh), **Để sau** và **Tôi đã ủng hộ**. Bấm Tôi đã ủng hộ → không nhắc nữa (`ui.donate.done`, chỉ lưu trên máy; không kiểm tra được giao dịch). Các lần mở sau trong ngày không nhắc (`ui.donate.day`).
 - Bảng chờ 5 giây sau khi mở và chờ tới khi không còn hộp thoại / form nào khác đang mở (Có gì mới, Cập nhật…).
 - Thông tin lấy từ `assets/donates/donate.json` (`bank`, `holder`, `account` tùy chọn để hiện nút Chép, `qr`). Cài đặt › Ứng dụng › **Ủng hộ tác giả** mở lại bảng bất cứ lúc nào.
+
+## 6. Tổng quan (thay trang Hôm nay, chưa phát hành)
+- Tab đầu tiên đổi tên **Tổng quan** (`AppTab.today` giữ nguyên mã). Trang `lib/ui/pages/overview/overview_page.dart`; widget ở `overview_widgets.dart`, thành phần vẽ chung ở `overview_kit.dart`; bố cục + kỳ ở `lib/state/layout/overview_layout.dart`.
+- 9 widget: Lịch hôm nay, Thời tiết, Chi phí, Ca dự kiến, Ca làm, Chu kỳ & tuổi trái, Kho vật tư, Công & nợ, Thu hoạch & lãi. Chỉ số dùng chung công thức với trang chi tiết (`CostStats`, `LaborLedger`, `SeasonSummary`, `statsCostFactsProvider`).
+- 3 cỡ: Nhỏ 160 · Vừa 184 · Lớn 340 px cao (`ovHeight`). Hai widget Nhỏ liền nhau ghép một hàng (`ovPack`).
+- Kỳ chung: nút Kỳ có hai mũi tên (Tuần / Tháng / Vụ; bấm nhãn để đổi loại). Widget Chi phí, Ca làm, Công & nợ, Thu hoạch có 3 nút Tháng · Năm · Tất cả (cỡ Vừa trở lên); bấm lại nút đang chọn thì về kỳ chung.
+- Chỉnh sửa: bấm giữ widget (hoặc nút ở góc phải) vào chế độ chỉnh, kéo luôn trong một lần chạm; nút trừ ẩn, 3 nút Nhỏ/Vừa/Lớn đổi cỡ, "Thêm widget", "Thêm màn hình". **Xong** mới lưu; thoát cách khác (đổi tab, Back) trả về bố cục cũ. Kéo sát mép trái/phải 0,6 giây để chuyển widget sang màn khác.
+- Bố cục lưu ở khóa cục bộ `ui.overview.layout` (không đồng bộ).

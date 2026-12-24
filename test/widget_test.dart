@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:farm_diary/ui/pages/misc/history_page.dart';
@@ -9,7 +8,7 @@ import 'package:farm_diary/ui/forms/photo_save.dart';
 import 'package:farm_diary/ui/pages/library/photo_viewer.dart';
 import 'package:farm_diary/ui/pages/misc/guide_page.dart';
 
-import 'package:drift/drift.dart' show DatabaseConnection, Value, driftRuntimeOptions;
+import 'package:drift/drift.dart' show DatabaseConnection, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:farm_diary/app.dart';
 import 'package:farm_diary/core/format/vn_format.dart';
@@ -51,7 +50,9 @@ import 'package:farm_diary/ui/pages/inventory/inventory_page.dart';
 import 'package:farm_diary/ui/pages/money/money_page.dart';
 import 'package:farm_diary/state/navigation/sub_tab_request.dart';
 import 'package:farm_diary/ui/pages/stats/stats_page.dart';
-import 'package:farm_diary/ui/pages/today/today_page.dart';
+import 'package:farm_diary/ui/pages/overview/overview_page.dart';
+import 'package:farm_diary/state/layout/overview_layout.dart';
+import 'package:farm_diary/state/layout/dash_layout.dart' show layoutEditingProvider;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:farm_diary/ui/shell/day_reminder.dart';
 import 'package:farm_diary/ui/shell/home_widget_host.dart';
@@ -65,7 +66,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:farm_diary/state/today_stats.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -198,7 +198,7 @@ void main() {
         expect(find.textContaining(s.label), findsWidgets);
       }
       await tester.drag(guideScroll, const Offset(0, 5000));
-      await settle(tester);      expect(find.text('Hôm nay'), findsWidgets);
+      await settle(tester);      expect(find.text('Tổng quan'), findsWidgets);
       await tester.tap(find.byTooltip('Thêm mục'));
       await settle(tester);
       expect(find.text('Thêm mục cẩm nang'), findsOneWidget);
@@ -253,8 +253,8 @@ void main() {
         // Màn dọc: tab chỉ còn icon (có tooltip).
         final tabY = tester
             .getCenter(portrait
-                ? inRail(find.byTooltip('Hôm nay'))
-                : inRail(find.text('Hôm nay')))
+                ? inRail(find.byTooltip('Tổng quan'))
+                : inRail(find.text('Tổng quan')))
             .dy;
         final addY = tester.getCenter(find.byType(QuickAddButton)).dy;
         expect(toolY < tabY && tabY < addY, isTrue);
@@ -343,7 +343,7 @@ void main() {
       await pumpApp(tester);
       await seed(tester);
       expect(find.byType(SideRail), findsNWidgets(2));
-      for (final label in ['Hôm nay', 'Nhật ký', 'Kho', 'Thống kê']) {
+      for (final label in ['Tổng quan', 'Nhật ký', 'Kho', 'Thống kê']) {
         await goTab(tester, label);
         expect(tester.takeException(), isNull, reason: label);
       }
@@ -385,7 +385,7 @@ void main() {
       await sized(tester, const Size(800, 1280));
       await pumpApp(tester);
       await seed(tester);
-      for (final label in ['Hôm nay', 'Nhật ký', 'Kho', 'Thống kê']) {
+      for (final label in ['Tổng quan', 'Nhật ký', 'Kho', 'Thống kê']) {
         await goTab(tester, label);
         expect(tester.takeException(), isNull, reason: label);
       }
@@ -642,164 +642,84 @@ void main() {
       await teardown(tester);
     });
 
-    group('Nhấn giữ chỉnh ô (Hôm nay, 1280×800)', () {
-      Finder tile(String id) => find.byKey(ValueKey(id));
-      Finder inTile(String id, Finder f) =>
-          find.descendant(of: tile(id), matching: f);
-      Future<List<dynamic>> savedLayout() async {
-        final prefs = await SharedPreferences.getInstance();
-        return jsonDecode(prefs.getString('ui.layout.today')!) as List;
-      }
-
+    group('Tổng quan (widget, kéo thả)', () {
       Future<void> enterEdit(WidgetTester tester) async {
-        await tester.longPress(inTile('week', find.text('Tuần này')));
+        await tester.longPress(find.byIcon(Icons.payments_outlined).first);
         await settle(tester);
-        expect(find.text('Chỉnh bố cục'), findsOneWidget);
+        expect(find.text('Xong'), findsOneWidget);
       }
 
-      testWidgets('ẩn ô, hiện lại, Mặc định, Xong; tắt vuốt trang',
+      testWidgets('giữ widget vào chế độ chỉnh; đổi cỡ; ẩn; Xong lưu, thoát khác thì trả lại',
           (tester) async {
-        await sized(tester, const Size(1280, 800));
+        await sized(tester, const Size(412, 915));
         await pumpApp(tester);
+        final c = ProviderScope.containerOf(
+            tester.element(find.byType(FarmDiaryApp)));
+        OvItem cost() => c
+            .read(ovLayoutProvider)
+            .pages
+            .expand((p) => p)
+            .firstWhere((e) => e.id == 'cost');
+        expect(cost().size, OvSize.m);
+
         await enterEdit(tester);
-        final pv = tester.widget<PageView>(find.byType(PageView));
-        expect(pv.physics, isA<NeverScrollableScrollPhysics>());
-
-        await tester.tap(inTile('week', find.byIcon(Icons.visibility_off_outlined)));
+        // Đổi cỡ bằng nút Lớn ở đáy widget.
+        await tester.tap(find.descendant(
+            of: find.byKey(const ValueKey('cost')), matching: find.text('Lớn')));
         await settle(tester);
-        expect(tile('week'), findsNothing);
-        expect(find.text('Hiện "Tuần này"'), findsOneWidget);
-        expect((await savedLayout()).firstWhere((t) => t['id'] == 'week')['hidden'],
-            true);
-        // Lưu kèm bảng settings (khóa ui.* không vào outbox).
-        final row = await drive(
-            tester,
-            (db.select(db.settings)
-                  ..where((s) => s.id.equals('ui.layout.today')))
-                .getSingle());
-        expect(row.value, contains('"hidden":true'));
-        expect(await drive(tester, db.select(db.outbox).get()), isEmpty);
-
-        await tester.tap(find.text('Hiện "Tuần này"'));
-        await settle(tester);
-        expect(tile('week'), findsOneWidget);
-
-        await tester.tap(find.text('Mặc định'));
-        await settle(tester);
-        final prefs = await SharedPreferences.getInstance();
-        expect(prefs.getString('ui.layout.today'), isNull);
-
+        expect(cost().size, OvSize.l);
+        // Xong → lưu.
         await tester.tap(find.text('Xong'));
         await settle(tester);
-        expect(find.text('Chỉnh bố cục'), findsNothing);
-        expect(tester.widget<PageView>(find.byType(PageView)).physics,
-            isNot(isA<NeverScrollableScrollPhysics>()));
+        expect(find.text('Xong'), findsNothing);
+        expect(cost().size, OvSize.l);
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getString('ui.overview.layout'), isNotNull);
+
+        // Vào lại, ẩn widget rồi thoát bằng cách khác → trả về bố cục cũ.
+        await enterEdit(tester);
+        await tester.tap(find.byIcon(Icons.remove).first);
+        await settle(tester);
+        expect(c.read(ovLayoutProvider).hidden, isNotEmpty);
+        c.read(layoutEditingProvider.notifier).stop();
+        await settle(tester);
+        expect(c.read(ovLayoutProvider).hidden, isEmpty);
         await teardown(tester);
       });
 
-      testWidgets('kéo góc đổi cỡ theo ô lưới', (tester) async {
-        await sized(tester, const Size(1280, 800));
+      testWidgets('kéo widget sang chỗ widget khác để đổi thứ tự', (tester) async {
+        await sized(tester, const Size(412, 915));
         await pumpApp(tester);
-        await enterEdit(tester);
-        final before = tester.getSize(tile('week'));
-        // 6 cột: kéo thêm ~1 ô ngang và ~1 hàng dọc.
-        await tester.drag(
-            inTile('week', find.byTooltip('Kéo để đổi cỡ')),
-            const Offset(170, 125));
-        await settle(tester);
-        final week = (await savedLayout()).firstWhere((t) => t['id'] == 'week');
-        expect([week['w'], week['h']], [3, 2]);
-        expect(tester.getSize(tile('week')).width, greaterThan(before.width));
-        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-        await settle(tester);
-        expect(find.text('Chỉnh bố cục'), findsNothing);
-        await teardown(tester);
-      });
-
-      testWidgets('giữ rồi kéo ô sang chỗ ô khác để đổi thứ tự',
-          (tester) async {
-        await sized(tester, const Size(1280, 800));
-        await pumpApp(tester);
-        await enterEdit(tester);
-        final from = tester.getCenter(tile('lunar'));
-        final to = tester.getCenter(tile('greeting'));
+        final c = ProviderScope.containerOf(
+            tester.element(find.byType(FarmDiaryApp)));
+        List<String> ids() =>
+            c.read(ovLayoutProvider).pages.first.map((e) => e.id).toList();
+        expect(ids().first, 'today');
+        final from = tester.getCenter(find.byIcon(Icons.today_outlined).first);
+        final to = tester.getCenter(find.byIcon(Icons.payments_outlined).first);
         final g = await tester.startGesture(from);
-        await tester.pump(const Duration(milliseconds: 300));
-        await g.moveTo(to);
-        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await g.moveTo(to, timeStamp: const Duration(milliseconds: 600));
+        await tester.pump(const Duration(milliseconds: 400));
         await g.up();
         await settle(tester);
-        final ids = [for (final t in await savedLayout()) t['id']];
-        expect(ids.first, 'lunar');
+        expect(ids().first, isNot('today'));
+        expect(ids().indexOf('today'), greaterThan(1));
+        await tester.tap(find.text('Xong'));
+        await settle(tester);
         await teardown(tester);
       });
 
-      for (final hh in [1, 2]) {
-        testWidgets('ô Hôm nay cỡ 1×$hh: nội dung gọn, không tràn', (tester) async {
-          await sized(tester, const Size(412, 915));
-          const ids = [
-            'greeting', 'lunar', 'week', 'sun', 'upcoming', 'costStat',
-            'workStat', 'water', 'cycle', 'weather',
-          ];
-          await pumpApp(tester, initialPrefs: {
-            'ui.layout.today': jsonEncode([
-              for (final id in ids) {'id': id, 'w': 1, 'h': hh},
-            ]),
-          });
-          await seed(tester);
-          await settle(tester);
-          expect(tester.takeException(), isNull);
-          expect(find.text('Tuần này'), findsWidgets);
-          await teardown(tester);
-        });
-      }
-
-      for (final hh in [1, 2]) {
-        for (final money in [false, true]) {
-          testWidgets(
-              'Thống kê : ô cỡ 1×$hh không tràn',
-              (tester) async {
-            await sized(tester, const Size(412, 915));
-            String lay(List<String> ids) => jsonEncode([
-                  for (final id in ids) {'id': id, 'w': 1, 'h': hh},
-                ]);
-            await pumpApp(tester, initialPrefs: {
-              'ui.view.tab': 3,
-              'ui.view.stats': money ? 1 : 0,
-              'ui.layout.diary':
-                  lay(['month', 'cost', 'status', 'water', 'byType']),
-              'ui.layout.stats': lay([
-                'total', 'chart', 'material', 'labor', 'other', 'perTree',
-                'compare', 'avg', 'laborDetail', 'otherDetail',
-              ]),
-            });
-            await seed(tester);
-            await settle(tester);
-            expect(tester.takeException(), isNull);
-            await teardown(tester);
-          });
-        }
-      }
-
-      testWidgets('xếp tự do: thả ô xuống hàng dưới thì giữ nguyên chỗ',
-          (tester) async {
-        await sized(tester, const Size(1280, 800));
-        await pumpApp(tester, initialPrefs: {'ui.freeLayout': true});
-        await enterEdit(tester);
-        final before = tester.getTopLeft(tile('lunar'));
-        final g = await tester.startGesture(tester.getCenter(tile('lunar')));
-        await tester.pump(const Duration(milliseconds: 300));
-        await g.moveBy(const Offset(0, 260));
-        await tester.pump();
-        await g.moveBy(const Offset(0, 10));
-        await tester.pump();
-        await g.up();
+      testWidgets('nút Kỳ có hai mũi tên lùi và tiến', (tester) async {
+        await sized(tester, const Size(412, 915));
+        await pumpApp(tester);
+        final c = ProviderScope.containerOf(
+            tester.element(find.byType(FarmDiaryApp)));
+        final before = c.read(ovSpanProvider(OvPeriod.common)).span.from;
+        await tester.tap(find.byIcon(Icons.chevron_left_rounded));
         await settle(tester);
-        expect(tester.takeException(), isNull);
-        final after = tester.getTopLeft(tile('lunar'));
-        expect(after.dy, greaterThan(before.dy));
-        final lunar = (await savedLayout()).firstWhere((t) => t['id'] == 'lunar');
-        expect(lunar['pos'], isNotNull);
+        expect(c.read(ovSpanProvider(OvPeriod.common)).span.from.isBefore(before),
+            true);
         await teardown(tester);
       });
     });
@@ -827,7 +747,7 @@ void main() {
           .length;
 
       // Thêm 1 ca dự kiến (như bấm Ghi nhanh trước đây).
-      await tester.tap(find.text('Hôm nay').first);
+      await tester.tap(find.text('Tổng quan').first);
       await settle(tester);
       final before = await countShifts();
       await drive(
@@ -842,7 +762,7 @@ void main() {
       // Chỉ tìm trong trang Hôm nay (các trang khác được giữ sống ngoài màn hình).
       final tile = find
           .descendant(
-              of: find.byType(TodayPage), matching: find.byType(ShiftTile))
+              of: find.byType(OverviewPage), matching: find.byType(ShiftTile))
           .first;
       await tester.ensureVisible(tile);
       await settle(tester);
@@ -1310,108 +1230,6 @@ void main() {
     });
 
     group('Hôm nay (Lượt 3)', () {
-      testWidgets('1280: các khối, 3 ô tóm tắt mở Nhật ký › Ca làm (tuần) và Tiền › Thống kê',
-          (tester) async {
-        await sized(tester, const Size(1280, 800));
-        await pumpApp(tester);
-        final c = ProviderScope.containerOf(
-            tester.element(find.byType(FarmDiaryApp)));
-        // Thời tiết hôm nay + thuốc đang cách ly.
-        final now = DateTime.now();
-        await drive(
-          tester,
-          db.into(db.weatherDaily).insert(WeatherDailyCompanion.insert(
-                id: VnFormat.date(now),
-                date: DateTime(now.year, now.month, now.day),
-                tmean: const Value(28.4),
-                tmax: const Value(31),
-                rain: const Value(3),
-              )),
-        );
-        final stock = c.read(stockRepositoryProvider);
-        final item = await drive(
-            tester,
-            stock.createItem(
-                kind: StockKind.pesticide,
-                name: 'Abamectin',
-                unit: 'chai',
-                phiDays: 7,
-                initialQty: 10,
-                initialPrice: 1000));
-        await drive(
-          tester,
-          c.read(shiftRepositoryProvider).create(ShiftInput(
-                workTypes: const [WorkType.phunLa, WorkType.tuoi],
-                date: now,
-                status: ShiftStatus.done,
-                materials: [MaterialInput(itemId: item, qty: 1)],
-              )),
-        );
-        await settle(tester);
-
-        expect(find.text('Chào buổi', skipOffstage: false), findsNothing);
-        expect(find.textContaining('Chào buổi'), findsOneWidget);
-        expect(find.textContaining('28°C'), findsOneWidget);
-        expect(find.textContaining('Âm lịch'), findsOneWidget);
-        expect(find.textContaining('Tiết '), findsOneWidget);
-        expect(find.textContaining('Mặt trời & mưa'), findsOneWidget);
-        expect(find.text('Bình minh'), findsOneWidget);
-        expect(find.text('Chi tiết'), findsWidgets);
-        expect(find.text('Lịch tưới'), findsOneWidget);
-        expect(tester.takeException(), isNull);
-
-        // Màn chia khung: "Ca làm" / "Tiền chi" mở khung thống kê bên phải (kỳ Tuần).
-        await tester.tap(find.descendant(
-            of: find.byKey(const ValueKey('week')), matching: find.text('Ca làm')));
-        await settle(tester);
-        expect(find.text('Thống kê ca làm'), findsOneWidget);
-        expect(c.read(workStatsPeriodProvider), 0);
-        expect(c.read(navControllerProvider).currentTab, AppTab.today);
-
-        await tester.tap(find.descendant(
-            of: find.byKey(const ValueKey('week')),
-            matching: find.text('Tiền chi')));
-        await settle(tester);
-        expect(c.read(costStatsPeriodProvider), 0);
-        expect(find.text('Thống kê chi phí'), findsOneWidget);
-        expect(c.read(costStatsPeriodProvider), 0);
-        await teardown(tester);
-      });
-
-      testWidgets('Ca dự kiến: tối đa 3 ca không trùng tên, ô 2x2 gọn',
-          (tester) async {
-        await sized(tester, const Size(1280, 800));
-        await pumpApp(tester);
-        final c = ProviderScope.containerOf(
-            tester.element(find.byType(FarmDiaryApp)));
-        final repo = c.read(shiftRepositoryProvider);
-        final base = DateTime.now().add(const Duration(days: 1));
-        for (final (i, w) in [
-          WorkType.tuoi,
-          WorkType.tuoi,
-          WorkType.phunLa,
-          WorkType.boPhan,
-          WorkType.danhCo,
-        ].indexed) {
-          await drive(
-            tester,
-            repo.create(ShiftInput(
-              workTypes: [w],
-              date: base.add(Duration(days: i)),
-              waterMin: w == WorkType.tuoi ? 20 : null,
-            )),
-          );
-        }
-        await settle(tester);
-        final up = find.byKey(const ValueKey('upcoming'));
-        expect(
-            find.descendant(of: up, matching: find.byType(ShiftTile)), findsNWidgets(3));
-        // Ô tự co: 3 ca khác tên -> 2x2 gọn, tiêu đề cho biết tổng số ca.
-        expect(find.descendant(of: up, matching: find.text('5 ca · Xem tất cả')),
-            findsOneWidget);
-        await teardown(tester);
-      });
-
       for (final size in const [Size(360, 780), Size(412, 915), Size(1920, 955)]) {
         testWidgets('${size.width.toInt()}×${size.height.toInt()}: dữ liệu mẫu, cuộn hết trang không tràn',
             (tester) async {

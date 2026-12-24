@@ -21,7 +21,7 @@ import '../../state/settings/app_settings.dart';
 import '../pages/diary/diary_page.dart';
 import '../pages/inventory/inventory_page.dart';
 import '../pages/stats/stats_page.dart';
-import '../pages/today/today_page.dart';
+import '../pages/overview/overview_page.dart';
 import '../widgets/auto_hide_bar.dart';
 import '../widgets/keep_alive_page.dart';
 import 'pill_nav_bar.dart';
@@ -513,7 +513,7 @@ class _ShellPageView extends ConsumerWidget {
       // Dựng sẵn 1 trang kề hai bên → vuốt sang không phải chờ dựng.
       allowImplicitScrolling: true,
       children: const [
-        KeepAlivePage(child: TodayPage()),
+        KeepAlivePage(child: OverviewPage()),
         KeepAlivePage(child: DiaryPage()),
         KeepAlivePage(child: InventoryPage()),
         KeepAlivePage(child: StatsPage()),
