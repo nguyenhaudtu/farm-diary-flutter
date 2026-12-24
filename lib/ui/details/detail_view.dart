@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../state/navigation/detail_state.dart';
 import 'other_details.dart';
+import 'overview_detail.dart';
 import 'shift_detail.dart';
 import 'stock_item_detail.dart';
 import 'today_stats_detail.dart';
@@ -37,6 +38,8 @@ class DetailView extends StatelessWidget {
         DetailKind.costStats => const CostStatsDetail(),
         DetailKind.workStats => const WorkStatsDetail(),
         DetailKind.openShifts => const OpenShiftsDetail(),
+        DetailKind.overview =>
+          OverviewDetail(id: detail.id, onOpen: onOpen ?? (_) {}),
       };
 }
 

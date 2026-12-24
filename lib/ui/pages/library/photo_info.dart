@@ -10,6 +10,7 @@ import '../../../state/data_providers.dart';
 import '../../../state/db_providers.dart';
 import '../../../state/navigation/detail_state.dart';
 import '../../details/detail_parts.dart';
+import '../../details/shift_cost.dart';
 import '../../widgets/common.dart';
 import '../../../core/i18n/i18n.dart';
 import '../../widgets/app_popups.dart';
@@ -209,11 +210,7 @@ class _ShiftInfo extends ConsumerWidget {
           style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
         const SizedBox(height: 8),
-        DetailStats([
-          ('Phân thuốc'.tr, VnFormat.moneyCompact(shift.materialCost), null),
-          ('Công'.tr, VnFormat.moneyCompact(shift.laborCost), null),
-          ('Tổng'.tr, VnFormat.moneyCompact(shift.totalCost), null),
-        ]),
+        ShiftCostStats(shift: shift, lines: lines),
         if (lines != null && lines.materials.isNotEmpty) ...[
           DetailHeader('Phân thuốc / vật tư'.tr),
           for (final ShiftMaterialLine m in lines.materials)

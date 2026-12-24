@@ -18,7 +18,12 @@ SyncLight syncLightOf(SyncStatus s) {
 /// đỏ = chưa đồng bộ, vàng = đang đồng bộ, xanh = đã hoàn tất, xám = chưa kết nối.
 /// Chạm vào để đồng bộ ngay.
 class SyncDot extends ConsumerWidget {
-  const SyncDot({super.key});
+  const SyncDot({super.key, this.pad = 8});
+
+  /// Lề quanh chấm (vùng chạm).
+  final double pad;
+
+  static double sizeOf(double pad) => 12 + pad * 2;
 
   static const red = Color(0xFFE53935);
   static const yellow = Color(0xFFFFB300);
@@ -55,7 +60,7 @@ class SyncDot extends ConsumerWidget {
             ? null
             : () => ref.read(syncServiceProvider.notifier).syncNow(),
         child: Padding(
-          padding: const EdgeInsets.all(8),
+          padding: EdgeInsets.all(pad),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 250),
             width: 12,

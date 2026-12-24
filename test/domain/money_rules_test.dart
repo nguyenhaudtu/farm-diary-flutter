@@ -24,6 +24,16 @@ void main() {
 
   group('MoneyPeriod', () {
     test('tuần: mặc định T2 → CN; chọn ngày đầu bất kỳ → 7 ngày', () {
+      final d = MoneyPeriod.resolve(
+          kind: MoneyPeriodKind.day, now: now, from: DateTime(2026, 11, 26));
+      expect((d.from, d.to), (DateTime(2026, 11, 26), DateTime(2026, 11, 26)));
+      expect(
+          MoneyPeriod.previous(
+                  kind: MoneyPeriodKind.day,
+                  now: now,
+                  from: DateTime(2026, 11, 26))!
+              .from,
+          DateTime(2026, 11, 25));
       final s = MoneyPeriod.resolve(kind: MoneyPeriodKind.week, now: now);
       expect(s.from, DateTime(2026, 11, 23));
       expect(s.to, DateTime(2026, 11, 29));

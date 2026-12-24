@@ -36,7 +36,10 @@ class DetailHeader extends StatelessWidget {
 
 /// Hàng 2–4 ô số liệu cao bằng nhau (nhãn nhỏ + giá trị đậm).
 class DetailStats extends StatelessWidget {
-  const DetailStats(this.items, {super.key});
+  const DetailStats(this.items, {super.key, this.onTap});
+
+  /// Thao tác chạm của từng ô (cùng thứ tự [items]).
+  final List<VoidCallback?>? onTap;
 
   final List<(String label, String value, Color? color)> items;
 
@@ -51,12 +54,14 @@ class DetailStats extends StatelessWidget {
           for (var i = 0; i < items.length; i++) ...[
             if (i > 0) const SizedBox(width: 8),
             Expanded(
-              child: Container(
+              child: Material(
+                color: scheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(14),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                onTap: onTap?[i],
+                child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(14),
-                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -79,6 +84,8 @@ class DetailStats extends StatelessWidget {
                       ),
                     ),
                   ],
+                ),
+                ),
                 ),
               ),
             ),

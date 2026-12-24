@@ -2,12 +2,14 @@
 
 Trang **Tiền** gồm 2 tab: **Công · Chi phí**. Từ 2.17.0 thống kê nằm ở tab chính **Thống kê** (thứ 4 trên thanh điều hướng) gồm 3 tab con: **Việc** (thống kê ca làm, chuyển từ Nhật ký) · **Tổng chi** (chuyển từ Tiền) · **Tổng kết** (gộp cả Tổng kết mùa từ 2.18.0).
 
+**2.28.0 (màn lớn đặt ngang):** kỳ (`PeriodBar`), Công / Chi phí và Trả công là nút nổi góc dưới, cùng kiểu với Kho.
+
 **Thanh lọc chung (2.19.0):** cả 3 tab Thống kê và trang Tiền dùng cùng một `PeriodBar` — **một hàng Tuần / Tháng / Vụ** (bỏ hàng ◀ kỳ ▶ và nút Tùy chỉnh), cùng `moneyPeriodProvider` — đổi kỳ ở tab nào thì các tab khác theo. Bấm nút lần đầu: chuyển kỳ; **bấm lại nút đang chọn**: Tuần/Tháng mở lịch chọn **ngày đầu** (Tuần = 7 ngày; Tháng = đủ số ngày của tháng chứa ngày đầu, `MoneyPeriod.monthEnd`: 7/2 → 6/3, 31/1 → 2/3), Vụ mở danh sách vụ đã ghi. Nút đang chọn hiện nhãn ngắn ("Tuần này", "07/12–13/12", "Tháng này", "11/2026", tên vụ) + ▾. Mỗi loại nhớ riêng ngày / vụ đã chọn (`weekFrom`, `monthFrom`, `season`). Màn rộng: `periodStripActions()`. Nhật ký › Ca làm dùng cùng widget với kỳ riêng (`PeriodBar(shifts: true)`, `shiftPeriodProvider`).
 
 **Bấm ô mở danh sách (2.18.0):** ô về ca (số ca, chi ca làm, từng trạng thái, tưới, theo loại việc, bình quân / ca) → danh sách ca (`stats/stat_lists.dart` → `showShiftListSheet`, bấm ca mở chi tiết); ô về tiền (chi phí gộp, 12 tháng, bình quân / cây, so cùng kỳ) → bảng *Tổng chi* 4 cụm Phân thuốc / Vật tư / Công / Chi phí khác (`CostBreakdownKind.all`).
 
 ## 1. Tab Công & Trả công (`labor` + `payments`)
-- **Bộ lọc kỳ:** Xem theo `Tuần / Tháng / Vụ` (bấm lại nút đang chọn để chọn ngày đầu / vụ).
+- **Bộ lọc kỳ:** Xem theo `Tuần / Tháng / Vụ` (bấm lại nút đang chọn để chọn ngày đầu / vụ). 2.28.0: Thống kê có thêm kỳ `Ngày` (`MoneyPeriodKind.day`, mọi tab dùng chung); Nhật ký và Tổng quan chỉ có Tuần / Tháng / Vụ (`MoneyPeriodKind.ranges`).
 - **Hai góc nhìn:**
   - **Theo tên người làm:** Mỗi người một thẻ hiển thị 3 chỉ số chính: **Công** (trong kỳ) – **Trả** (trong kỳ) – **Còn** (tổng nợ thực tế còn phải trả). Bấm xổ ra *Danh sách các ngày công* (hiển thị trạng thái *Đã trả* / *Chưa trả*) và *Các lần thanh toán* (bấm để sửa).
   - **Theo loại công việc:** Gom nhóm theo đầu việc (Cắt cành, Đánh cỏ, Phun thuốc…), hiển thị tổng tiền, số công, số người và chi tiết từng ngày công.

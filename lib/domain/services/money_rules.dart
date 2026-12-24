@@ -8,7 +8,12 @@ import '../../core/i18n/i18n.dart';
 enum MoneyPeriodKind {
   week('Tuần'),
   month('Tháng'),
-  season('Vụ');
+  season('Vụ'),
+  day('Ngày');
+
+  /// Kỳ dài (Nhật ký, Tổng quan); Thống kê có thêm kỳ một ngày.
+  static const ranges = [week, month, season];
+  static const withDay = [day, week, month, season];
 
   const MoneyPeriodKind(this._label);
   final String _label;
@@ -66,7 +71,9 @@ abstract final class MoneyPeriod {
   static DateTime defaultFrom(MoneyPeriodKind kind, DateTime now) =>
       kind == MoneyPeriodKind.month
           ? DateTime(now.year, now.month, 1)
-          : VnFormat.startOfWeek(now);
+          : kind == MoneyPeriodKind.day
+              ? Day.of(now)
+              : VnFormat.startOfWeek(now);
 
   /// Lùi / tiến [months] tháng, giữ ngày (ngày không có thì lấy ngày cuối).
   static DateTime addMonths(DateTime d, int months) {
@@ -85,6 +92,9 @@ abstract final class MoneyPeriod {
     int season = 0,
   }) {
     switch (kind) {
+      case MoneyPeriodKind.day:
+        final d = Day.of(from ?? now);
+        return DateSpan(d, d, VnFormat.fullDate(d));
       case MoneyPeriodKind.week:
         final start = Day.of(from ?? defaultFrom(kind, now));
         final end = Day.add(start, 6);
@@ -123,6 +133,8 @@ abstract final class MoneyPeriod {
   }) {
     final start = Day.of(from ?? defaultFrom(kind, now));
     switch (kind) {
+      case MoneyPeriodKind.day:
+        return resolve(kind: kind, now: now, from: Day.add(start, -1));
       case MoneyPeriodKind.week:
         return resolve(kind: kind, now: now, from: Day.add(start, -7));
       case MoneyPeriodKind.month:

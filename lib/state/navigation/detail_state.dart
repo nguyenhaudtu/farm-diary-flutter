@@ -13,6 +13,9 @@ enum DetailKind {
   costStats,
   workStats,
   openShifts,
+
+  /// Nội dung mở rộng của một widget Tổng quan (id = mã widget).
+  overview,
 }
 
 /// Mục đang mở ở khung chi tiết (Master–Detail).
@@ -27,6 +30,7 @@ class DetailRef {
   const DetailRef.costStats() : this(DetailKind.costStats, 'cost');
   const DetailRef.workStats() : this(DetailKind.workStats, 'work');
   const DetailRef.openShifts() : this(DetailKind.openShifts, 'open');
+  const DetailRef.overview(String id) : this(DetailKind.overview, id);
 
   final DetailKind kind;
   final String id;

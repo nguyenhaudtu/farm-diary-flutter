@@ -54,45 +54,97 @@ class OvItem {
   OvItem withSize(OvSize s) => OvItem(id, s);
 }
 
-/// Số cột theo bề rộng vùng trang (màn lớn): 3 cột từ 1000 px, 2 cột từ 600 px.
-int ovColumns(double width) => width >= 1000 ? 3 : (width >= 600 ? 2 : 1);
-
-/// Chiều cao trong lưới nhiều cột: Nhỏ bằng Vừa, Lớn bằng đúng hai hàng → các
-/// cột luôn thẳng hàng với nhau.
-double _gridHeight(OvSize s) =>
-    s == OvSize.l ? ovHeight(OvSize.m) * 2 + kOvGap : ovHeight(OvSize.m);
-
-/// Xếp các widget: hai widget Nhỏ liền nhau ghép một hàng, widget Nhỏ lẻ nằm
-/// bên trái. [cols] = 1: từ trên xuống; nhiều cột: mỗi widget chiếm một cột, vào
-/// cột đang thấp nhất (ưu tiên bên trái). Trả về khung từng widget (cùng thứ tự).
-List<Rect> ovPack(List<OvItem> items, double width, {int cols = 1}) {
-  final colW = (width - kOvGap * (cols - 1)) / cols;
-  final half = (colW - kOvGap) / 2;
-  final ys = List<double>.filled(cols, 0);
+/// Xếp các widget từ trên xuống (điện thoại): hai widget Nhỏ liền nhau ghép một
+/// hàng, widget Nhỏ lẻ nằm bên trái. Trả về khung từng widget (cùng thứ tự).
+List<Rect> ovPack(List<OvItem> items, double width) {
+  final half = (width - kOvGap) / 2;
   final out = <Rect>[];
+  var y = 0.0;
   var i = 0;
   while (i < items.length) {
     final it = items[i];
-    final h = cols == 1 ? ovHeight(it.size) : _gridHeight(it.size);
+    final h = ovHeight(it.size);
+    if (it.size == OvSize.s) {
+      out.add(Rect.fromLTWH(0, y, half, h));
+      if (i + 1 < items.length && items[i + 1].size == OvSize.s) {
+        out.add(Rect.fromLTWH(half + kOvGap, y, half, h));
+        i++;
+      }
+    } else {
+      out.add(Rect.fromLTWH(0, y, width, h));
+    }
+    i++;
+    y += h + kOvGap;
+  }
+  return out;
+}
+
+/// Số cột theo bề rộng vùng trang (màn lớn).
+int ovColumns(double width) => width >= 940 ? 3 : (width >= 600 ? 2 : 1);
+
+/// Chỗ của một widget trong lưới màn lớn: cột, hàng, số hàng, nửa trái / phải
+/// (0 = cả cột).
+typedef OvSlot = ({int col, int row, int span, int half});
+
+/// Lưới màn lớn: mỗi widget chiếm một cột (hai Nhỏ liền nhau ghép chung), Lớn cao
+/// hai hàng, vào cột đang thấp nhất. [fill]: ô cuối mỗi cột giãn xuống cho kín đáy.
+({List<OvSlot> slots, int rows}) ovGrid(List<OvItem> items, int cols,
+    {bool fill = false}) {
+  final ys = List<int>.filled(cols, 0);
+  final out = <OvSlot>[];
+  var i = 0;
+  while (i < items.length) {
+    final it = items[i];
+    final span = it.size == OvSize.l ? 2 : 1;
     var c = 0;
     for (var k = 1; k < cols; k++) {
       if (ys[k] < ys[c]) c = k;
     }
-    final x = c * (colW + kOvGap);
-    final y = ys[c];
-    if (it.size == OvSize.s) {
-      out.add(Rect.fromLTWH(x, y, half, h));
-      if (i + 1 < items.length && items[i + 1].size == OvSize.s) {
-        out.add(Rect.fromLTWH(x + half + kOvGap, y, half, h));
-        i++;
-      }
-    } else {
-      out.add(Rect.fromLTWH(x, y, colW, h));
+    final small = it.size == OvSize.s;
+    out.add((col: c, row: ys[c], span: span, half: small ? 1 : 0));
+    if (small && i + 1 < items.length && items[i + 1].size == OvSize.s) {
+      out.add((col: c, row: ys[c], span: span, half: 2));
+      i++;
     }
     i++;
-    ys[c] = y + h + kOvGap;
+    ys[c] += span;
   }
-  return out;
+  final rows = ys.fold(0, (a, b) => a > b ? a : b);
+  return (
+    slots: [
+      for (final s in out)
+        fill && s.row + s.span == ys[s.col]
+            ? (col: s.col, row: s.row, span: rows - s.row, half: s.half)
+            : s,
+    ],
+    rows: rows,
+  );
+}
+
+/// Chiều cao một hàng để lưới [rows] hàng cao đúng [avail] (bằng thanh điều hướng).
+/// Quá nhiều hàng thì cuộn, nhưng khung nhìn luôn chứa trọn số hàng.
+double ovRowHeight(int rows, double avail) {
+  if (rows <= 0) return ovHeight(OvSize.m);
+  final fit = (avail - kOvGap * (rows - 1)) / rows;
+  if (fit >= 146) return fit > 440 ? 440 : fit;
+  var n = ((avail + kOvGap) / (160 + kOvGap)).floor();
+  if (n < 1) n = 1;
+  final h = (avail - kOvGap * (n - 1)) / n;
+  return h < 146 ? 146 : h;
+}
+
+List<Rect> ovGridRects(List<OvSlot> slots, double width, int cols, double rowH) {
+  final colW = (width - kOvGap * (cols - 1)) / cols;
+  final half = (colW - kOvGap) / 2;
+  return [
+    for (final s in slots)
+      Rect.fromLTWH(
+        s.col * (colW + kOvGap) + (s.half == 2 ? half + kOvGap : 0),
+        s.row * (rowH + kOvGap),
+        s.half == 0 ? colW : half,
+        rowH * s.span + kOvGap * (s.span - 1),
+      ),
+  ];
 }
 
 /// Tổng chiều cao sau khi xếp.
@@ -248,27 +300,32 @@ class OvLayoutNotifier extends Notifier<OvLayoutState> {
 final ovLayoutProvider =
     NotifierProvider<OvLayoutNotifier, OvLayoutState>(OvLayoutNotifier.new);
 
+/// Nút chỉnh sửa của Tổng quan do trang cung cấp, hiện trên thanh điều hướng.
+class OvEditHandlers {
+  void Function()? addWidget;
+  void Function()? done;
+}
+
+final ovEditHandlersProvider = Provider<OvEditHandlers>((_) => OvEditHandlers());
+
 /// Đang chỉnh bố cục Tổng quan?
 final ovEditingProvider =
     Provider<bool>((ref) => ref.watch(layoutEditingProvider) == kOverviewKey);
 
 // ------------------------------------------------------------------- Kỳ
 
-/// Kỳ chung của Tổng quan (Tuần / Tháng / Vụ), chuyển bằng nút Kỳ.
-final ovPeriodProvider =
-    NotifierProvider<MoneyPeriodNotifier, MoneyPeriodState>(
-        () => MoneyPeriodNotifier('ui.view.overview.kind'));
-
-/// Kỳ riêng của một widget: Tháng / Năm / Tất cả (null = theo kỳ chung).
+/// Kỳ của từng widget, chọn bằng các nút trên widget. [all]: không nút nào bật.
 enum OvPeriod {
-  common,
+  week,
   month,
   year,
+  season,
   all;
 
   String get label => switch (this) {
-        OvPeriod.common => 'Kỳ chung'.tr,
+        OvPeriod.week => 'Tuần'.tr,
         OvPeriod.month => 'Tháng'.tr,
+        OvPeriod.season => 'Vụ'.tr,
         OvPeriod.year => 'Năm'.tr,
         OvPeriod.all => 'Tất cả'.tr,
       };
@@ -285,16 +342,16 @@ class OvSpans {
 final ovSpanProvider = Provider.family<OvSpans, OvPeriod>((ref, p) {
   final now = DateTime.now();
   switch (p) {
-    case OvPeriod.common:
-      final seasons = ref.watch(moneySeasonsProvider);
-      final st = ref.watch(ovPeriodProvider);
-      return OvSpans(st.span(seasons, now), st.previous(seasons, now));
-    case OvPeriod.month:
+    case OvPeriod.week || OvPeriod.month || OvPeriod.season:
+      final kind = switch (p) {
+        OvPeriod.week => MoneyPeriodKind.week,
+        OvPeriod.month => MoneyPeriodKind.month,
+        _ => MoneyPeriodKind.season,
+      };
       final seasons = ref.watch(moneySeasonsProvider);
       return OvSpans(
-        MoneyPeriod.resolve(kind: MoneyPeriodKind.month, now: now),
-        MoneyPeriod.previous(
-            kind: MoneyPeriodKind.month, now: now, seasons: seasons),
+        MoneyPeriod.resolve(kind: kind, now: now, seasons: seasons),
+        MoneyPeriod.previous(kind: kind, now: now, seasons: seasons),
       );
     case OvPeriod.year:
       return OvSpans(
@@ -309,27 +366,38 @@ final ovSpanProvider = Provider.family<OvSpans, OvPeriod>((ref, p) {
   }
 });
 
-class OvOverrides extends Notifier<Map<String, OvPeriod>> {
-  @override
-  Map<String, OvPeriod> build() => const {};
+/// Kỳ đã chọn của từng widget (mặc định Tháng), nhớ trên máy.
+class OvPeriods extends Notifier<Map<String, OvPeriod>> {
+  static const _key = 'ui.overview.periods';
 
-  /// Bấm nút đang chọn thì về kỳ chung.
-  void toggle(String id, OvPeriod p) {
-    final next = {...state};
-    if (next[id] == p) {
-      next.remove(id);
-    } else {
-      next[id] = p;
+  @override
+  Map<String, OvPeriod> build() {
+    try {
+      final j = jsonDecode(ref.read(viewMemoryProvider).text(_key) ?? '{}');
+      return {
+        for (final e in (j as Map).entries)
+          for (final p in OvPeriod.values)
+            if (p.name == e.value) e.key as String: p,
+      };
+    } on Object {
+      return const {};
     }
-    state = next;
+  }
+
+  void select(String id, OvPeriod p) {
+    state = {...state, id: p};
+    ref.read(viewMemoryProvider).setText(
+        _key, jsonEncode({for (final e in state.entries) e.key: e.value.name}));
   }
 }
 
-final ovOverrideProvider =
-    NotifierProvider<OvOverrides, Map<String, OvPeriod>>(OvOverrides.new);
+final ovPeriodsProvider =
+    NotifierProvider<OvPeriods, Map<String, OvPeriod>>(OvPeriods.new);
 
-/// Kỳ đang dùng của widget [id].
-final ovWidgetSpanProvider = Provider.family<OvSpans, String>((ref, id) {
-  final p = ref.watch(ovOverrideProvider.select((m) => m[id])) ?? OvPeriod.common;
-  return ref.watch(ovSpanProvider(p));
-});
+/// Kỳ đang chọn của widget [id].
+final ovWidgetPeriodProvider = Provider.family<OvPeriod, String>((ref, id) =>
+    ref.watch(ovPeriodsProvider.select((m) => m[id])) ?? OvPeriod.month);
+
+/// Khoảng ngày của widget [id].
+final ovWidgetSpanProvider = Provider.family<OvSpans, String>((ref, id) =>
+    ref.watch(ovSpanProvider(ref.watch(ovWidgetPeriodProvider(id)))));

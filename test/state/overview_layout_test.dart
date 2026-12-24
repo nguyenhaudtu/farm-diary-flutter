@@ -20,11 +20,20 @@ void main() {
   test('màn lớn: 3 cột bằng nhau, thẳng hàng, không đè nhau', () {
     expect([ovColumns(500), ovColumns(700), ovColumns(1100)], [1, 2, 3]);
     final items = OvLayoutState.defaults.pages.expand((p) => p).toList();
-    final r = ovPack(items, 1224, cols: 3);
+    final g = ovGrid(items, 3, fill: true);
+    // Cao vùng xem 700: lưới kín đúng 700, không phải cuộn.
+    final r = ovGridRects(g.slots, 1224, 3, ovRowHeight(g.rows, 700));
     expect(r[2].width, 400);
     expect([r[0].left, r[2].left, r[3].left], [0, 412, 824]);
     expect({r[0].top, r[1].top, r[2].top, r[3].top}, {0.0});
-    expect({r[0].bottom, r[2].bottom, r[3].bottom}.length, 1);
+    // Cả 3 cột đều chạm đáy.
+    for (final x in [0.0, 412.0, 824.0]) {
+      final low = r
+          .where((e) => e.left == x)
+          .map((e) => e.bottom)
+          .reduce((a, b) => a > b ? a : b);
+      expect(low, closeTo(ovRowHeight(g.rows, 700) * g.rows + kOvGap * (g.rows - 1), 0.01));
+    }
     for (var i = 0; i < r.length; i++) {
       for (var k = i + 1; k < r.length; k++) {
         expect(r[i].overlaps(r[k]), isFalse);

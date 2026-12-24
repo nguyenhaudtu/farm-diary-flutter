@@ -16,6 +16,7 @@ import 'connect_sections.dart';
 import 'garden_sections.dart';
 import '../../../core/i18n/i18n.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/glass_style.dart';
 
 /// Từ độ rộng này (vùng nội dung) trở lên: Master–Detail.
 const double settingsSplitMinWidth = 640;
@@ -279,12 +280,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   // --------------------------------------------------------- Màn rộng
 
   Widget _splitBody(BuildContext context, List<SettingsEntry> entries) {
-    final scheme = Theme.of(context).colorScheme;
     final selected = entries.where((e) => e.id == _selected).firstOrNull ??
         entries.firstOrNull;
-    Widget tile(SettingsEntry e) => Card(
+    Widget tile(SettingsEntry e) => _EntryFrame(
           margin: const EdgeInsets.only(top: 6),
-          color: e.id == selected?.id ? scheme.primaryContainer : null,
+          selected: e.id == selected?.id,
           child: ListTile(
             leading: Icon(e.icon),
             title:
@@ -422,6 +422,50 @@ class SettingsEntryPage extends StatelessWidget {
 }
 
 /// Thẻ của một mục (điện thoại): bấm mở trang riêng.
+/// Khung một danh mục. Kính: chỉ chữ trên nền, mục đang chọn tô nhạt (không
+/// viền, không bóng); Phẳng: thẻ như cũ.
+class _EntryFrame extends StatelessWidget {
+  const _EntryFrame({
+    required this.margin,
+    required this.child,
+    this.selected = false,
+  });
+
+  final EdgeInsets margin;
+  final Widget child;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    if (!GlassStyle.of(context).on) {
+      return ClippedCard(
+        margin: margin,
+        color: selected ? scheme.primaryContainer : null,
+        child: child,
+      );
+    }
+    final fg = selected ? scheme.onPrimaryContainer : scheme.onSurface;
+    return Padding(
+      padding: margin,
+      child: Material(
+        color: selected ? scheme.primaryContainer : Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: ListTileTheme.merge(
+          textColor: fg,
+          iconColor: fg,
+          titleTextStyle: Theme.of(context)
+              .textTheme
+              .bodyLarge
+              ?.copyWith(fontWeight: FontWeight.w600, color: fg),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
 class _EntryCard extends StatelessWidget {
   const _EntryCard({
     required this.entry,
@@ -434,7 +478,7 @@ class _EntryCard extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => ClippedCard(
+  Widget build(BuildContext context) => _EntryFrame(
         margin: const EdgeInsets.only(bottom: 8),
         child: ListTile(
           leading: Icon(entry.icon),

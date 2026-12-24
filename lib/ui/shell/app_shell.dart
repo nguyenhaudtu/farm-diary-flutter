@@ -312,12 +312,9 @@ class _AppShellState extends ConsumerState<AppShell> {
         final r = railOf(RailMode.full, navLeft ? NavSide.left : NavSide.right);
         row = Row(children: navLeft ? [r, content] : [content, r]);
       }
-      // Thanh tiêu đề trải suốt bề ngang; cụm nút nằm dưới nó. Điện thoại xoay
-      // ngang: bỏ thanh tiêu đề (tên trang nằm trong cột công cụ).
-      return Column(children: [
-        if (!dual) _Header(nav: nav, showTools: false),
-        Expanded(child: row),
-      ]);
+      // Không có thanh tiêu đề: trang và cụm nút cao hết màn hình.
+      return SafeArea(
+          left: false, right: false, bottom: false, child: row);
     }
     Widget phoneBody() {
       final media = MediaQuery.of(context);
@@ -334,9 +331,9 @@ class _AppShellState extends ConsumerState<AppShell> {
                     visible: _barsVisible,
                     drag: _drag,
                     fromTop: true,
-                    child: _Header(nav: nav, showTools: true),
+                    child: _Header(nav: nav),
                   )
-                : _Header(nav: nav, showTools: true),
+                : _Header(nav: nav),
           ),
           Expanded(
             child: NotificationListener<ScrollNotification>(
@@ -575,11 +572,9 @@ class _RailSlideInState extends State<_RailSlideIn>
 class _Header extends StatelessWidget {
   const _Header({
     required this.nav,
-    required this.showTools,
   });
 
   final NavController nav;
-  final bool showTools;
 
   @override
   Widget build(BuildContext context) {
@@ -587,9 +582,9 @@ class _Header extends StatelessWidget {
     return SafeArea(
       bottom: false,
       child: SizedBox(
-        height: Breakpoints.isDual(MediaQuery.sizeOf(context)) ? 48 : 56,
+        height: 56,
         child: Padding(
-          padding: EdgeInsets.only(left: 16, right: showTools ? 12 : 16),
+          padding: const EdgeInsets.only(left: 16, right: 12),
           child: Row(
             children: [
               Expanded(
@@ -624,10 +619,8 @@ class _Header extends StatelessWidget {
                           ),
                           if (tab == AppTab.today)
                             Text(
-                              showTools
-                                  ? '${VnFormat.weekdayShort(DateTime.now())}, '
-                                      '${VnFormat.date(DateTime.now())}'
-                                  : VnFormat.fullDate(DateTime.now()),
+                              '${VnFormat.weekdayShort(DateTime.now())}, '
+                                      '${VnFormat.date(DateTime.now())}',
                               maxLines: 1,
                               softWrap: false,
                               overflow: TextOverflow.ellipsis,
@@ -641,7 +634,7 @@ class _Header extends StatelessWidget {
                   },
                 ),
               ),
-              if (showTools) const HeaderToolbar(),
+              const HeaderToolbar(),
             ],
           ),
         ),

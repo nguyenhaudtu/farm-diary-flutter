@@ -5,14 +5,21 @@ import '../../../core/format/vn_format.dart';
 import '../../../domain/services/day.dart';
 import '../../../domain/services/money_rules.dart';
 import '../../../state/money_period.dart';
+import '../../widgets/float_button.dart';
 import '../../widgets/function_strip.dart' show StripAction;
+import '../../../core/layout/breakpoints.dart';
 import '../../../core/i18n/i18n.dart';
 import '../../widgets/app_popups.dart';
 import '../../widgets/app_date_picker.dart';
 
-/// Thanh chọn kỳ dùng chung Tiền · Thống kê · Nhật ký › Ca làm: một hàng
-/// Tuần / Tháng / Vụ (3 nút bằng nhau). Bấm lần đầu: chuyển sang kỳ đó; bấm
-/// lại nút đang chọn: chọn ngày đầu (Tuần 7 ngày, Tháng 28–31 ngày) hoặc vụ.
+/// Các nút kỳ: Thống kê có thêm Ngày; Nhật ký › Ca làm chỉ Tuần / Tháng / Vụ.
+List<MoneyPeriodKind> _kindsOf(bool shifts) =>
+    shifts ? MoneyPeriodKind.ranges : MoneyPeriodKind.withDay;
+
+/// Nút kỳ dùng chung Thống kê · Nhật ký › Ca làm: cụm nổi ở màn lớn đặt ngang,
+/// một hàng nút bằng nhau trong thanh chức năng ở các màn khác. Bấm lần đầu: chuyển
+/// sang kỳ đó; bấm lại nút đang chọn: chọn ngày đầu (Tuần 7 ngày, Tháng 28–31
+/// ngày) hoặc vụ.
 class PeriodBar extends ConsumerWidget {
   const PeriodBar({super.key, this.shifts = false});
 
@@ -23,20 +30,43 @@ class PeriodBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = ref.watch(periodProviderOf(shifts));
     final span = ref.watch(shifts ? shiftSpanProvider : moneySpanProvider);
+    final kinds = _kindsOf(shifts);
+    final labels = [
+        for (final k in kinds)
+          p.kind == k ? periodChipLabel(p, span, DateTime.now()) : k.label,
+      ];
+    final tips = [
+        for (final k in kinds)
+          p.kind == k
+              ? '{0} · bấm lần nữa để chọn {1}'.trf([
+                  span.label,
+                  switch (k) {
+                    MoneyPeriodKind.season => 'vụ'.tr,
+                    MoneyPeriodKind.day => 'ngày'.tr,
+                    _ => 'ngày đầu'.tr,
+                  },
+                ])
+              : k.label,
+      ];
+    void tap(int i) => tapPeriod(context, ref, kinds[i], shifts: shifts);
+    if (context.floatTools) {
+      return FloatSegments(
+        menu: true,
+        index: kinds.indexOf(p.kind),
+        onChanged: tap,
+        labels: labels,
+        tips: tips,
+      );
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
       child: Row(
         children: [
-          for (final (i, k) in MoneyPeriodKind.values.indexed) ...[
+          for (final (i, k) in kinds.indexed) ...[
             if (i > 0) const SizedBox(width: 6),
             Expanded(
               child: Tooltip(
-                message: p.kind == k
-                    ? '{0} · bấm lần nữa để chọn {1}'.trf([
-                        span.label,
-                        k == MoneyPeriodKind.season ? 'vụ'.tr : 'ngày đầu'.tr,
-                      ])
-                    : k.label,
+                message: tips[i],
                 child: ChoiceChip(
                   labelPadding: EdgeInsets.zero,
                   label: SizedBox(
@@ -48,23 +78,21 @@ class PeriodBar extends ConsumerWidget {
                               Flexible(
                                 child: FittedBox(
                                   fit: BoxFit.scaleDown,
-                                  child: Text(
-                                      periodChipLabel(p, span, DateTime.now()),
-                                      maxLines: 1),
+                                  child: Text(labels[i], maxLines: 1),
                                 ),
                               ),
                               const Icon(Icons.arrow_drop_down_rounded,
                                   size: 18),
                             ],
                           )
-                        : Text(k.label,
+                        : Text(labels[i],
                             textAlign: TextAlign.center,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis),
                   ),
                   showCheckmark: false,
                   selected: p.kind == k,
-                  onSelected: (_) => tapPeriod(context, ref, k, shifts: shifts),
+                  onSelected: (_) => tap(i),
                 ),
               ),
             ),
@@ -84,6 +112,8 @@ NotifierProvider<MoneyPeriodNotifier, MoneyPeriodState> periodProviderOf(
 String periodChipLabel(MoneyPeriodState p, DateSpan span, DateTime now) {
   final range = '${VnFormat.dayMonth(span.from)}–${VnFormat.dayMonth(span.to)}';
   switch (p.kind) {
+    case MoneyPeriodKind.day:
+      return Day.same(span.from, now) ? 'Hôm nay'.tr : VnFormat.dayMonth(span.from);
     case MoneyPeriodKind.week:
       final cur = MoneyPeriod.defaultFrom(MoneyPeriodKind.week, now);
       return Day.same(span.from, cur) ? 'Tuần này'.tr : range;
@@ -128,7 +158,9 @@ Future<DateTime?> pickPeriodStart(
     initialDate: initial,
     firstDate: DateTime(2015),
     lastDate: DateTime(now.year + 1, 12, 31),
-    helpText: k == MoneyPeriodKind.week
+    helpText: k == MoneyPeriodKind.day
+        ? 'Chọn ngày'.tr
+        : k == MoneyPeriodKind.week
         ? 'Chọn ngày đầu · xem 7 ngày'.tr
         : 'Chọn ngày đầu · xem 1 tháng (28–31 ngày)'.tr,
     confirmText: 'Xem'.tr,
@@ -192,18 +224,20 @@ Future<int?> pickSeasonSheet(
   );
 }
 
-/// Màn hình lớn (cột icon): 3 nút kỳ; bấm lại nút đang chọn để chọn ngày / vụ.
+
+/// Màn lớn đặt dọc (cột icon): các nút kỳ; bấm lại nút đang chọn để chọn ngày / vụ.
 List<StripAction> periodStripActions(BuildContext context, WidgetRef ref,
     {bool shifts = false}) {
   final p = ref.watch(periodProviderOf(shifts));
   final span = ref.watch(shifts ? shiftSpanProvider : moneySpanProvider);
   IconData icon(MoneyPeriodKind k) => switch (k) {
+        MoneyPeriodKind.day => Icons.today_outlined,
         MoneyPeriodKind.week => Icons.view_week_outlined,
         MoneyPeriodKind.month => Icons.calendar_month_outlined,
         MoneyPeriodKind.season => Icons.emoji_events_outlined,
       };
   return [
-    for (final k in MoneyPeriodKind.values)
+    for (final k in _kindsOf(shifts))
       StripAction(
         icon(k),
         p.kind == k ? '{0}: {1}'.trf([k.label, span.label]) : k.label,

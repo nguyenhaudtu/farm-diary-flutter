@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../widgets/fab_side.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/format/vn_format.dart';
@@ -16,6 +15,8 @@ import '../../details/master_detail.dart';
 import '../../forms/money_forms.dart';
 import '../../widgets/animated_indexed_stack.dart';
 import '../../widgets/common.dart';
+import '../../widgets/fab_side.dart';
+import '../../widgets/float_button.dart';
 import '../../widgets/function_strip.dart' show StripAction;
 import '../../widgets/pill_segmented.dart';
 import '../../../core/i18n/i18n.dart';
@@ -53,23 +54,31 @@ class MoneyTabNotifier extends Notifier<int> {
 final moneyTabProvider =
     NotifierProvider<MoneyTabNotifier, int>(MoneyTabNotifier.new);
 
-/// Thanh Công / Chi phí (nằm trên thanh kỳ khi đang ở Tiền).
+/// Công / Chi phí: cụm nổi ở màn lớn đặt ngang, thanh trên thanh kỳ ở màn khác.
 class MoneySubBar extends ConsumerWidget {
   const MoneySubBar({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-        child: PillSegmented(
-          labels: ['Công'.tr, 'Chi phí'.tr],
-          icons: const [Icons.groups_outlined, Icons.receipt_long_outlined],
-          index: ref.watch(moneyTabProvider),
-          onChanged: ref.read(moneyTabProvider.notifier).set,
-        ),
-      );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final labels = ['Công'.tr, 'Chi phí'.tr];
+    final index = ref.watch(moneyTabProvider);
+    final onChanged = ref.read(moneyTabProvider.notifier).set;
+    if (context.floatTools) {
+      return FloatSegments(labels: labels, index: index, onChanged: onChanged);
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+      child: PillSegmented(
+        labels: labels,
+        icons: const [Icons.groups_outlined, Icons.receipt_long_outlined],
+        index: index,
+        onChanged: onChanged,
+      ),
+    );
+  }
 }
 
-/// Nút cột icon (màn rộng) cho Công / Chi phí.
+/// Nút cột icon (màn lớn đặt dọc) cho Công / Chi phí.
 List<StripAction> moneyStripActions(WidgetRef ref) {
   final i = ref.watch(moneyTabProvider);
   final n = ref.read(moneyTabProvider.notifier);
@@ -153,12 +162,14 @@ class _LaborViewState extends ConsumerState<_LaborView> {
     final paid = workers.fold<int>(0, (s, w) => s + w.paid);
     final owed = workers.fold<int>(0, (s, w) => s + (w.owed > 0 ? w.owed : 0));
 
-    // Màn rộng: nút Trả công nổi ở góc dưới (không gắn vào hàng đầu).
+    // Màn rộng: nút Trả công nổi ở góc dưới (đặt ngang: trong hàng nút nổi của
+    // Thống kê), không gắn vào hàng đầu.
     final wide = context.isWide;
     final bottomPad = MediaQuery.paddingOf(context).bottom;
+    final fab = wide && !context.floatTools;
     final list = ListView(
       primary: false,
-      padding: EdgeInsets.fromLTRB(0, 0, 0, 8 + bottomPad + (wide ? 72 : 0)),
+      padding: EdgeInsets.fromLTRB(0, 0, 0, 8 + bottomPad + (fab ? 72 : 0)),
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -198,7 +209,7 @@ class _LaborViewState extends ConsumerState<_LaborView> {
           ..._byTask(tasks),
       ],
     );
-    if (!wide) return list;
+    if (!fab) return list;
     return Stack(children: [
       Positioned.fill(child: list),
       Positioned(

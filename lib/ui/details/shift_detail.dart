@@ -13,7 +13,9 @@ import '../../domain/services/day.dart';
 import '../../domain/services/shift_rules.dart';
 import '../../state/data_providers.dart';
 import '../../state/db_providers.dart';
+import '../../state/navigation/app_tab.dart';
 import '../../state/navigation/detail_state.dart';
+import '../../state/navigation/nav_controller.dart';
 import '../forms/form_kit.dart';
 import '../forms/recipe_actions.dart';
 import '../forms/shift_actions.dart';
@@ -22,6 +24,8 @@ import '../pages/library/photo_viewer.dart' show ShiftPhotoStrip;
 import '../shell/route_depth.dart';
 import '../widgets/common.dart';
 import 'detail_parts.dart';
+import 'master_detail.dart' show DetailPaneTab;
+import 'shift_cost.dart';
 import '../../core/i18n/i18n.dart';
 import '../widgets/app_popups.dart';
 import '../widgets/app_date_picker.dart';
@@ -72,6 +76,23 @@ class _ShiftDetailState extends ConsumerState<ShiftDetail> {
     // Có trang / hộp thoại khác phủ lên (vd. form Sửa) thì ẩn ba nút nổi.
     _baseDepth = RouteDepthObserver.depth.value;
     RouteDepthObserver.depth.addListener(_onDepth);
+    _nav = ref.read(navControllerProvider);
+    _nav.currentIndex.addListener(_onTab);
+  }
+
+  /// Khung phải thuộc một trang: sang trang khác thì ẩn các nút nổi.
+  late final NavController _nav;
+  AppTab? _ownTab;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _ownTab = DetailPaneTab.maybeOf(context);
+  }
+
+  void _onTab() {
+    _menuOpen = false;
+    _bar?.markNeedsBuild();
   }
 
   void _onDepth() {
@@ -83,6 +104,7 @@ class _ShiftDetailState extends ConsumerState<ShiftDetail> {
   @override
   void dispose() {
     RouteDepthObserver.depth.removeListener(_onDepth);
+    _nav.currentIndex.removeListener(_onTab);
     _bar?.remove();
     _bar?.dispose();
     for (final c in _qty.values) {
@@ -251,7 +273,9 @@ class _ShiftDetailState extends ConsumerState<ShiftDetail> {
           child: SizedBox(width: 52, height: 52, child: Center(child: child)),
         );
 
-    if (_covered || MediaQuery.viewInsetsOf(overlayContext).bottom > 0) {
+    if (_covered ||
+        (_ownTab != null && _ownTab != _nav.currentTab) ||
+        MediaQuery.viewInsetsOf(overlayContext).bottom > 0) {
       return const SizedBox.shrink();
     }
     final menuItems = <(String, IconData, String, Color?)>[
@@ -615,11 +639,7 @@ class _ShiftDetailState extends ConsumerState<ShiftDetail> {
             ),
           ),
         const SizedBox(height: 8),
-        DetailStats([
-          ('Phân thuốc'.tr, VnFormat.moneyCompact(shift.materialCost), null),
-          ('Công'.tr, VnFormat.moneyCompact(shift.laborCost), null),
-          ('Tổng'.tr, VnFormat.moneyCompact(shift.totalCost), null),
-        ]),
+        ShiftCostStats(shift: shift, lines: lines),
 
         // ---- Dùng phân thuốc còn lại / Pha thêm (ca thứ 2 trở đi)
         if (inChainLater) ...[

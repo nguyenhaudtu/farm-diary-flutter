@@ -56,6 +56,11 @@ class Breakpoints {
     return isWide(size) && !isDual(size) && size.height > size.width;
   }
 
+  /// Màn lớn đặt ngang: nút chức năng của trang nổi ở góc dưới. Màn lớn đặt
+  /// dọc và điện thoại dùng thanh chức năng.
+  static bool floatTools(Size size) =>
+      isWide(size) && !isDual(size) && !isPortraitWide(size);
+
   static const double railFull = 90;
   static const double railTools = 56;
   static const double railNav = 64;
@@ -99,6 +104,8 @@ class Breakpoints {
 
 extension BreakpointsX on BuildContext {
   bool get isWide => Breakpoints.isWide(MediaQuery.sizeOf(this));
+
+  bool get floatTools => Breakpoints.floatTools(MediaQuery.sizeOf(this));
 }
 
 

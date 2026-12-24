@@ -3,6 +3,7 @@
 ## 1. Cấu trúc Màn hình Cài đặt (3 Tab)
 - Trên điện thoại: bấm một mục thì mở trang riêng (`SettingsEntryPage`), không xổ ra tại chỗ; màn rộng hiện nội dung ở khung bên phải.
 - Trên màn hình lớn / Tablet (≥ 900 px): giao diện **Master–Detail** (danh mục bên trái, nội dung cài đặt chi tiết bên phải).
+- Kiểu Kính: danh mục chỉ còn chữ trên nền, mục đang chọn tô màu nhạt (`_EntryFrame`); kiểu Phẳng giữ thẻ như cũ.
 - **Tìm kiếm & Tùy chỉnh:** Thanh tìm kiếm ngay trong Cài đặt lọc không phân biệt dấu và tự mở mục khớp; cho phép ẩn/hiện và đổi thứ tự các mục cài đặt trên từng tab.
 
 ### Tab 1: Cài đặt app

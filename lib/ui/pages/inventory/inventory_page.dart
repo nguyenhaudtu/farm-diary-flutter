@@ -4,15 +4,16 @@ import '../../widgets/seg_label.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../widgets/fab_side.dart';
+import '../../widgets/float_button.dart';
 
 import '../../../core/format/vn_format.dart';
+import '../../../core/layout/breakpoints.dart';
 import '../../../domain/models/stock_item.dart';
 import '../../../state/data_providers.dart';
 import '../../../state/inventory/stock_view.dart';
 import '../../../state/layout/dash_layout.dart';
 import '../../../state/navigation/app_tab.dart';
 import '../../../state/navigation/back_handlers.dart';
-import '../../../state/navigation/bars_visibility.dart';
 import '../../../state/navigation/detail_state.dart';
 import '../../../state/settings/app_settings.dart';
 import '../../../state/settings/view_memory.dart';
@@ -123,8 +124,14 @@ class _InventoryPageState extends ConsumerState<InventoryPage>
     final view = ref.watch(stockViewProvider);
     final vctrl = ref.read(stockViewProvider.notifier);
     final cards = view.mode == StockViewMode.cards;
+    // Màn lớn đặt ngang: đổi kiểu xem, lọc ảnh… là nút nổi ở góc dưới.
+    final float = context.floatTools;
     return FunctionBarLayout(
-      filterActions: _library ? libraryStripActions(context, ref) : [
+      filterActions: _library
+          ? (float ? null : libraryStripActions(context, ref))
+          : [
+        // Bật Ô tổng hợp: lọc bằng cách chạm ô, bỏ các nút mức tồn.
+        if (!view.showTiles) ...[
         StripAction(Icons.filter_alt_off_outlined, 'Tất cả'.tr,
             () => vctrl.setFilter(null),
             on: view.filter == null),
@@ -135,14 +142,17 @@ class _InventoryPageState extends ConsumerState<InventoryPage>
         ])
           StripAction(icon, l.label, () => vctrl.setFilter(l),
               on: view.filter == l),
-        const StripAction.divider(),
-        StripAction(
-            cards ? Icons.table_rows_outlined : Icons.grid_view_rounded,
-            cards ? 'Xem dạng bảng'.tr : 'Xem dạng thẻ'.tr,
-            () => vctrl
-                .setMode(cards ? StockViewMode.table : StockViewMode.cards)),
-        StripAction(Icons.tune_rounded, 'Xem & xếp'.tr,
-            () => _showViewSheet(context)),
+        ],
+        if (!float) ...[
+          if (!view.showTiles) const StripAction.divider(),
+          StripAction(
+              cards ? Icons.table_rows_outlined : Icons.grid_view_rounded,
+              cards ? 'Xem dạng bảng'.tr : 'Xem dạng thẻ'.tr,
+              () => vctrl
+                  .setMode(cards ? StockViewMode.table : StockViewMode.cards)),
+          StripAction(Icons.tune_rounded, 'Xem & xếp'.tr,
+              () => _showViewSheet(context)),
+        ],
       ],
       barActions: [
         for (final (i, k) in StockKind.values.indexed)
@@ -157,8 +167,10 @@ class _InventoryPageState extends ConsumerState<InventoryPage>
             on: _library),
       ],
       filter: _library
-          ? const LibraryFilterBars()
-          : _FilterRow(kind: StockKind.values[subTab]),
+          ? (float ? null : const LibraryFilterBars())
+          : float && view.showTiles
+              ? null
+              : _FilterRow(kind: StockKind.values[subTab]),
       bar: PillSegmented(
         labels: [for (final k in StockKind.values) k.label, 'Thư viện'.tr],
         icons: const [
@@ -169,10 +181,15 @@ class _InventoryPageState extends ConsumerState<InventoryPage>
         index: subTab,
         onChanged: setSubTab,
       ),
-      // Builder: lấy đệm đáy đã cộng chiều cao các thanh nổi (FunctionBarLayout).
-      child: Builder(builder: (context) => Stack(
-        children: [
-          Column(
+      child: FloatArea(
+        bar: searchOpen
+            ? null
+            : _library
+                ? (float ? const LibraryFloatBar() : null)
+                : const _StockFloatBar(),
+        // Builder: lấy đệm đáy đã cộng các thanh nổi.
+        child: Builder(
+          builder: (context) => Column(
             children: searchAtBottom
                 ? [
                     list,
@@ -186,51 +203,41 @@ class _InventoryPageState extends ConsumerState<InventoryPage>
                   ]
                 : [search, list],
           ),
-          if (!searchOpen && !_library)
-            // Nút "lên đầu trang" hiện thì nút tìm kiếm nằm cao hơn nó.
-            ValueListenableBuilder<bool>(
-              valueListenable: ref.read(scrollTopShownProvider),
-              // Trượt mượt khi thanh ẩn / hiện hoặc nút lên đầu trang xuất hiện.
-              builder: (context, topShown, child) => AnimatedPositioned(
-                duration: barSlideDuration,
-                curve: Curves.easeOutCubic,
-                left: fabOnLeft(context, ref) ? 16 : null,
-                right: fabOnLeft(context, ref) ? null : 16,
-                bottom: MediaQuery.paddingOf(context).bottom +
-                    (topShown ? 52 : 16),
-                child: child!,
-              ),
-              child: _SearchButton(
-                onTap: () => ref.read(stockViewProvider.notifier).openSearch(),
-              ),
-            ),
-        ],
-      )),
-    );
-  }
-}
-class _SearchButton extends StatelessWidget {
-  const _SearchButton({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Tooltip(
-      message: 'Tìm mặt hàng'.tr,
-      child: GlassPill(
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: SizedBox(
-            width: 52,
-            height: 52,
-            child: Icon(Icons.search_rounded, color: scheme.primary, size: 26),
-          ),
         ),
       ),
     );
+  }
+}
+/// Nút nổi của Kho: Tìm kiếm ở sát mép; màn lớn đặt ngang có thêm đổi Thẻ / Bảng và Xem & xếp.
+class _StockFloatBar extends ConsumerWidget {
+  const _StockFloatBar();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cards = ref.watch(stockViewProvider.select((v) => v.mode)) ==
+        StockViewMode.cards;
+    final ctrl = ref.read(stockViewProvider.notifier);
+    final buttons = [
+      FloatButton(
+          icon: Icons.search_rounded,
+          tooltip: 'Tìm mặt hàng'.tr,
+          onTap: ctrl.openSearch),
+      if (context.floatTools) ...[
+      FloatButton(
+          icon: cards ? Icons.table_rows_outlined : Icons.grid_view_rounded,
+          tooltip: cards ? 'Xem dạng bảng'.tr : 'Xem dạng thẻ'.tr,
+          onTap: () => ctrl
+              .setMode(cards ? StockViewMode.table : StockViewMode.cards)),
+      FloatButton(
+          icon: Icons.tune_rounded,
+          tooltip: 'Xem & xếp'.tr,
+          onTap: () => _showViewSheet(context)),
+      ],
+    ];
+    return FloatRow(
+        children: fabOnLeft(context, ref)
+            ? buttons
+            : buttons.reversed.toList());
   }
 }
 
@@ -348,6 +355,7 @@ class _StockList extends ConsumerWidget {
               all: all,
               totalValue: totalValue,
               onFilter: ctrl.setFilter,
+              filter: view.filter,
             ),
           ),
         content,
@@ -534,20 +542,7 @@ class _ViewSheet extends ConsumerWidget {
             onSelectionChanged: (s) => ctrl.setMode(s.first),
           ),
           title('Xếp theo (chạm lại để đảo chiều)'.tr),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final s in StockSort.values)
-                ChoiceChip(
-                  label: Text(view.sort == s
-                      ? '${s.label} ${view.desc ? '↓' : '↑'}'
-                      : s.label),
-                  selected: view.sort == s,
-                  onSelected: (_) => ctrl.setSort(s, toggle: true),
-                ),
-            ],
-          ),
+          _SortRow(sort: view.sort, desc: view.desc, onTap: (s) => ctrl.setSort(s, toggle: true)),
           const SizedBox(height: 8),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
@@ -561,6 +556,67 @@ class _ViewSheet extends ConsumerWidget {
     );
   }
 }
+/// Các nút xếp cùng một hàng, cao bằng nhau; nút đang chọn chỉ khác màu.
+class _SortRow extends StatelessWidget {
+  const _SortRow({required this.sort, required this.desc, required this.onTap});
+
+  static const double _height = 40;
+
+  final StockSort sort;
+  final bool desc;
+  final ValueChanged<StockSort> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    Widget button(StockSort s) {
+      final on = s == sort;
+      final fg = on ? scheme.onPrimary : scheme.onSurface;
+      return Semantics(
+        button: true,
+        selected: on,
+        child: Material(
+          color: on ? scheme.primary : scheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(99),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => onTap(s),
+            child: Container(
+              height: _height,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text(s.label,
+                    maxLines: 1,
+                    style: TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w600, color: fg)),
+                if (on) ...[
+                  const SizedBox(width: 2),
+                  Icon(
+                      desc
+                          ? Icons.arrow_downward_rounded
+                          : Icons.arrow_upward_rounded,
+                      size: 14,
+                      color: fg),
+                ],
+              ]),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(mainAxisSize: MainAxisSize.min, spacing: 4, children: [
+          for (final s in StockSort.values) button(s),
+        ]),
+      ),
+    );
+  }
+}
+
 /// "Kho phân thuốc · 16 mặt hàng · Tồn kho 6,2tr đ".
 class _SummaryLine extends StatelessWidget {
   const _SummaryLine({
@@ -626,7 +682,11 @@ class _StockTiles extends StatelessWidget {
     required this.all,
     required this.totalValue,
     required this.onFilter,
+    this.filter,
   });
+
+  /// Mức tồn đang lọc.
+  final StockLevel? filter;
 
   final List<StockItem> all;
   final int totalValue;
@@ -643,9 +703,9 @@ class _StockTiles extends StatelessWidget {
           builder: (context, w, h) => DashStat(
             title: l.label,
             value: '${count(l)}',
-            caption: 'Chạm để lọc'.tr,
+            caption: filter == l ? 'Đang lọc · chạm để bỏ'.tr : 'Chạm để lọc'.tr,
             color: l.color(context),
-            onTap: () => onFilter(l),
+            onTap: () => onFilter(filter == l ? null : l),
           ),
         );
     return DashGrid(

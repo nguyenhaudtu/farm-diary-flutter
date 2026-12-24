@@ -1,3 +1,11 @@
+## 2.28.0 (76)
+- Màn hình lớn: bỏ tiêu đề trang; nút đồng bộ nằm trên cùng thanh điều hướng, nút chức năng của trang nằm trong thanh điều hướng và có tên, không còn khoảng trống ở giữa.
+- Màn hình lớn đặt ngang: tìm kiếm, kiểu xem, kỳ, lọc của Kho, Thư viện, Nhật ký, Thống kê thành nút nổi ở góc dưới. Màn đặt dọc và điện thoại vẫn dùng thanh chức năng.
+- Tổng quan: bỏ thanh Kỳ chung; mỗi widget tự chọn Tuần, Tháng, Năm, Vụ, Tất cả và nhớ lại. Trên màn hình lớn, chạm widget mở chi tiết ở khung bên phải.
+- Nhật ký trên màn hình lớn: Tuần xếp ngày theo cột dọc; Tháng giữ danh sách ca trong ngày khi mở một ca.
+- Chi tiết ca: chạm Chi phí ca, Công để xem danh sách, chạm Tổng để mở Tổng kết của ngày đó. Thống kê thêm kỳ Ngày.
+- Kho: chạm Ô tổng hợp để lọc; các nút xếp trong Xem & xếp nằm một hàng, cao bằng nhau.
+- Viền ô đang chọn gọn hơn; Cài đặt kiểu Kính bớt khung.
 ## 2.27.1 (75)
 - Màn hình lớn: Tổng quan xếp lại 3 cột kín bề ngang như trước (2 cột khi hẹp hơn), mọi widget nằm trên một trang cuộn dọc.
 ## 2.27.0 (74)

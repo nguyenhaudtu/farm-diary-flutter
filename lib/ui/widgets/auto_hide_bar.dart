@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/layout/breakpoints.dart';
 import '../../state/navigation/bars_visibility.dart';
 import '../../state/settings/app_settings.dart';
+import '../details/master_detail.dart' show MasterDetailScope;
 import 'function_strip.dart';
 import 'glass.dart';
 
@@ -162,6 +163,15 @@ class FunctionBarLayout extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final size = MediaQuery.sizeOf(context);
+    final layout = _layout(context, ref);
+    // Màn lớn không có tiêu đề: nội dung bắt đầu ngang đỉnh thanh điều hướng.
+    return Breakpoints.isWide(size) && !Breakpoints.isDual(size)
+        ? Padding(padding: const EdgeInsets.only(top: 6), child: layout)
+        : layout;
+  }
+
+  Widget _layout(BuildContext context, WidgetRef ref) {
     final bottom = ref.watch(appSettingsProvider.select((s) => s.tabBarPos)) ==
         TabBarPos.bottom;
     final dual = Breakpoints.isDual(MediaQuery.sizeOf(context));
@@ -174,31 +184,14 @@ class FunctionBarLayout extends ConsumerWidget {
           );
     // Điện thoại xoay ngang: thanh chức năng gom thành một cột nút icon nhỏ ở
     // góc trái, chia theo cụm; nội dung bên phải rộng hết cỡ.
-    final size = MediaQuery.sizeOf(context);
-    final iconWide = Breakpoints.isWide(size) &&
-        ref.watch(appSettingsProvider.select((s) => s.iconStripWide));
-    if (dual || iconWide) {
-      // Cột icon nằm cùng phía thanh điều hướng.
-      final side = ref.watch(appSettingsProvider.select((s) => s.navSide));
-      final onLeft = Breakpoints.navOnLeft(size, side == NavSide.left);
-      final strip = FunctionStrip(
+    if (functionStripShown(context, ref)) {
+      return FunctionSideStrip(
         bar: bar,
         filter: filter,
         barActions: dual ? null : barActions,
         filterActions: dual ? null : filterActions,
-        onLeft: onLeft,
+        child: child,
       );
-      // Có khung Master–Detail: cột icon ra mép ngoài cùng (sát thanh điều hướng).
-      final slot = StripSlot.maybeOf(context);
-      if (slot != null) {
-        return StripPublisher(
-            notifier: slot, strip: strip, onLeft: onLeft, child: child);
-      }
-      return Row(children: [
-        if (onLeft) strip,
-        Expanded(child: child),
-        if (!onLeft) strip,
-      ]);
     }
     if (bottom) {
       final hideEnabled =
@@ -228,6 +221,65 @@ class FunctionBarLayout extends ConsumerWidget {
       if (barW != null) AutoHideBar(child: barW),
       if (filterW != null) filterW,
       Expanded(child: child),
+    ]);
+  }
+}
+
+/// Thanh chức năng đang là cột icon cạnh thanh điều hướng?
+bool functionStripShown(BuildContext context, WidgetRef ref) {
+  final size = MediaQuery.sizeOf(context);
+  return Breakpoints.isDual(size) ||
+      (Breakpoints.isWide(size) &&
+          ref.watch(appSettingsProvider.select((s) => s.iconStripWide)));
+}
+
+/// Cột nút chức năng nằm sát thanh điều hướng, cùng phía với nó.
+class FunctionSideStrip extends ConsumerWidget {
+  const FunctionSideStrip({
+    super.key,
+    this.bar,
+    this.filter,
+    this.barActions,
+    this.filterActions,
+    required this.child,
+  });
+
+  final Widget? bar;
+  final Widget? filter;
+  final List<StripAction>? barActions;
+  final List<StripAction>? filterActions;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final side = ref.watch(appSettingsProvider.select((s) => s.navSide));
+    final onLeft = Breakpoints.navOnLeft(
+        MediaQuery.sizeOf(context), side == NavSide.left);
+    final size = MediaQuery.sizeOf(context);
+    final tab = Breakpoints.isWide(size) && !Breakpoints.isDual(size)
+        ? MasterDetailScope.maybeOf(context)?.tab
+        : null;
+    final strip = FunctionStrip(
+      inRail: tab != null,
+      bar: bar,
+      filter: filter,
+      barActions: barActions,
+      filterActions: filterActions,
+      onLeft: onLeft,
+    );
+    // Có khung Master–Detail: cột icon ra mép ngoài cùng (sát thanh điều hướng).
+    // Màn lớn: nút do thanh điều hướng hiện.
+    final slot = tab != null
+        ? ref.watch(railStripsProvider)[tab]
+        : StripSlot.maybeOf(context);
+    if (slot != null) {
+      return StripPublisher(
+          notifier: slot, strip: strip, onLeft: onLeft, child: child);
+    }
+    return Row(children: [
+      if (onLeft) strip,
+      Expanded(child: child),
+      if (!onLeft) strip,
     ]);
   }
 }

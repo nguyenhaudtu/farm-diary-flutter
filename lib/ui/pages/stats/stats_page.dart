@@ -2,11 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/i18n/i18n.dart';
+import '../../../core/layout/breakpoints.dart';
 import '../../../state/navigation/app_tab.dart';
 import '../../../state/settings/view_memory.dart';
 import '../../details/master_detail.dart';
+import '../../forms/money_forms.dart';
 import '../../widgets/animated_indexed_stack.dart';
 import '../../widgets/auto_hide_bar.dart';
+import '../../widgets/float_button.dart';
 import '../../widgets/function_strip.dart' show StripAction;
 import '../../widgets/pill_segmented.dart';
 import '../../widgets/remembered_sub_tab.dart';
@@ -56,27 +59,35 @@ class _StatsPageState extends ConsumerState<StatsPage> with RememberedSubTab {
   }
 
   Widget _master() {
+    // Màn lớn đặt ngang: kỳ, Công / Chi phí là nút nổi ở góc dưới.
+    final float = context.floatTools;
     return FunctionBarLayout(
-      filterActions: [
-        if (_money) ...moneyStripActions(ref),
-        ...periodStripActions(context, ref),
-      ],
+      filterActions: float
+          ? null
+          : [
+              if (_money) ...moneyStripActions(ref),
+              ...periodStripActions(context, ref),
+            ],
+      filter: float
+          ? null
+          : _money
+              ? const Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [MoneySubBar(), PeriodBar()],
+                )
+              : const PeriodBar(),
       barActions: [
         for (final (i, l) in _labels.indexed)
           StripAction(_icons[i], l.tr, () => setSubTab(i), on: i == subTab),
       ],
-      filter: _money
-          ? const Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [MoneySubBar(), PeriodBar()],
-            )
-          : const PeriodBar(),
       bar: PillSegmented(
         labels: [for (final l in _labels) l.tr],
         index: subTab,
         onChanged: setSubTab,
       ),
-      child: AnimatedIndexedStack(
+      child: FloatArea(
+        bar: float ? _FloatBar(money: _money) : null,
+        child: AnimatedIndexedStack(
         index: subTab,
         children: [
           MoneyView(index: ref.watch(moneyTabProvider)),
@@ -84,7 +95,31 @@ class _StatsPageState extends ConsumerState<StatsPage> with RememberedSubTab {
           const MoneyStatsView(),
           const RecapView(),
         ],
+        ),
       ),
     );
+  }
+}
+
+/// Nút nổi: kỳ xem, cộng Công / Chi phí và Trả công khi đang ở Tiền.
+class _FloatBar extends ConsumerWidget {
+  const _FloatBar({required this.money});
+
+  final bool money;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tab = ref.watch(moneyTabProvider);
+    return FloatRow(children: [
+      if (money) const MoneySubBar(),
+      const PeriodBar(),
+      if (money && tab == 0)
+        FloatButton(
+          icon: Icons.price_check_rounded,
+          label: 'Trả công'.tr,
+          tooltip: 'Trả công'.tr,
+          onTap: () => showPayForm(context, ref),
+        ),
+    ]);
   }
 }

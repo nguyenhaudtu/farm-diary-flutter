@@ -22,10 +22,12 @@ import '../../forms/shift_actions.dart';
 import '../../shell/day_reminder.dart';
 import '../../widgets/remembered_sub_tab.dart';
 import '../../widgets/animated_indexed_stack.dart';
+import '../../../state/navigation/detail_state.dart';
 import '../../widgets/dash_grid.dart';
 import '../today/today_tiny_tiles.dart' show TinyCard;
 import '../../widgets/common.dart';
 import '../../widgets/auto_hide_bar.dart';
+import '../../widgets/float_button.dart';
 import '../../widgets/function_strip.dart' show StripAction;
 import '../../widgets/pill_segmented.dart';
 import '../../widgets/shift_tile.dart';
@@ -72,9 +74,10 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
     );
   }
 
-
-  /// Màn hình lớn (cột icon): Ca làm — kỳ + lọc trạng thái thành icon.
+  /// Màn lớn đặt dọc (cột icon): nút của Tuần, Ca làm (kỳ + lọc trạng thái).
   List<StripAction>? _filterActions() {
+    if (context.floatTools) return null;
+    if (subTab == 0 && _weekWide(context)) return _weekTools(context, ref);
     if (subTab != 2) return null;
     final statuses = ref.watch(shiftStatusFilterProvider);
     return [
@@ -86,6 +89,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
           st.label,
           () => ref.read(shiftStatusFilterProvider.notifier).toggle(st),
           on: statuses.contains(st),
+          color: _filterColor(context, st),
         ),
     ];
   }
@@ -104,8 +108,15 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
   }
 
   Widget _master() {
+    final float = context.floatTools;
+    final Widget? tools = switch (subTab) {
+      0 when _weekWide(context) => const _WeekToolsBar(),
+      2 => const _ShiftFilter(),
+      _ => null,
+    };
     return FunctionBarLayout(
       filterActions: _filterActions(),
+      filter: float ? null : tools,
       barActions: [
         for (final (i, l) in ['Tuần', 'Tháng', 'Ca làm'].indexed)
           StripAction(
@@ -119,20 +130,22 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
             on: i == subTab,
           ),
       ],
-      filter: subTab == 2 ? const _ShiftFilter() : null,
       bar: PillSegmented(
         labels: ['Tuần'.tr, 'Tháng'.tr, 'Ca làm'.tr],
         index: subTab,
         onChanged: setSubTab,
         onReselect: _reselect,
       ),
-      child: AnimatedIndexedStack(
-        index: subTab,
-        children: const [
-          _WeekView(),
-          _MonthView(),
-          _ShiftListView(),
-        ],
+      child: FloatArea(
+        bar: float ? tools : null,
+        child: AnimatedIndexedStack(
+          index: subTab,
+          children: const [
+            _WeekView(),
+            _MonthView(),
+            _ShiftListView(),
+          ],
+        ),
       ),
     );
   }
@@ -158,6 +171,73 @@ class _SwipeStep extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------- Tuần
+/// Màn lớn (trừ điện thoại xoay ngang): Tuần xếp ngày theo cột dọc bên trái.
+bool _weekWide(BuildContext context) {
+  final size = MediaQuery.sizeOf(context);
+  return Breakpoints.isWide(size) && !Breakpoints.isDual(size);
+}
+
+/// 3 nút của Tuần: cập nhật ca hôm nay, đổi chiều, ẩn ngày không có ca.
+List<StripAction> _weekTools(BuildContext context, WidgetRef ref) {
+  final wk = ref.watch(diaryWeekProvider);
+  final ctrl = ref.read(diaryWeekProvider.notifier);
+  return [
+    StripAction(Icons.notifications_active_outlined, 'Cập nhật ca hôm nay'.tr,
+        () => showDayReminder(context)),
+    StripAction(
+        Icons.swap_vert_rounded,
+        wk.reversed
+            ? 'Đang CN→T2 (bấm đổi T2→CN)'.tr
+            : 'Đang T2→CN (bấm đổi CN→T2)'.tr,
+        ctrl.toggleReversed,
+        on: wk.reversed),
+    StripAction(
+        wk.hideEmpty
+            ? Icons.visibility_off_outlined
+            : Icons.visibility_outlined,
+        wk.hideEmpty
+            ? 'Hiện ngày không có ca'.tr
+            : 'Ẩn ngày không có ca'.tr,
+        ctrl.toggleHideEmpty,
+        on: wk.hideEmpty),
+  ];
+}
+
+/// Màn lớn: 3 nút của Tuần. Đặt ngang: nút nổi; đặt dọc: một hàng trong thanh
+/// chức năng.
+class _WeekToolsBar extends ConsumerWidget {
+  const _WeekToolsBar();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tools = _weekTools(context, ref);
+    if (context.floatTools) {
+      return FloatRow(children: [
+        for (final t in tools)
+          FloatButton(icon: t.icon!, tooltip: t.tip, onTap: t.onTap, on: t.on),
+      ]);
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+      child: Center(
+        heightFactor: 1,
+        child: GlassPill(
+          halo: false,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            for (final t in tools)
+              IconButton(
+                tooltip: t.tip,
+                isSelected: t.on,
+                onPressed: t.onTap,
+                icon: Icon(t.icon),
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 class _WeekView extends ConsumerStatefulWidget {
   const _WeekView();
 
@@ -184,6 +264,7 @@ class _WeekViewState extends ConsumerState<_WeekView> {
       days = [for (final d in days) if ((byDay[d] ?? const []).isNotEmpty) d];
     }
 
+    if (_weekWide(context)) return _WeekAgenda(days: days, byDay: byDay);
     return LayoutBuilder(builder: (context, c) {
       final cols = c.maxWidth >= 1000 ? 3 : (c.maxWidth >= 640 ? 2 : 1);
       const gap = 10.0;
@@ -213,6 +294,141 @@ class _WeekViewState extends ConsumerState<_WeekView> {
         ],
       );
     });
+  }
+}
+
+/// Khoảng chừa dưới để đáy nội dung ngang đáy thanh điều hướng (cột icon);
+/// thanh chức năng nằm ngang ở đáy thì dừng ngay trên thanh đó.
+double _railBottom(BuildContext context, WidgetRef ref) =>
+    MediaQuery.paddingOf(context).bottom +
+    (functionStripShown(context, ref) ? 18 : 8);
+
+/// Tuần trên màn lớn: cột trái là các ngày xếp dọc, bên phải là ca của ngày đó.
+class _WeekAgenda extends ConsumerWidget {
+  const _WeekAgenda({required this.days, required this.byDay});
+
+  final List<DateTime> days;
+  final Map<DateTime, List<Shift>> byDay;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    const gap = 8.0;
+    return Column(children: [
+      const SizedBox(height: 4),
+      const _WeekHeader(),
+      Expanded(
+        child: _SwipeStep(
+          onStep: ref.read(diaryWeekProvider.notifier).move,
+          child: days.isEmpty
+              ? Center(child: Text('Tuần này chưa có ca nào.'.tr))
+              : LayoutBuilder(builder: (context, c) {
+                  final bottom = _railBottom(context, ref);
+                  // Đủ 7 ngày thì chia đều cho kín tới đáy thanh điều hướng.
+                  final minH =
+                      (c.maxHeight - bottom - gap * (days.length - 1)) / 7;
+                  return ListView(
+                    primary: false,
+                    padding: EdgeInsets.fromLTRB(16, 0, 16, bottom),
+                    children: [
+                      for (final (i, d) in days.indexed) ...[
+                        if (i > 0) const SizedBox(height: gap),
+                        ConstrainedBox(
+                          constraints:
+                              BoxConstraints(minHeight: minH.clamp(64.0, 160.0)),
+                          child: _AgendaDay(
+                              day: d, shifts: byDay[d] ?? const <Shift>[]),
+                        ),
+                      ],
+                    ],
+                  );
+                }),
+        ),
+      ),
+    ]);
+  }
+}
+
+class _AgendaDay extends ConsumerWidget {
+  const _AgendaDay({required this.day, required this.shifts});
+
+  final DateTime day;
+  final List<Shift> shifts;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isToday = Day.same(day, DateTime.now());
+    final done = shifts
+        .where((s) =>
+            s.status == ShiftStatus.done || s.status == ShiftStatus.endedEarly)
+        .length;
+    final accent =
+        day.weekday == DateTime.sunday ? scheme.error : scheme.primary;
+    final muted =
+        theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
+    return Card(
+      margin: EdgeInsets.zero,
+      shape: isToday
+          ? outlinedCardShape(context)
+          : null,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+        child: Row(children: [
+          SizedBox(
+            width: 92,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isToday ? 'Hôm nay'.tr : VnFormat.weekdayShort(day),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontWeight: FontWeight.w800, fontSize: 15, color: accent),
+                ),
+                Text(
+                  isToday
+                      ? '${VnFormat.weekdayShort(day)} ${VnFormat.dayMonth(day)}'
+                      : VnFormat.dayMonth(day),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: muted,
+                ),
+                if (shifts.isNotEmpty)
+                  Text('{0} ca'.trf(['$done/${shifts.length}']),
+                      maxLines: 1, style: muted),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: shifts.isEmpty
+                ? Text('Không có ca.'.tr, style: muted)
+                : LayoutBuilder(builder: (context, c) {
+                    final cols = (c.maxWidth / 280).floor().clamp(1, 4);
+                    final w = (c.maxWidth - 8 * (cols - 1)) / cols;
+                    return Wrap(spacing: 8, runSpacing: 8, children: [
+                      for (final s in shifts)
+                        SizedBox(
+                          width: w,
+                          height: 56,
+                          child: ShiftTile(
+                              shift: s, showDate: false, compact: true),
+                        ),
+                    ]);
+                  }),
+          ),
+          IconButton(
+            tooltip: 'Thêm ca ngày {0}'.trf([VnFormat.dayMonth(day)]),
+            visualDensity: VisualDensity.compact,
+            onPressed: () => addShift(context, ref, date: day),
+            icon: const Icon(Icons.add_rounded),
+          ),
+        ]),
+      ),
+    );
   }
 }
 
@@ -260,8 +476,8 @@ class _DayMasonry extends StatelessWidget {
   }
 }
 
-/// Đầu trang Tuần: khoảng ngày + số ca (bấm để chọn ngày đầu), về tuần này,
-/// nhắc ca, đổi chiều, ẩn ngày trống. Đổi tuần: vuốt ngang hoặc bấm lại Tuần.
+/// Đầu trang Tuần: khoảng ngày + số ca (bấm để chọn ngày đầu), về tuần này.
+/// Đổi tuần: vuốt ngang hoặc bấm lại Tuần.
 class _WeekHeader extends ConsumerWidget {
   const _WeekHeader();
 
@@ -296,7 +512,7 @@ class _WeekHeader extends ConsumerWidget {
           icon: Icon(icon),
         );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
+      padding: EdgeInsets.fromLTRB(16, 0, _weekWide(context) ? 16 : 8, 8),
       child: Row(
         children: [
           // Khoảng ngày + số ca; bấm để chọn ngày đầu (xem 7 ngày).
@@ -346,17 +562,10 @@ class _WeekHeader extends ConsumerWidget {
           ),
           if (!isThisWeek)
             small('Về tuần này'.tr, Icons.today_outlined, ctrl.today),
-          small('Cập nhật ca hôm nay'.tr, Icons.notifications_active_outlined,
-              () => showDayReminder(context)),
-          small(wk.reversed ? 'Đang CN→T2 (bấm đổi T2→CN)'.tr : 'Đang T2→CN (bấm đổi CN→T2)'.tr,
-              Icons.swap_vert_rounded, ctrl.toggleReversed,
-              on: wk.reversed),
-          small(wk.hideEmpty ? 'Hiện ngày không có ca'.tr : 'Ẩn ngày không có ca'.tr,
-              wk.hideEmpty
-                  ? Icons.visibility_off_outlined
-                  : Icons.visibility_outlined,
-              ctrl.toggleHideEmpty,
-              on: wk.hideEmpty),
+          // Màn lớn: 3 nút này là nút nổi hoặc nằm trên thanh chức năng.
+          if (!_weekWide(context))
+            for (final t in _weekTools(context, ref))
+              small(t.tip, t.icon!, t.onTap!, on: t.on),
         ],
       ),
     );
@@ -380,10 +589,7 @@ class _WeekHeader extends ConsumerWidget {
     final accent = day.weekday == DateTime.sunday ? scheme.error : scheme.primary;
     return Card(
       shape: isToday
-          ? RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(color: scheme.primary, width: 1.5),
-            )
+          ? outlinedCardShape(context)
           : null,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 8, 10),
@@ -454,6 +660,10 @@ class _MonthViewState extends ConsumerState<_MonthView> {
   }
 
   void _select(DateTime d) {
+    // Đổi ngày: đóng chi tiết của ngày cũ để danh sách và chi tiết khớp nhau.
+    if (!Day.same(d, _selected)) {
+      ref.read(openDetailsProvider.notifier).close(AppTab.diary);
+    }
     setState(() => _selected = d);
     // Form Thêm ca lấy ngày đang xem làm ngày mặc định.
     ref.read(diarySelectedDayProvider.notifier).select(d);
@@ -470,7 +680,9 @@ class _MonthViewState extends ConsumerState<_MonthView> {
     }
     final daySelected = byDay[_selected] ?? const <Shift>[];
 
-    final calendar = Column(
+    // [cellH]: chiều cao một ô ngày (màn lớn kéo lịch xuống ngang đáy thanh
+    // điều hướng); null = theo cỡ mặc định.
+    Widget calendar([double? cellH]) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _MonthHeader(),
@@ -486,6 +698,7 @@ class _MonthViewState extends ConsumerState<_MonthView> {
             selected: _selected,
             byDay: byDay,
             onSelect: _select,
+            cellHeight: cellH,
               ),
             ),
           ),
@@ -520,11 +733,14 @@ class _MonthViewState extends ConsumerState<_MonthView> {
     return LayoutBuilder(builder: (context, c) {
       // Màn chia khung: chỉ hiện lịch, ca trong ngày ở khung phải.
       if (Breakpoints.isSplit(MediaQuery.sizeOf(context))) {
+        final bottom = _railBottom(context, ref);
+        // Trừ đầu trang (_monthHeadH), viền lịch và hàng Thứ.
+        final cell =
+            (c.maxHeight - 4 - bottom - _monthHeadH - _monthFrameH) / 6;
         return ListView(
           primary: false,
-          padding: EdgeInsets.fromLTRB(
-              16, 4, 16, 8 + MediaQuery.paddingOf(context).bottom),
-          children: [calendar],
+          padding: EdgeInsets.fromLTRB(16, 4, 16, bottom),
+          children: [calendar(cell < 54 ? 54 : cell)],
         );
       }
       // Màn rộng vừa: lịch trái (hiện tên ca), danh sách ngày phải.
@@ -537,7 +753,7 @@ class _MonthViewState extends ConsumerState<_MonthView> {
               child: ListView(
                 primary: false,
                 padding: EdgeInsets.fromLTRB(16, 4, 8, 8 + MediaQuery.paddingOf(context).bottom),
-                children: [calendar],
+                children: [calendar()],
               ),
             ),
             Expanded(
@@ -556,11 +772,15 @@ class _MonthViewState extends ConsumerState<_MonthView> {
       return ListView(
         primary: false,
         padding: EdgeInsets.fromLTRB(16, 4, 16, 8 + MediaQuery.paddingOf(context).bottom),
-        children: [calendar, ...dayList],
+        children: [calendar(), ...dayList],
       );
     });
   }
 }
+
+/// Cao của đầu trang Tháng, và phần khung lịch ngoài 6 hàng ngày.
+const double _monthHeadH = 52;
+const double _monthFrameH = 14 + 8 + 18 + 4;
 
 /// Đầu trang Tháng: khoảng đang xem (bấm để chọn ngày đầu) + về tháng này.
 /// Đổi tháng: vuốt ngang trên lịch hoặc bấm lại Tháng.
@@ -576,7 +796,8 @@ class _MonthHeader extends ConsumerWidget {
     final isThisMonth =
         from.day == 1 && from.year == now.year && from.month == now.month;
     final to = MoneyPeriod.monthEnd(from);
-    return Padding(
+    return Container(
+      height: _monthHeadH,
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         children: [
@@ -632,8 +853,10 @@ class _MonthGrid extends StatelessWidget {
     required this.selected,
     required this.byDay,
     required this.onSelect,
+    this.cellHeight,
   });
 
+  final double? cellHeight;
   final DateTime from;
   final DateTime to;
   final DateTime selected;
@@ -651,7 +874,9 @@ class _MonthGrid extends StatelessWidget {
     return Column(
       children: [
         // Hàng Thứ chữ nhạt như lịch chọn ngày, CN chữ đỏ.
-        Row(
+        SizedBox(
+          height: 18,
+          child: Row(
             children: [
               for (final w in weekdays)
                 Expanded(
@@ -670,6 +895,7 @@ class _MonthGrid extends StatelessWidget {
                 ),
             ],
         ),
+        ),
         const SizedBox(height: 4),
         // Lịch cố định 6 hàng (42 ô).
         for (var row = 0; row < 6; row++)
@@ -687,6 +913,7 @@ class _MonthGrid extends StatelessWidget {
                       selected: selected,
                       shifts: byDay[d] ?? const [],
                       onTap: onSelect,
+                      height: cellHeight,
                     ),
                   );
                 }),
@@ -705,8 +932,11 @@ class _DayCell extends StatelessWidget {
     required this.selected,
     required this.shifts,
     required this.onTap,
+    this.height,
   });
 
+  /// Chiều cao cả ô (gồm lề); null = theo cỡ mặc định.
+  final double? height;
   final DateTime day;
   final bool inMonth;
   final DateTime today;
@@ -737,9 +967,17 @@ class _DayCell extends StatelessWidget {
           onTap: () => onTap(day),
           child: LayoutBuilder(builder: (context, c) {
             // Màn rộng (ô đủ rộng): hiện tên ca; điện thoại: chấm 6 px.
-            final names = c.maxWidth >= 76;
+            final h = height == null
+                ? (c.maxWidth >= 76 ? 92.0 : 50.0)
+                : height! - 4;
+            final names = c.maxWidth >= 76 && h >= 72;
+            // Số dòng tên ca vừa trong ô (chừa một dòng cho "+n ca").
+            final room = ((h - 6 - 28) / 17).floor();
+            final lines = shifts.length <= room
+                ? shifts.length
+                : (room - 1).clamp(1, shifts.length);
             return SizedBox(
-              height: names ? 92 : 50,
+              height: h,
               child: Padding(
                 padding: EdgeInsets.fromLTRB(names ? 6 : 0, 4, names ? 6 : 0, 2),
                 child: Column(
@@ -774,7 +1012,7 @@ class _DayCell extends StatelessWidget {
                       ),
                     ),
                     if (names) ...[
-                      for (final s in shifts.take(2))
+                      for (final s in shifts.take(lines))
                         Padding(
                           padding: const EdgeInsets.only(top: 2),
                           child: Row(
@@ -803,8 +1041,8 @@ class _DayCell extends StatelessWidget {
                             ],
                           ),
                         ),
-                      if (shifts.length > 2)
-                        Text('+${shifts.length - 2} ca',
+                      if (shifts.length > lines)
+                        Text('+${shifts.length - lines} ca',
                             style: TextStyle(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w700,
@@ -843,25 +1081,32 @@ class _DayCell extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------- Ca làm
+/// Màu nút lọc: Đã làm xanh lá, Đang làm xanh dương, Chưa làm đỏ.
+Color _filterColor(BuildContext context, ShiftStatus st) =>
+    st == ShiftStatus.planned
+        ? context.appColors.stockLow
+        : st.color(context);
+
 const _statusOrder = [
   ShiftStatus.done,
   ShiftStatus.inProgress,
   ShiftStatus.planned,
 ];
 
-/// Thanh lọc Ca làm: Tuần / Tháng / Vụ (bấm lại để chọn ngày / vụ) và 3 nút
-/// trạng thái. Hàng trạng thái nằm phía nội dung: dưới hàng kỳ khi thanh tab ở
-/// trên, trên hàng kỳ khi thanh tab ở dưới.
+/// Lọc Ca làm: Tuần / Tháng / Vụ (bấm lại để chọn ngày / vụ) và 3 trạng thái.
+/// Màn lớn đặt ngang: hai cụm nổi. Màn khác: hai hàng trong thanh chức năng, hàng
+/// trạng thái nằm phía nội dung.
 class _ShiftFilter extends ConsumerWidget {
   const _ShiftFilter();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    const period = PeriodBar(shifts: true);
+    const status = _StatusRow();
+    if (context.floatTools) return const FloatRow(children: [status, period]);
     final tabBottom =
         ref.watch(appSettingsProvider.select((s) => s.tabBarPos)) ==
             TabBarPos.bottom;
-    const period = PeriodBar(shifts: true);
-    const status = _StatusRow();
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -885,24 +1130,24 @@ class _StatusRow extends ConsumerWidget {
             s.status == st ||
             (st == ShiftStatus.done && s.status == ShiftStatus.endedEarly))
         .length;
+    final toggles = [
+      for (final st in _statusOrder)
+        _StatusToggle(
+          status: st,
+          count: countOf(st),
+          selected: statuses.contains(st),
+          onTap: () => ref.read(shiftStatusFilterProvider.notifier).toggle(st),
+        ),
+    ];
+    if (context.floatTools) return FloatGroup(children: toggles);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-      child: Row(
-        children: [
-          for (final (i, st) in _statusOrder.indexed) ...[
-            if (i > 0) const SizedBox(width: 6),
-            Expanded(
-              child: _StatusToggle(
-                status: st,
-                count: countOf(st),
-                selected: statuses.contains(st),
-                onTap: () =>
-                    ref.read(shiftStatusFilterProvider.notifier).toggle(st),
-              ),
-            ),
-          ],
+      child: Row(children: [
+        for (final (i, t) in toggles.indexed) ...[
+          if (i > 0) const SizedBox(width: 6),
+          Expanded(child: t),
         ],
-      ),
+      ]),
     );
   }
 }
@@ -972,46 +1217,58 @@ class _StatusToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final c = status.color(context);
-    final fg = selected ? c : scheme.onSurfaceVariant;
+    final c = _filterColor(context, status);
+    final float = context.floatTools;
+    final label = Text(
+      '${status.label} $count',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+          fontSize: 13,
+          fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+          color: c),
+    );
+    final row = Row(
+      mainAxisSize: float ? MainAxisSize.min : MainAxisSize.max,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(selected ? Icons.check_circle : Icons.circle_outlined,
+            size: 16, color: c),
+        const SizedBox(width: 4),
+        if (float) label else Flexible(child: label),
+      ],
+    );
     return Semantics(
       button: true,
       selected: selected,
-      child: GlassPill(
-        blur: false,
-        halo: false,
-        color: selected ? c.withValues(alpha: 0.22) : null,
-        child: InkWell(
-          onTap: onTap,
-          child: SizedBox(
-            height: 40,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(selected ? Icons.check_circle : Icons.circle_outlined,
-                      size: 16, color: fg),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: Text(
-                      '${status.label} $count',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontSize: 13,
-                          fontWeight:
-                              selected ? FontWeight.w600 : FontWeight.w400,
-                          color: fg),
-                    ),
-                  ),
-                ],
+      child: float
+          ? InkWell(
+              borderRadius: BorderRadius.circular(99),
+              onTap: onTap,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                height: FloatButton.size - 8,
+                padding: const EdgeInsets.symmetric(horizontal: 9),
+                decoration: BoxDecoration(
+                  color: c.withValues(alpha: selected ? 0.26 : 0),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: row,
+              ),
+            )
+          : GlassPill(
+              blur: false,
+              halo: false,
+              color: selected ? c.withValues(alpha: 0.26) : null,
+              child: InkWell(
+                onTap: onTap,
+                child: Container(
+                  height: 40,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: row,
+                ),
               ),
             ),
-          ),
-        ),
-      ),
     );
   }
 }

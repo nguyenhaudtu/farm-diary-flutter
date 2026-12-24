@@ -14,6 +14,7 @@ class MoneyPeriodState {
     this.kind = MoneyPeriodKind.month,
     this.weekFrom,
     this.monthFrom,
+    this.dayFrom,
     this.season = 0,
   });
 
@@ -23,12 +24,16 @@ class MoneyPeriodState {
   final DateTime? weekFrom;
   final DateTime? monthFrom;
 
+  /// Kỳ một ngày (null = hôm nay).
+  final DateTime? dayFrom;
+
   /// Vụ đã chọn: vị trí trong danh sách vụ (0 = mới nhất).
   final int season;
 
   DateTime? get from => switch (kind) {
         MoneyPeriodKind.week => weekFrom,
         MoneyPeriodKind.month => monthFrom,
+        MoneyPeriodKind.day => dayFrom,
         MoneyPeriodKind.season => null,
       };
 
@@ -62,6 +67,7 @@ class MoneyPeriodNotifier extends Notifier<MoneyPeriodState> {
         kind: k,
         weekFrom: state.weekFrom,
         monthFrom: state.monthFrom,
+        dayFrom: state.dayFrom,
         season: state.season);
     ref.read(viewMemoryProvider).setText(memoryKey, k.name);
   }
@@ -71,6 +77,7 @@ class MoneyPeriodNotifier extends Notifier<MoneyPeriodState> {
         kind: k,
         weekFrom: k == MoneyPeriodKind.week ? Day.of(from) : state.weekFrom,
         monthFrom: k == MoneyPeriodKind.month ? Day.of(from) : state.monthFrom,
+        dayFrom: k == MoneyPeriodKind.day ? Day.of(from) : state.dayFrom,
         season: state.season,
       );
 
@@ -79,6 +86,7 @@ class MoneyPeriodNotifier extends Notifier<MoneyPeriodState> {
         kind: MoneyPeriodKind.season,
         weekFrom: state.weekFrom,
         monthFrom: state.monthFrom,
+        dayFrom: state.dayFrom,
         season: index < 0 ? 0 : index,
       );
 

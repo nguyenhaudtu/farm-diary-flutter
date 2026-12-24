@@ -24,6 +24,10 @@ import '../../../state/navigation/app_tab.dart';
 import '../../../state/navigation/nav_controller.dart';
 import '../../../state/navigation/sub_tab_request.dart';
 import '../../../state/today_data.dart';
+import '../../../state/today_stats.dart';
+import '../../../state/navigation/detail_state.dart';
+import '../../../core/layout/breakpoints.dart';
+import '../../details/master_detail.dart';
 import '../../../state/weather_state.dart';
 import '../../widgets/shift_tile.dart';
 import 'overview_kit.dart';
@@ -76,6 +80,42 @@ String _title(String id) => ovMeta[id]!.$1.tr;
 
 void _goSub(WidgetRef ref, AppTab tab, int sub) =>
     goToSubTab(ref.read, tab, sub);
+
+/// Chạm widget. Màn lớn: mở khung thứ ba bên phải (tablet đặt dọc: bảng trượt
+/// lên); điện thoại: sang trang chi tiết như cũ ([page]).
+void _openWide(BuildContext context, WidgetRef ref, String id,
+    [VoidCallback? page]) {
+  if (!Breakpoints.isWide(MediaQuery.sizeOf(context))) {
+    page?.call();
+    return;
+  }
+  // Khung chi tiết có Tuần / Tháng / Vụ: mở đúng kỳ của widget nếu có.
+  final kind = switch (ref.read(ovWidgetPeriodProvider(id))) {
+    OvPeriod.week => 0,
+    OvPeriod.month => 1,
+    OvPeriod.season => 2,
+    _ => null,
+  };
+  openDetail(
+      context,
+      ref,
+      switch (id) {
+        'cost' => () {
+            if (kind != null) {
+              ref.read(costStatsPeriodProvider.notifier).set(kind);
+            }
+            return const DetailRef.costStats();
+          }(),
+        'shifts' => () {
+            if (kind != null) {
+              ref.read(workStatsPeriodProvider.notifier).set(kind);
+            }
+            return const DetailRef.workStats();
+          }(),
+        'upcoming' => const DetailRef.openShifts(),
+        _ => DetailRef.overview(id),
+      });
+}
 
 OvSpans _spans(WidgetRef ref, String id) => ref.watch(ovWidgetSpanProvider(id));
 
@@ -189,7 +229,7 @@ class _CostW extends ConsumerWidget {
       title: _title(id),
       accent: scheme.primary,
       trailing: _pills(size, id),
-      onTap: () => _goSub(ref, AppTab.stats, StatsSub.cost),
+      onTap: () => _openWide(context, ref, id, () => _goSub(ref, AppTab.stats, StatsSub.cost)),
       child: body,
     );
   }
@@ -336,7 +376,7 @@ class _ShiftsW extends ConsumerWidget {
       title: _title(id),
       accent: app.done,
       trailing: _pills(size, id),
-      onTap: () => _goSub(ref, AppTab.diary, 2),
+      onTap: () => _openWide(context, ref, id, () => _goSub(ref, AppTab.diary, 2)),
       child: body,
     );
   }
@@ -413,7 +453,7 @@ class _UpcomingW extends ConsumerWidget {
           ? null
           : OvText('{0} ca · Xem tất cả'.trf([up.length]),
               color: scheme.primary, strong: true),
-      onTap: () => _open(ref),
+      onTap: () => _openWide(context, ref, id, () => _open(ref)),
       child: body,
     );
   }
@@ -566,7 +606,7 @@ class _StockW extends ConsumerWidget {
       icon: ovMeta[id]!.$2,
       title: _title(id),
       accent: scheme.tertiary,
-      onTap: () => ref.read(navControllerProvider).goTo(AppTab.inventory),
+      onTap: () => _openWide(context, ref, id, () => ref.read(navControllerProvider).goTo(AppTab.inventory)),
       child: body,
     );
   }
@@ -704,7 +744,7 @@ class _LaborW extends ConsumerWidget {
       title: _title(id),
       accent: app.moneyOut,
       trailing: _pills(size, id),
-      onTap: () => _goSub(ref, AppTab.stats, StatsSub.money),
+      onTap: () => _openWide(context, ref, id, () => _goSub(ref, AppTab.stats, StatsSub.money)),
       child: body,
     );
   }
@@ -958,7 +998,7 @@ class _HarvestW extends ConsumerWidget {
       title: _title(id),
       accent: app.moneyIn,
       trailing: _pills(size, id),
-      onTap: () => _goSub(ref, AppTab.stats, StatsSub.recap),
+      onTap: () => _openWide(context, ref, id, () => _goSub(ref, AppTab.stats, StatsSub.recap)),
       child: body,
     );
   }
@@ -1096,6 +1136,9 @@ class _CycleW extends ConsumerWidget {
       icon: ovMeta[id]!.$2,
       title: _title(id),
       accent: app.done,
+      onTap: Breakpoints.isWide(MediaQuery.sizeOf(context))
+          ? () => _openWide(context, ref, id)
+          : null,
       child: body,
     );
   }
@@ -1272,6 +1315,9 @@ class _WeatherW extends ConsumerWidget {
       icon: ovMeta[id]!.$2,
       title: _title(id),
       accent: warm,
+      onTap: Breakpoints.isWide(MediaQuery.sizeOf(context))
+          ? () => _openWide(context, ref, id)
+          : null,
       child: body,
     );
   }
@@ -1511,6 +1557,9 @@ class _TodayW extends ConsumerWidget {
       icon: ovMeta[id]!.$2,
       title: _title(id),
       accent: scheme.secondary,
+      onTap: Breakpoints.isWide(MediaQuery.sizeOf(context))
+          ? () => _openWide(context, ref, id)
+          : null,
       child: body,
     );
   }

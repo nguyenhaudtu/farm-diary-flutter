@@ -7,12 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/i18n/i18n.dart';
-import '../../../domain/services/day.dart';
-import '../../../domain/services/money_rules.dart';
 import '../../../state/data_providers.dart';
 import '../../../state/layout/dash_layout.dart' show layoutEditingProvider;
 import '../../../state/layout/overview_layout.dart';
-import '../../../state/money_period.dart';
 import '../../../state/navigation/app_tab.dart';
 import '../../../state/sync_state.dart';
 import '../../details/master_detail.dart';
@@ -21,10 +18,7 @@ import 'overview_empty.dart';
 import 'overview_kit.dart';
 import 'overview_widgets.dart';
 import '../../widgets/app_popups.dart';
-import '../../widgets/glass.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../core/layout/breakpoints.dart';
-import '../money/period_bar.dart';
 
 /// Tổng quan: các widget xếp như màn hình chính iPhone, nhiều màn hình vuốt
 /// ngang, giữ lâu để chỉnh + kéo thả trong một lần chạm.
@@ -46,6 +40,34 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
   int _page = 0;
   double _w = 360;
   int _cols = 1;
+
+  /// Chiều cao vùng lưới (màn lớn), tính lại mỗi lần dựng.
+  double _areaH = 600;
+
+  /// Vùng an toàn dưới cùng (thanh vuốt của máy), thanh điều hướng cũng chừa.
+  double _safe = 0;
+
+  /// Lề dưới bằng lề dưới của thanh điều hướng → đáy lưới ngang đáy thanh.
+  static const _gridTop = 10.0;
+  static const _gridBottom = 18.0;
+
+  /// Khung các widget của một màn; màn lớn: lưới cao đúng bằng thanh điều hướng.
+  List<Rect> _rects(List<OvItem> items, {required bool fill}) {
+    if (!_merged) return ovPack(items, _w);
+    final g = ovGrid(items, _cols, fill: fill);
+    final h = ovRowHeight(g.rows, _areaH - _gridTop - _gridBottom - _safe);
+    return ovGridRects(g.slots, _w, _cols, h);
+  }
+
+  /// Lưới dài hơn thanh điều hướng (phải cuộn): vùng cuộn cắt đúng đáy thanh;
+  /// vừa khít thì chừa thêm 8 px cho bóng đổ của hàng cuối.
+  double _tail(OvLayoutState st, bool editing) {
+    if (!_merged) return 0;
+    final items = _view(st).first;
+    final avail = _areaH - _gridTop - _gridBottom - _safe;
+    final total = ovTotalHeight(_rects(items, fill: !editing));
+    return total > avail + 1 ? 0 : 10;
+  }
 
   /// Màn lớn: mọi màn hình gộp thành một trang nhiều cột, cuộn dọc.
   bool _merged = false;
@@ -72,6 +94,14 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
 
   Widget _contentOf(String id, OvSize size) =>
       _content.putIfAbsent('$id/${size.name}', () => OvContent(id, size));
+
+  @override
+  void initState() {
+    super.initState();
+    ref.read(ovEditHandlersProvider)
+      ..addWidget = _addWidgetSheet
+      ..done = _done;
+  }
 
   @override
   void dispose() {
@@ -126,7 +156,7 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
     _dragId = id;
     _grab = finger - topLeft;
     _dragSize = rb.size;
-    _dragChild = _DragShell(child: OvContent(id, size));
+    _dragChild = _DragShell(child: _dragContent(id, size));
     _finger.value = finger;
     _edgeSince = null;
     _tick?.cancel();
@@ -223,7 +253,7 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
     final pages = _view(st);
     if (_page >= pages.length) return;
     final items = pages[_page];
-    final rects = ovPack(items, _w, cols: _cols);
+    final rects = _rects(items, fill: false);
     final cur = items.indexWhere((e) => e.id == id);
     int? target;
     for (var i = 0; i < rects.length; i++) {
@@ -240,54 +270,6 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
       n.move(id, _page);
       _lastMove = now;
     }
-  }
-
-  // --------------------------------------------------------------------- Kỳ
-
-  void _stepPeriod(int dir) {
-    final n = ref.read(ovPeriodProvider.notifier);
-    final st = ref.read(ovPeriodProvider);
-    final now = DateTime.now();
-    final from = st.from ?? MoneyPeriod.defaultFrom(st.kind, now);
-    switch (st.kind) {
-      case MoneyPeriodKind.week:
-        n.pickFrom(st.kind, Day.add(from, 7 * dir));
-      case MoneyPeriodKind.month:
-        n.pickFrom(st.kind, MoneyPeriod.addMonths(from, dir));
-      case MoneyPeriodKind.season:
-        final max = ref.read(moneySeasonsProvider).length - 1;
-        n.pickSeason((st.season - dir).clamp(0, math.max(0, max)));
-    }
-  }
-
-  bool _canForward() {
-    final st = ref.read(ovPeriodProvider);
-    if (st.kind == MoneyPeriodKind.season) return st.season > 0;
-    final span = ref.read(ovSpanProvider(OvPeriod.common)).span;
-    return Day.before(span.to, DateTime.now());
-  }
-
-  bool _canBack() {
-    final st = ref.read(ovPeriodProvider);
-    if (st.kind == MoneyPeriodKind.season) {
-      return st.season < ref.read(moneySeasonsProvider).length - 1;
-    }
-    return true;
-  }
-
-  /// Chạm nhãn kỳ: chọn ngày đầu tuần / tháng, hoặc chọn vụ trong danh sách.
-  Future<void> _pickPeriod() async {
-    final n = ref.read(ovPeriodProvider.notifier);
-    final st = ref.read(ovPeriodProvider);
-    if (st.kind == MoneyPeriodKind.season) {
-      final i = await pickSeasonSheet(
-          context, ref.read(moneySeasonsProvider), st.season);
-      if (i != null) n.pickSeason(i);
-      return;
-    }
-    final from = ref.read(ovSpanProvider(OvPeriod.common)).span.from;
-    final d = await pickPeriodStart(context, st.kind, from);
-    if (d != null) n.pickFrom(st.kind, d);
   }
 
   // ----------------------------------------------------------------- Giao diện
@@ -400,77 +382,25 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
     );
   }
 
-  /// Thanh Kỳ cao rộng như thanh Tuần / Tháng của Nhật ký: trái là nút chọn loại
-  /// kỳ, phải là ‹ kỳ › (chạm nhãn để chọn ngày / vụ). Nhãn dài tự thu nhỏ.
-  Widget _periodBar() {
-    final scheme = Theme.of(context).colorScheme;
-    final span = ref.watch(ovSpanProvider(OvPeriod.common)).span;
-    final kind = ref.watch(ovPeriodProvider).kind;
-    Widget fit(Widget child) => FittedBox(fit: BoxFit.scaleDown, child: child);
-    Widget arrow(IconData i, String tip, VoidCallback? f) => IconButton(
-          tooltip: tip,
-          onPressed: f,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints.tightFor(width: 40, height: 38),
-          icon: Icon(i),
-        );
-    return GlassPill(
-      child: Container(
-        height: AppTheme.pillHeight,
-        padding: const EdgeInsets.all(4),
-        child: Row(children: [
-          PopupMenuButton<MoneyPeriodKind>(
-            tooltip: 'Chọn loại kỳ'.tr,
-            borderRadius: BorderRadius.circular(99),
-            initialValue: kind,
-            onSelected: ref.read(ovPeriodProvider.notifier).setKind,
-            itemBuilder: (_) => [
-              for (final k in MoneyPeriodKind.values)
-                CheckedPopupMenuItem(
-                    value: k, checked: k == kind, child: Text(k.label)),
-            ],
-            child: Container(
-              width: 112,
-              padding: const EdgeInsets.only(left: 12, right: 6),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: scheme.primaryContainer,
-                borderRadius: BorderRadius.circular(99),
-              ),
-              child: fit(Row(mainAxisSize: MainAxisSize.min, children: [
-                Text(kind.label,
-                    maxLines: 1,
-                    style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: scheme.onPrimaryContainer)),
-                Icon(Icons.arrow_drop_down_rounded,
-                    size: 22, color: scheme.onPrimaryContainer),
-              ])),
-            ),
-          ),
-          const SizedBox(width: 2),
-          arrow(Icons.chevron_left_rounded, 'Kỳ trước'.tr,
-              _canBack() ? () => _stepPeriod(-1) : null),
-          Expanded(
-            child: InkWell(
-              borderRadius: BorderRadius.circular(99),
-              onTap: _pickPeriod,
-              child: Center(
-                child: fit(Text(span.label,
-                    maxLines: 1,
-                    softWrap: false,
-                    style: const TextStyle(
-                        fontSize: 14, fontWeight: FontWeight.w700))),
-              ),
-            ),
-          ),
-          arrow(Icons.chevron_right_rounded, 'Kỳ sau'.tr,
-              _canForward() ? () => _stepPeriod(1) : null),
-        ]),
+  /// Màn lớn: ô Vừa giãn thành hai hàng thì hiện nội dung cỡ Lớn; ô thấp hơn cỡ
+  /// gốc thì thu nhỏ đều nội dung (không tràn).
+  Widget _wideContent(OvItem it, Rect r, {bool cached = true}) {
+    final size = it.size == OvSize.m && r.height >= 300 ? OvSize.l : it.size;
+    final scale = math.min(1.0, r.height / ovHeight(size));
+    return FittedBox(
+      fit: BoxFit.fill,
+      child: SizedBox(
+        width: r.width / scale,
+        height: r.height / scale,
+        child: cached ? _contentOf(it.id, size) : OvContent(it.id, size),
       ),
     );
   }
+
+  /// Bản nổi theo ngón tay: cùng tỉ lệ với ô đang kéo.
+  Widget _dragContent(String id, OvSize size) => _merged
+      ? _wideContent(OvItem(id, size), Offset.zero & _dragSize, cached: false)
+      : OvContent(id, size);
 
   Widget _tile(OvItem it, Rect r, bool editing) {
     final dragged = _dragId == it.id;
@@ -491,7 +421,7 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
           item: it,
           editing: editing,
           dragged: dragged,
-          content: _contentOf(it.id, it.size),
+          content: _merged ? _wideContent(it, r) : _contentOf(it.id, it.size),
           onStart: _startDrag,
           onMove: _moveDrag,
           onEnd: _endDrag,
@@ -502,8 +432,10 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
 
   Widget _screen(int p, OvLayoutState st, bool editing) {
     final items = _view(st)[p];
-    final rects = ovPack(items, _w, cols: _cols);
-    final bottom = MediaQuery.paddingOf(context).bottom + 120;
+    final rects = _rects(items, fill: !editing);
+    final bottom = _merged
+        ? _tail(st, editing)
+        : MediaQuery.paddingOf(context).bottom + (_view(st).length > 1 || editing ? 44 : 16);
     final sc = _sc(p);
     return RefreshIndicator(
       onRefresh: _pullRefresh,
@@ -514,7 +446,7 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
         physics: _dragId != null
             ? const NeverScrollableScrollPhysics()
             : const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(16, 10, 16, bottom),
+        padding: EdgeInsets.fromLTRB(16, _gridTop, 16, bottom),
         child: Center(
           child: SizedBox(
             width: _w,
@@ -569,13 +501,25 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
       _w = _cols > 1 ? c.maxWidth - 32 : math.min(c.maxWidth - 32, 720.0);
       return Column(
         children: [
-          _editBar(editing),
+          // Màn lớn: Thêm widget và Xong nằm trên thanh điều hướng.
+          if (!_merged ||
+              Breakpoints.isDual(MediaQuery.sizeOf(context)) ||
+              Breakpoints.isPortraitWide(MediaQuery.sizeOf(context)))
+            _editBar(editing),
           if (empty) const OvEmptyDataCard(),
           Expanded(
-            child: Stack(
+            child: LayoutBuilder(builder: (context, area) {
+              _areaH = area.maxHeight;
+              _safe = MediaQuery.viewPaddingOf(context).bottom;
+              return Stack(
               key: _areaKey,
               children: [
-                PageView.builder(
+                Padding(
+                  // Màn lớn: trang cuộn dừng ngang đáy thanh điều hướng.
+                  padding: EdgeInsets.only(bottom: _merged
+                          ? _gridBottom - _tail(st, editing) + _safe
+                          : 0),
+                  child: PageView.builder(
                   controller: _pc,
                   itemCount: count,
                   physics: _dragId != null
@@ -583,6 +527,7 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
                       : const PageScrollPhysics(),
                   onPageChanged: (i) => setState(() => _page = i),
                   itemBuilder: (context, p) => _screen(p, st, editing),
+                  ),
                 ),
                 if (_dragChild != null)
                   Positioned.fill(
@@ -610,7 +555,8 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
                       ),
                     ),
                   ),
-                Positioned(
+                if (!_merged)
+                  Positioned(
                   left: 0,
                   right: 0,
                   bottom: MediaQuery.paddingOf(context).bottom + 10,
@@ -651,23 +597,12 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
                             ),
                           ),
                         ),
-                      if (!editing) ...[
-                        const SizedBox(height: 8),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: Center(
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 720),
-                              child: _periodBar(),
-                            ),
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ),
               ],
-            ),
+            );
+            }),
           ),
         ],
       );
@@ -779,7 +714,7 @@ class _Tile extends ConsumerWidget {
                             borderRadius: BorderRadius.circular(22),
                             border: Border.all(
                                 color: scheme.primary.withValues(alpha: 0.45),
-                                width: 1.5),
+                                width: 1.2),
                             color: scheme.surface.withValues(alpha: 0.35),
                           ),
                         ),

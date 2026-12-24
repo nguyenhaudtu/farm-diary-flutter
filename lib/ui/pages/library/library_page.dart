@@ -11,17 +11,17 @@ import '../../../state/navigation/detail_state.dart';
 import '../../details/master_detail.dart';
 import '../../forms/form_kit.dart';
 import '../../widgets/common.dart';
+import '../../widgets/float_button.dart';
 import '../../widgets/function_strip.dart' show StripAction;
+import '../../widgets/glass.dart';
 import '../../widgets/pill_segmented.dart';
+import '../../../core/theme/app_theme.dart';
 import 'photo_viewer.dart';
 import '../../../core/i18n/i18n.dart';
 import '../../widgets/app_popups.dart';
-import '../../widgets/glass.dart';
-import '../../../core/theme/app_theme.dart';
 
 /// Thư viện ảnh (tab con thứ 3 của Kho): lọc, xem Ngày / Tuần / Tháng, lưới 3
-/// cột có dải tên. Kho dựng thanh tab con; phần này cung cấp nội dung, các
-/// thanh lọc và nút cho cột icon màn rộng.
+/// cột có dải tên. Kho dựng thanh tab con và đặt [LibraryFloatBar] nổi ở góc dưới.
 class LibraryView extends ConsumerWidget {
   const LibraryView({super.key});
 
@@ -234,6 +234,113 @@ class _ModeBar extends ConsumerWidget {
     );
   }
 }
+/// Màn lớn đặt ngang: nút nổi của Thư viện, đúng chỗ nút Tìm kiếm của Kho: Ngày / Tuần / Tháng,
+/// lọc (nguồn, nhãn, bộ nhớ ảnh) và thứ tự.
+class LibraryFloatBar extends ConsumerWidget {
+  const LibraryFloatBar({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final f = ref.watch(libraryFilterProvider);
+    final lib = ref.read(libraryFilterProvider.notifier);
+    return FloatRow(children: [
+      FloatSegments(
+        labels: [for (final k in PhotoKindFilter.values) k.label],
+        index: f.kind.index,
+        onChanged: (i) => lib.setKind(PhotoKindFilter.values[i]),
+      ),
+      // Màn hẹp: cụm này nguyên một hàng, ngay chỗ nút Tìm kiếm của Kho.
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
+      FloatSegments(
+        labels: [for (final m in PhotoGroupMode.values) m.label],
+        index: f.mode.index,
+        onChanged: (i) => lib.setMode(PhotoGroupMode.values[i]),
+      ),
+      FloatButton(
+        icon: Icons.sell_outlined,
+        tooltip: f.tag.isEmpty
+            ? 'Nhãn, bộ nhớ ảnh'.tr
+            : 'Đang lọc: {0}'.trf([f.tag]),
+        on: f.tag.isNotEmpty,
+        onTap: () => _showFilterSheet(context),
+      ),
+      FloatButton(
+        icon: f.newestFirst
+            ? Icons.arrow_downward_rounded
+            : Icons.arrow_upward_rounded,
+        tooltip: f.newestFirst ? 'Mới nhất trước'.tr : 'Cũ nhất trước'.tr,
+        onTap: lib.toggleSort,
+      ),
+        ]),
+      ),
+    ]);
+  }
+}
+
+void _showFilterSheet(BuildContext context) => showAppSheet<void>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (_) => const _FilterSheet(),
+    );
+
+class _FilterSheet extends ConsumerWidget {
+  const _FilterSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final f = ref.watch(libraryFilterProvider);
+    final lib = ref.read(libraryFilterProvider.notifier);
+    final tags = PhotoRules.tags(
+        PhotoRules.filter(ref.watch(photosProvider), kind: f.kind));
+    Widget title(String s) => Padding(
+          padding: const EdgeInsets.only(top: 12, bottom: 8),
+          child: Text(s,
+              style: Theme.of(context)
+                  .textTheme
+                  .titleSmall
+                  ?.copyWith(fontWeight: FontWeight.w800)),
+        );
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+          20, 0, 20, 16 + MediaQuery.paddingOf(context).bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (tags.isNotEmpty || f.tag.isNotEmpty) ...[
+            title('Nhãn ảnh'.tr),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              ChoiceChip(
+                label: Text('Mọi nhãn'.tr),
+                selected: f.tag.isEmpty,
+                onSelected: (_) => lib.setTag(''),
+              ),
+              for (final t in {...tags, if (f.tag.isNotEmpty) f.tag})
+                ChoiceChip(
+                  label: Text(t),
+                  selected: f.tag == t,
+                  onSelected: (_) => lib.setTag(t),
+                ),
+            ]),
+          ],
+          const SizedBox(height: 8),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.storage_outlined),
+            title: Text('Bộ nhớ ảnh'.tr),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => showImageCacheSheet(context, ref),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _Grid extends ConsumerWidget {
   const _Grid({required this.groups});
 
@@ -306,7 +413,7 @@ class _PhotoTile extends ConsumerWidget {
         borderRadius: BorderRadius.circular(10),
         side: selected
             ? BorderSide(
-                color: Theme.of(context).colorScheme.primary, width: 3)
+                color: Theme.of(context).colorScheme.primary, width: 1.6)
             : BorderSide.none,
       ),
       clipBehavior: Clip.antiAlias,

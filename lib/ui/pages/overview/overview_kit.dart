@@ -18,6 +18,18 @@ List<Color> ovSeries(ColorScheme s) => [
       s.outline,
     ];
 
+/// Đánh dấu nội dung widget đang nằm trong khung chi tiết: bỏ khung kính và
+/// thao tác chạm của [OvCard].
+class OvPlain extends InheritedWidget {
+  const OvPlain({super.key, required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<OvPlain>() != null;
+
+  @override
+  bool updateShouldNotify(OvPlain old) => false;
+}
+
 /// Khung chung của một widget Tổng quan: biểu tượng + tên + (nút kỳ) + nội dung.
 class OvCard extends StatelessWidget {
   const OvCard({
@@ -43,15 +55,17 @@ class OvCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final c = accent ?? scheme.primary;
-    return GlassPanel(
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: EdgeInsets.all(pad),
+    final plain = OvPlain.of(context);
+    Widget shell(Widget child) => plain
+        ? child
+        : GlassPanel(child: InkWell(onTap: onTap, child: child));
+    return shell(
+          Padding(
+            padding: plain ? EdgeInsets.zero : EdgeInsets.all(pad),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
+                LayoutBuilder(builder: (context, head) => Row(
                   children: [
                     Container(
                       width: 26,
@@ -74,15 +88,21 @@ class OvCard extends StatelessWidget {
                                   fontWeight: FontWeight.w700,
                                   color: scheme.onSurfaceVariant)),
                     ),
-                    if (trailing != null) trailing!,
+                    if (trailing != null)
+                      // Ô hẹp hoặc chữ dài: cụm bên phải tự thu nhỏ, không tràn.
+                      ConstrainedBox(
+                        constraints:
+                            BoxConstraints(maxWidth: head.maxWidth * 0.62),
+                        child:
+                            FittedBox(fit: BoxFit.scaleDown, child: trailing!),
+                      ),
                   ],
-                ),
+                )),
                 const SizedBox(height: 8),
                 Expanded(child: child),
               ],
             ),
           ),
-        ),
     );
   }
 }
@@ -177,26 +197,26 @@ class OvDelta extends StatelessWidget {
   }
 }
 
-/// Ba nút viên thuốc Tháng · Năm · Tất cả: kỳ riêng của widget.
+/// Các nút viên thuốc Tuần · Tháng · Vụ · Năm: kỳ của widget. Bấm lại nút
+/// đang chọn thì xem tất cả thời gian.
 class OvPills extends ConsumerWidget {
   const OvPills(this.id, {super.key});
   final String id;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final cur = ref.watch(ovOverrideProvider.select((m) => m[id]));
+    final cur = ref.watch(ovWidgetPeriodProvider(id));
     final scheme = Theme.of(context).colorScheme;
     Widget pill(OvPeriod p) {
       final on = cur == p;
       return GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => ref.read(ovOverrideProvider.notifier).toggle(id, p),
+        onTap: () => ref.read(ovPeriodsProvider.notifier).select(id, p),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
-          margin: const EdgeInsets.only(left: 4),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
           decoration: BoxDecoration(
-            color: on ? scheme.primary : scheme.surfaceContainerHighest,
+            color: scheme.primary.withValues(alpha: on ? 1 : 0),
             borderRadius: BorderRadius.circular(20),
           ),
           child: Text(p.label,
@@ -208,11 +228,17 @@ class OvPills extends ConsumerWidget {
       );
     }
 
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      pill(OvPeriod.month),
-      pill(OvPeriod.year),
-      pill(OvPeriod.all),
-    ]);
+    // Năm nút liền trong một khung, nút đang chọn sáng lên.
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        for (final p in OvPeriod.values) pill(p),
+      ]),
+    );
   }
 }
 

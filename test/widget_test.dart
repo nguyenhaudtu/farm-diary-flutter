@@ -1,3 +1,16 @@
+import 'package:farm_diary/ui/widgets/float_button.dart';
+import 'package:farm_diary/state/inventory/stock_view.dart';
+import 'package:farm_diary/ui/details/shift_detail.dart';
+import 'package:farm_diary/ui/details/shift_cost.dart';
+import 'package:farm_diary/ui/details/detail_parts.dart';
+import 'package:farm_diary/domain/services/day.dart';
+import 'package:farm_diary/ui/widgets/sync_dot.dart';
+import 'package:farm_diary/ui/widgets/function_strip.dart';
+import 'package:farm_diary/ui/details/overview_detail.dart';
+import 'package:farm_diary/ui/details/day_detail.dart';
+import 'package:farm_diary/ui/details/today_stats_detail.dart';
+import 'package:farm_diary/ui/pages/overview/overview_kit.dart';
+import 'package:farm_diary/ui/widgets/glass.dart';
 import 'dart:typed_data';
 
 import 'package:farm_diary/ui/pages/misc/history_page.dart';
@@ -245,12 +258,46 @@ void main() {
       testWidgets('cụm điều hướng $name: công cụ → 4 tab → nút +',
           (tester) async {
         await sized(tester, size);
-        await pumpApp(tester);
+        await pumpApp(tester, initialPrefs: const {'ui.iconStrip': true});
         final portrait = size.height > size.width;
         expect(tester.getSize(find.byType(SideRail)).width, SideRail.width);
+        final tools = inRail(find.byIcon(Icons.settings_outlined));
+        // Hết chỗ thì công cụ thu vào nút ba chấm trên đầu thanh.
         final toolY = tester
-            .getCenter(inRail(find.byIcon(Icons.settings_outlined)))
+            .getCenter(tools.evaluate().isEmpty
+                ? inRail(find.byTooltip('Công cụ'))
+                : tools)
             .dy;
+        if (size.height > 900) expect(tools, findsOneWidget);
+        expect(tester.takeException(), isNull);
+        expect(find.byType(FunctionStrip), findsNothing);
+        if (!portrait) {
+          await tester.tap(inRail(find.text('Nhật ký')));
+          await settle(tester);
+          // Nút chức năng nằm giữa công cụ và điều hướng, có tên.
+          final y = tester.getCenter(inRail(find.text('Tuần'))).dy;
+          expect(y, greaterThan(tester.getCenter(inRail(find.byType(SyncDot))).dy));
+          expect(y,
+              lessThan(tester.getCenter(inRail(find.text('Tổng quan'))).dy));
+          expect(find.byType(FunctionStrip), findsNothing);
+          // 4 tab + đổi cạnh + nút Thêm chiếm 45–60% ở mọi trang.
+          for (final t in ['Nhật ký', 'Kho', 'Thống kê', 'Tổng quan']) {
+            await tester.tap(inRail(find.text(t)));
+            await settle(tester);
+            final bar = tester.getRect(find
+                .descendant(
+                    of: find.byType(SideRail), matching: find.byType(GlassPill))
+                .first);
+            final bottom = tester.getRect(find.byType(QuickAddButton)).bottom;
+            final label = tester.getRect(inRail(find.text('Tổng quan')));
+            final step =
+                tester.getRect(inRail(find.text('Nhật ký'))).top - label.top;
+            final top = label.center.dy - step / 2 - 14;
+            final share = (bottom - top) / (bar.height - 14);
+            expect(share, inInclusiveRange(0.43, 0.62), reason: t);
+            expect(tester.takeException(), isNull, reason: t);
+          }
+        }
         // Màn dọc: tab chỉ còn icon (có tooltip).
         final tabY = tester
             .getCenter(portrait
@@ -337,6 +384,211 @@ void main() {
       expect(find.byTooltip('Menu'), findsNothing);
       await teardown(tester);
     });
+
+    testWidgets('Tổng quan 1280: đáy lưới ngang thanh điều hướng, chạm widget mở khung phải, nút sửa trên thanh điều hướng',
+        (tester) async {
+      await sized(tester, const Size(1280, 800));
+      await pumpApp(tester);
+      await seed(tester);
+      final pill = tester.getRect(
+          find.descendant(of: find.byType(SideRail), matching: find.byType(GlassPill)).first);
+      double low() => find
+          .byType(OvCard)
+          .evaluate()
+          .map((e) => tester.getRect(find.byWidget(e.widget)).bottom)
+          .reduce((a, b) => a > b ? a : b);
+      expect(low(), closeTo(pill.bottom, 1));
+      // Không còn thanh Kỳ chung.
+      expect(find.byTooltip('Kỳ trước'), findsNothing);
+
+      await tester.tap(find.byIcon(Icons.inventory_2_outlined).last);
+      await settle(tester);
+      expect(find.byType(OverviewDetail), findsOneWidget);
+      expect(find.byTooltip('Đóng (Esc)'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle(tester);
+      await tester.tap(find.byIcon(Icons.payments_outlined).first);
+      await settle(tester);
+      expect(find.byType(CostStatsDetail), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle(tester);
+
+      await tester.longPress(find.byIcon(Icons.payments_outlined).first);
+      await settle(tester);
+      expect(inRail(find.text('Thêm widget')), findsOneWidget);
+      expect(tester.getRect(find.text('Xong')).bottom,
+          lessThan(tester.getRect(inRail(find.byType(SyncDot))).top));
+      await tester.tap(find.text('Thêm widget'));
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.byType(BottomSheet).evaluate().length +
+          find.byType(Dialog).evaluate().length, greaterThan(0));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle(tester);
+      await tester.tap(find.text('Xong'));
+      await settle(tester);
+      expect(find.text('Thêm widget'), findsNothing);
+      await teardown(tester);
+    });
+
+    testWidgets('Nhật ký 1280: Tuần xếp ngày dọc, 3 nút nổi một hàng góc dưới; Tháng giữ danh sách ca',
+        (tester) async {
+      await sized(tester, const Size(1280, 800));
+      await pumpApp(tester, initialPrefs: const {'ui.iconStrip': true});
+      await seed(tester);
+      await goTab(tester, 'Nhật ký');
+      final pill = tester.getRect(
+          find.descendant(of: find.byType(SideRail), matching: find.byType(GlassPill)).first);
+      for (final t in ['Cập nhật ca hôm nay', 'Ẩn ngày không có ca']) {
+        final r = tester.getRect(find.byTooltip(t));
+        expect(r.left, greaterThan(SideRail.width));
+        expect(r.bottom, closeTo(784, 1));
+      }
+      // Các ngày cùng một cột bên trái.
+      final adds = find.byIcon(Icons.add_rounded);
+      expect(tester.takeException(), isNull);
+      expect(adds, findsWidgets);
+
+      await tester.tap(find.byTooltip('Tháng').first);
+      await settle(tester);
+      final cal = tester.getRect(find
+          .descendant(of: find.byType(DiaryPage), matching: find.byType(GlassPanel))
+          .first);
+      expect(cal.bottom, closeTo(pill.bottom, 1.5));
+      await tester.tap(find
+          .descendant(
+              of: find.byType(DiaryPage),
+              matching: find.text('${DateTime.now().day}'))
+          .first);
+      await settle(tester);
+      expect(find.byType(DayShiftsPane), findsOneWidget);
+      final tiles = find.descendant(
+          of: find.byType(DayShiftsPane), matching: find.byType(ShiftTile));
+      expect(tiles, findsWidgets);
+      await tester.tap(tiles.first);
+      await settle(tester);
+      expect(find.byTooltip('Đóng (không lưu)'), findsOneWidget);
+      expect(tiles, findsWidgets); // danh sách ca trong ngày vẫn còn
+      // Sang trang khác: nút nổi của chi tiết ca ẩn, quay lại thì hiện.
+      await goTab(tester, 'Kho');
+      expect(find.byTooltip('Đóng (không lưu)'), findsNothing);
+      await goTab(tester, 'Nhật ký');
+      expect(find.byTooltip('Đóng (không lưu)'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await teardown(tester);
+    });
+
+    testWidgets('màn dọc 800×1280: cột nút nằm trên thanh điều hướng, xoay ngang không hiện hai cột',
+        (tester) async {
+      await sized(tester, const Size(800, 1280));
+      await pumpApp(tester, initialPrefs: const {'ui.iconStrip': true});
+      await seed(tester);
+      final strip = find.byType(FunctionStrip);
+      void above() {
+        expect(strip, findsOneWidget);
+        final r = tester.getRect(strip);
+        expect(r.right, lessThanOrEqualTo(SideRail.width));
+        final nav = tester.getRect(inRail(find.byType(SyncDot)));
+        expect(r.bottom, lessThan(nav.top));
+      }
+
+      expect(strip, findsNothing); // Tổng quan không có nút chức năng
+      await goTab(tester, 'Kho');
+      above();
+      expect(find.byTooltip('Kỳ trước'), findsNothing);
+      // Không còn tiêu đề trang.
+      expect(find.text('Kho'), findsNothing);
+
+      tester.view.physicalSize = const Size(1280, 800);
+      await settle(tester);
+      expect(strip, findsNothing);
+      expect(inRail(find.text('Tất cả')), findsOneWidget);
+      // Nút đồng bộ ở đầu thanh điều hướng, trên các công cụ.
+      expect(
+          tester.getCenter(inRail(find.byType(SyncDot))).dy,
+          lessThan(tester
+              .getCenter(inRail(find.text('Tất cả')))
+              .dy));
+      // Bật Ô tổng hợp: các nút lọc mức tồn ẩn khỏi thanh điều hướng.
+      final cc = ProviderScope.containerOf(
+          tester.element(find.byType(FarmDiaryApp)));
+      cc.read(stockViewProvider.notifier).setShowTiles(true);
+      await settle(tester);
+      for (final t in ['Tất cả', 'Còn', 'Sắp hết', 'Đã hết']) {
+        expect(inRail(find.text(t)), findsNothing);
+      }
+      // Bảng, Xem & xếp nổi cạnh nút Tìm kiếm.
+      expect(inRail(find.text('Xem & xếp')), findsNothing);
+      final fy = tester.getCenter(find.byTooltip('Tìm mặt hàng'));
+      for (final t in ['Xem dạng bảng', 'Xem & xếp']) {
+        final p = tester.getCenter(find.byTooltip(t));
+        expect(p.dy, closeTo(fy.dy, 1));
+        expect(p.dx, greaterThan(fy.dx));
+      }
+      goToSubTab(cc.read, AppTab.inventory, InventorySub.library);
+      await settle(tester);
+      expect(find.byTooltip('Tìm mặt hàng'), findsNothing);
+      expect(tester.getCenter(find.byTooltip('Nhãn, bộ nhớ ảnh')).dy, closeTo(fy.dy, 1));
+      expect(inRail(find.text('Thư viện')), findsOneWidget);
+      expect(inRail(find.text('Nhãn')), findsNothing);
+      goToSubTab(cc.read, AppTab.inventory, InventorySub.pesticide);
+      await settle(tester);
+      cc.read(stockViewProvider.notifier).setShowTiles(false);
+      await settle(tester);
+      tester.view.physicalSize = const Size(800, 1280);
+      await settle(tester);
+      above();
+      expect(tester.takeException(), isNull);
+      await teardown(tester);
+    });
+
+    for (final size in [const Size(1280, 800), const Size(390, 844)]) {
+      testWidgets(
+          'chi tiết ca ${size.width.toInt()}: Chi phí ca, Công mở danh sách, Tổng sang Tổng kết ngày',
+          (tester) async {
+        await sized(tester, size);
+        await pumpApp(tester);
+        await seed(tester);
+        final c = ProviderScope.containerOf(
+            tester.element(find.byType(FarmDiaryApp)));
+        final shift = c
+            .read(shiftsProvider)
+            .firstWhere((s) => s.materialCost > 0 && s.laborCost > 0);
+        final ctx = tester.element(find.byType(Scaffold).first);
+        showModalBottomSheet<void>(
+          context: ctx,
+          isScrollControlled: true,
+          builder: (_) => ShiftDetail(
+              shiftId: shift.id, inSheet: true, onClose: () {}),
+        );
+        await settle(tester);
+        final n = find.byType(DetailHeader).evaluate().length;
+        for (final (tap, title) in [
+          ('Chi phí ca', 'Phân thuốc / vật tư'),
+          ('Công', 'Nhân công'),
+        ]) {
+          await tester.tap(find.descendant(
+              of: find.byType(ShiftCostStats), matching: find.text(tap)));
+          await settle(tester);
+          expect(find.byType(DetailHeader).evaluate().length, n + 1);
+          expect(find.text(title), findsNWidgets(2));
+          Navigator.of(tester.element(find.text(title).last)).pop();
+          await settle(tester);
+        }
+        await tester.tap(find.descendant(
+            of: find.byType(ShiftCostStats), matching: find.text('Tổng')));
+        await settle(tester);
+        expect(find.byType(ShiftDetail), findsNothing);
+        final p = c.read(moneyPeriodProvider);
+        expect(p.kind, MoneyPeriodKind.day);
+        expect(c.read(moneySpanProvider).from, Day.of(shift.date));
+        expect(c.read(moneySpanProvider).to, Day.of(shift.date));
+        expect(find.textContaining('Tổng kết · '), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await teardown(tester);
+      });
+    }
 
     testWidgets('điện thoại xoay ngang 800×360: hai cột nút, các trang không tràn',
         (tester) async {
@@ -753,39 +1005,30 @@ void main() {
         await teardown(tester);
       });
 
-      testWidgets('360: nút trái của thanh Kỳ chọn Tuần, Tháng, Vụ; không tràn',
+      testWidgets('360: không còn thanh Kỳ; mỗi widget chọn Tuần, Tháng, Năm, Vụ, Tất cả và nhớ lại',
           (tester) async {
         await sized(tester, const Size(360, 780));
         await pumpApp(tester);
         final c = ProviderScope.containerOf(
             tester.element(find.byType(FarmDiaryApp)));
-        for (final k in [
-          MoneyPeriodKind.season,
-          MoneyPeriodKind.week,
-          MoneyPeriodKind.month,
-        ]) {
-          await tester.tap(find.byTooltip('Chọn loại kỳ'));
+        expect(find.byTooltip('Chọn loại kỳ'), findsNothing);
+        expect(find.byIcon(Icons.chevron_left_rounded), findsNothing);
+        final pills = find.byWidgetPredicate((w) => w is OvPills && w.id == 'cost');
+        expect(c.read(ovWidgetPeriodProvider('cost')), OvPeriod.month);
+        for (final p in [OvPeriod.season, OvPeriod.week, OvPeriod.year]) {
+          await tester.tap(
+              find.descendant(of: pills, matching: find.text(p.label)));
           await settle(tester);
-          await tester.tap(find.descendant(
-              of: find.byType(CheckedPopupMenuItem<MoneyPeriodKind>),
-              matching: find.text(k.label)));
-          await settle(tester);
-          expect(c.read(ovPeriodProvider).kind, k);
+          expect(c.read(ovWidgetPeriodProvider('cost')), p);
+          expect(c.read(ovWidgetPeriodProvider('shifts')), OvPeriod.month);
           expect(tester.takeException(), isNull);
         }
-        await teardown(tester);
-      });
-
-      testWidgets('nút Kỳ có hai mũi tên lùi và tiến', (tester) async {
-        await sized(tester, const Size(412, 915));
-        await pumpApp(tester);
-        final c = ProviderScope.containerOf(
-            tester.element(find.byType(FarmDiaryApp)));
-        final before = c.read(ovSpanProvider(OvPeriod.common)).span.from;
-        await tester.tap(find.byIcon(Icons.chevron_left_rounded));
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getString('ui.overview.periods'), contains('year'));
+        await tester.tap(
+            find.descendant(of: pills, matching: find.text('Tất cả')));
         await settle(tester);
-        expect(c.read(ovSpanProvider(OvPeriod.common)).span.from.isBefore(before),
-            true);
+        expect(c.read(ovWidgetPeriodProvider('cost')), OvPeriod.all);
         await teardown(tester);
       });
     });
@@ -830,8 +1073,8 @@ void main() {
           .descendant(
               of: find.byType(OverviewPage), matching: find.byType(ShiftTile))
           .first;
-      await tester.ensureVisible(tile);
-      await settle(tester);
+      // Ca đã hiện sẵn nên không cuộn: cuộn cho ca nằm đúng mép trên rồi mở bảng
+      // gây lỗi cây semantics của Flutter (object.dart, geometry null) ở 800×600.
       await tester.tap(tile);
       await settle(tester);
       expect(find.byTooltip('Menu'), findsOneWidget);
@@ -1137,7 +1380,9 @@ void main() {
 
       Future<void> subTab(WidgetTester tester, String label) async {
         await tester.tap(find.descendant(
-            of: find.byType(PillSegmented), matching: find.text(label)));
+            of: find.byWidgetPredicate(
+                (w) => w is PillSegmented || w is FloatSegments),
+            matching: find.text(label)));
         await settle(tester);
       }
 
@@ -1158,7 +1403,7 @@ void main() {
         await tester.tap(inMoney(find.text('Theo tên')));
         await settle(tester);
 
-        await tester.tap(inMoney(find.text('Trả công')));
+        await tester.tap(find.text('Trả công').first);
         await settle(tester);
         expect(find.text('Trả tiền công'), findsOneWidget);
         final dialog = find.byType(Dialog);
@@ -1239,7 +1484,7 @@ void main() {
 
         // Tổng kết mùa đã gộp vào Tổng kết: chọn kỳ Vụ.
         await subTab(tester, 'Tổng kết');
-        await tester.tap(find.widgetWithText(ChoiceChip, 'Vụ'));
+        await tester.tap(find.descendant(of: find.byType(PeriodBar), matching: find.text('Vụ')));
         await settle(tester);
         await tester.ensureVisible(find.text('Ghi đợt'));
         await settle(tester);
@@ -1405,12 +1650,15 @@ void main() {
         expect(find.text('Aliette'), findsOneWidget);
         expect(find.text('Dây buộc'), findsNothing);
         // Lọc theo nhãn ảnh.
-        expect(find.byTooltip('Lọc theo nhãn'), findsOneWidget);
         await tester.tap(find.byTooltip('Lọc theo nhãn'));
         await settle(tester);
         await tester.tap(find.widgetWithText(ChoiceChip, 'Bao bì'));
         await settle(tester);
         expect(find.text('Aliette'), findsOneWidget);
+        await tester.tap(find.byTooltip('Nhãn: Bao bì'));
+        await settle(tester);
+        await tester.tap(find.widgetWithText(ChoiceChip, 'Mọi nhãn'));
+        await settle(tester);
         await tester.tap(find.widgetWithText(ChoiceChip, 'Tất cả'));
         await settle(tester);
         expect(find.text('Dây buộc'), findsOneWidget);
@@ -1495,12 +1743,9 @@ void main() {
         await settle(tester);
         await tester.tap(find.byTooltip('Ảnh sau'));
         await settle(tester);
-        await tester.tap(find.byTooltip('Ảnh sau'));
-        await settle(tester);
         await tester.tap(find.byTooltip('Thông tin (vuốt lên)'));
         await settle(tester);
-        expect(find.text('Ca làm'), findsWidgets);
-        expect(find.text('Phân thuốc'), findsWidgets);
+        expect(find.text('Chi phí ca'), findsWidgets);
         expect(tester.takeException(), isNull);
         await teardown(tester);
       });
@@ -1521,7 +1766,9 @@ void main() {
         expect(find.text('Tải về máy'), findsNothing);
         expect(find.byType(PhotoViewer), findsNothing);
 
-        await tester.tap(find.byTooltip('Bộ nhớ ảnh'));
+        await tester.tap(find.byTooltip('Nhãn, bộ nhớ ảnh'));
+        await settle(tester);
+        await tester.tap(find.text('Bộ nhớ ảnh'));
         await settle(tester);
         expect(find.text('Ảnh lưu trên máy'), findsOneWidget);
         expect(find.text('3 ảnh'), findsWidgets);
@@ -2327,22 +2574,97 @@ void main() {
         await teardown(tester);
       });
 
-      testWidgets('Thư viện: chip nguồn bằng nhau, chọn không đổi bề rộng; Ngày/Tuần/Tháng sát thanh điều hướng',
+      testWidgets('Xem & xếp 360: các nút xếp một hàng, cao bằng nhau kể cả nút đang chọn',
           (tester) async {
-        await sized(tester, phone);
-        await pumpApp(tester, initialPrefs: {'ui.view.tab': 2, 'ui.view.stock.kind': 2});
+        await sized(tester, const Size(360, 780));
+        await pumpApp(tester, initialPrefs: {'ui.view.tab': 2});
         await settle(tester);
-        final chip = find.widgetWithText(ChoiceChip, 'Phân thuốc');
-        final w0 = tester.getSize(chip).width;
-        final w1 = tester.getSize(find.widgetWithText(ChoiceChip, 'Vật tư')).width;
-        expect((w0 - w1).abs(), lessThan(1));
-        await tester.tap(chip);
+        await tester.tap(find.byTooltip('Xem & xếp'));
         await settle(tester);
-        expect(tester.getSize(chip).width, w0);
-        final modeY = tester.getCenter(find.text('Ngày')).dy;
-        final chipY = tester.getCenter(chip).dy;
-        expect(modeY, greaterThan(chipY)); // thanh thời gian nằm dưới, sát điều hướng
-        expect(modeY, lessThan(tester.getCenter(find.byType(PillNavBar)).dy));
+        final sheet = find.byType(BottomSheet);
+        for (final pick in [StockSort.values.last, StockSort.values.first]) {
+          await tester.tap(find.descendant(
+              of: sheet, matching: find.text(pick.label)).last);
+          await settle(tester);
+          expect(cont(tester).read(stockViewProvider).sort, pick);
+          final rects = [
+            for (final s in StockSort.values)
+              tester.getRect(find
+                  .ancestor(
+                      of: find.descendant(
+                          of: sheet, matching: find.text(s.label)),
+                      matching: find.byType(InkWell))
+                  .first),
+          ];
+          for (final r in rects) {
+            expect(r.top, closeTo(rects.first.top, 0.5));
+            expect(r.height, closeTo(rects.first.height, 0.5));
+            expect(r.right, lessThanOrEqualTo(360 - 16));
+          }
+        }
+        expect(tester.takeException(), isNull);
+        await teardown(tester);
+      });
+
+      testWidgets('Điện thoại, màn dọc 800: thanh chức năng như cũ, không có cụm nút nổi',
+          (tester) async {
+        for (final size in const [Size(360, 780), Size(800, 1280)]) {
+          await sized(tester, size);
+          await pumpApp(tester, initialPrefs: {'ui.view.tab': 2, 'ui.view.stock.kind': 2});
+          await settle(tester);
+          expect(find.byType(FloatSegments), findsNothing);
+          expect(find.byTooltip('Nhãn, bộ nhớ ảnh'), findsNothing);
+          // Nguồn ảnh: 4 nút bằng nhau, nằm trên hàng Ngày / Tuần / Tháng.
+          final chip = find.widgetWithText(ChoiceChip, 'Phân thuốc');
+          final w0 = tester.getSize(chip).width;
+          expect(tester.getSize(find.widgetWithText(ChoiceChip, 'Vật tư')).width,
+              closeTo(w0, 1));
+          await tester.tap(chip);
+          await settle(tester);
+          expect(tester.getSize(chip).width, w0);
+          expect(tester.getCenter(find.text('Ngày')).dy,
+              greaterThan(tester.getCenter(chip).dy));
+          expect(find.byTooltip('Bộ nhớ ảnh'), findsOneWidget);
+
+          goToSubTab(cont(tester).read, AppTab.inventory, InventorySub.pesticide);
+          await settle(tester);
+          expect(find.byTooltip('Tìm mặt hàng'), findsOneWidget);
+          expect(find.byType(FloatButton), findsOneWidget); // chỉ Tìm kiếm
+          expect(find.byTooltip('Xem & xếp'), findsOneWidget);
+
+          for (final tab in [AppTab.diary, AppTab.stats]) {
+            cont(tester).read(navControllerProvider).goTo(tab);
+            await settle(tester);
+            expect(find.byType(FloatSegments), findsNothing);
+            expect(find.byType(FloatButton), findsNothing);
+          }
+          expect(tester.takeException(), isNull);
+          await teardown(tester);
+        }
+      });
+
+      testWidgets('Thư viện 1280: nguồn, kỳ, xếp nổi một hàng đúng chỗ nút Tìm kiếm của Kho',
+          (tester) async {
+        await sized(tester, const Size(1280, 800));
+        await pumpApp(tester, initialPrefs: {'ui.view.tab': 2, 'ui.iconStrip': true});
+        await settle(tester);
+        final search = tester.getRect(find.byTooltip('Tìm mặt hàng'));
+        goToSubTab(cont(tester).read, AppTab.inventory, InventorySub.library);
+        await settle(tester);
+        final segs = find.byType(FloatSegments);
+        expect(segs, findsNWidgets(2));
+        expect(tester.getRect(segs.first).left, closeTo(search.left, 1));
+        for (final f in [segs.first, segs.last, find.byTooltip('Mới nhất trước')]) {
+          expect(tester.getCenter(f).dy, closeTo(search.center.dy, 1));
+        }
+        for (final k in ['Tất cả', 'Phân thuốc', 'Vật tư', 'Ca làm']) {
+          expect(find.descendant(of: segs.first, matching: find.text(k)),
+              findsOneWidget);
+        }
+        await tester.tap(find.descendant(of: segs.first, matching: find.text('Vật tư')));
+        await settle(tester);
+        expect(tester.widget<FloatSegments>(segs.first).index, 2);
+        expect(tester.takeException(), isNull);
         await teardown(tester);
       });
 
@@ -2377,29 +2699,29 @@ void main() {
         await teardown(tester);
       });
 
-      testWidgets('Thống kê: 3 tab cùng một thanh Tuần/Tháng/Vụ (không Tùy chỉnh)',
+      testWidgets('Thống kê: 3 tab cùng một thanh Ngày/Tuần/Tháng/Vụ (không Tùy chỉnh)',
           (tester) async {
         await sized(tester, phone);
         await pumpApp(tester, initialPrefs: {'ui.view.tab': 3});
         await settle(tester);
         Size? size;
         final chips = find.descendant(
-            of: find.byType(PeriodBar), matching: find.byType(ChoiceChip));
+            of: find.byType(PeriodBar), matching: find.byType(InkWell));
         for (final t in ['Việc', 'Tổng chi', 'Tổng kết']) {
           await tester.tap(find.descendant(
               of: find.byType(StatsPage), matching: find.text(t)));
           await settle(tester);
-          expect(chips, findsNWidgets(3));
+          expect(chips, findsNWidgets(4)); // Ngày / Tuần / Tháng / Vụ
           expect(find.widgetWithText(ChoiceChip, 'Tùy chỉnh'), findsNothing);
           expect(find.byTooltip('Kỳ trước'), findsNothing);
           expect(find.text('Tổng kết mùa'), findsNothing);
-          final s = tester.getSize(chips.first);
+          final s = tester.getSize(find.byType(PeriodBar));
           size ??= s;
           expect(s, size);
-          expect(tester.getSize(chips.at(1)), s);
+          expect(s.width, phone.width);
         }
         // Bấm lần 1: chuyển kỳ; kỳ giữ nguyên khi đổi tab.
-        await tester.tap(find.widgetWithText(ChoiceChip, 'Tuần'));
+        await tester.tap(find.descendant(of: find.byType(PeriodBar), matching: find.text('Tuần')));
         await settle(tester);
         expect(find.byType(AppDatePickerDialog), findsNothing);
         await tester.tap(find.descendant(
@@ -2407,7 +2729,7 @@ void main() {
         await settle(tester);
         expect(cont(tester).read(moneyPeriodProvider).kind, MoneyPeriodKind.week);
         // Bấm lần 2 (nút đang chọn "Tuần này") → chọn ngày đầu.
-        await tester.tap(find.widgetWithText(ChoiceChip, 'Tuần này'));
+        await tester.tap(find.descendant(of: find.byType(PeriodBar), matching: find.text('Tuần này')));
         await settle(tester);
         expect(find.byType(AppDatePickerDialog), findsOneWidget);
         await teardown(tester);
@@ -2423,11 +2745,11 @@ void main() {
         await drive(tester, garden.saveSeason(name: 'Vụ B', start: DateTime(2025, 6, 1)));
         await settle(tester);
         expect(find.byTooltip('Kỳ trước'), findsNothing);
-        await tester.tap(find.widgetWithText(ChoiceChip, 'Vụ'));
+        await tester.tap(find.descendant(of: find.byType(PeriodBar), matching: find.text('Vụ')));
         await settle(tester);
         expect(c.read(moneyPeriodProvider).kind, MoneyPeriodKind.season);
         await tester.tap(find.descendant(
-            of: find.byType(PeriodBar), matching: find.byType(ChoiceChip)).at(2));
+            of: find.byType(PeriodBar), matching: find.byType(InkWell)).last);
         await settle(tester);
         expect(find.text('Chọn vụ'), findsOneWidget);
         final seasons = c.read(moneySeasonsProvider);

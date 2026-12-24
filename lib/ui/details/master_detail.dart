@@ -162,10 +162,8 @@ class MasterDetail extends ConsumerWidget {
                       emptyIcon: emptyIcon,
                     )
                   : LayoutBuilder(builder: (context, box) {
-                      // Đang xem chi tiết một mục: ẩn ô phía trên (vd ca trong ngày).
-                      final topH = open != null
-                          ? 0.0
-                          : topPaneHeight.clamp(0.0, box.maxHeight * 0.55);
+                      // Danh sách phía trên luôn hiện; đang xem chi tiết thì thu bớt.
+                      final topH = topPaneHeight.clamp(0.0, box.maxHeight * (open != null ? 0.38 : 0.55));
                       return Column(children: [
                       AnimatedSize(
                         duration: const Duration(milliseconds: 220),
@@ -174,7 +172,7 @@ class MasterDetail extends ConsumerWidget {
                         child: topH <= 0 ? const SizedBox(width: double.infinity) : SizedBox(
                         height: topH,
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(0, 12, 16, 0),
+                          padding: const EdgeInsets.fromLTRB(0, 10, 16, 0),
                           child: ClippedCard(
                             margin: EdgeInsets.zero,
                             color: Theme.of(context)
@@ -243,6 +241,19 @@ class _StripHostState extends State<_StripHost> {
   }
 }
 
+/// Khung phải đang thuộc trang nào (chi tiết ẩn nút nổi khi sang trang khác).
+class DetailPaneTab extends InheritedWidget {
+  const DetailPaneTab({super.key, required this.tab, required super.child});
+
+  final AppTab tab;
+
+  static AppTab? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<DetailPaneTab>()?.tab;
+
+  @override
+  bool updateShouldNotify(DetailPaneTab old) => old.tab != tab;
+}
+
 class _DetailPane extends ConsumerWidget {
   const _DetailPane({
     required this.tab,
@@ -262,7 +273,8 @@ class _DetailPane extends ConsumerWidget {
     void close() => ref.read(openDetailsProvider.notifier).close(tab);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(0, 12, 16, 16),
+      padding: EdgeInsets.fromLTRB(
+          0, 10, 16, 18 + MediaQuery.viewPaddingOf(context).bottom),
       child: ClippedCard(
         margin: EdgeInsets.zero,
         color: GlassStyle.of(context).on ? null : scheme.surfaceContainerLow,
@@ -279,12 +291,15 @@ class _DetailPane extends ConsumerWidget {
                   final scroll = SingleChildScrollView(
                     primary: false,
                     padding: EdgeInsets.fromLTRB(20, ownClose ? 14 : 0, 20, 20),
-                    child: DetailView(
+                    child: DetailPaneTab(
+                      tab: tab,
+                      child: DetailView(
                       detail: d,
                       onClose: close,
                       // Mở mục khác (vd gộp xong → mặt hàng đích) ở cùng khung.
                       onOpen: (x) =>
                           ref.read(openDetailsProvider.notifier).open(tab, x),
+                      ),
                     ),
                   );
                   return Column(
@@ -426,13 +441,22 @@ bool isDetailSelected(BuildContext context, WidgetRef ref, DetailRef detail) {
 }
 
 /// Viền nổi bật cho ô đang mở.
-ShapeBorder? selectedCardShape(BuildContext context, bool selected) => selected
-    ? RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-            color: Theme.of(context).colorScheme.primary, width: 2),
-      )
-    : null;
+ShapeBorder? selectedCardShape(BuildContext context, bool selected) =>
+    selected ? outlinedCardShape(context) : null;
+
+/// Viền mảnh màu nhấn, bo góc đúng bằng thẻ của giao diện đang dùng (không bị
+/// khung cắt bo góc phía ngoài xén mất bốn góc).
+ShapeBorder outlinedCardShape(BuildContext context) {
+  final theme = Theme.of(context);
+  final shape = theme.cardTheme.shape;
+  return RoundedRectangleBorder(
+    borderRadius: shape is RoundedRectangleBorder
+        ? shape.borderRadius
+        : BorderRadius.circular(16),
+    side: BorderSide(
+        color: theme.colorScheme.primary.withValues(alpha: 0.85), width: 1.2),
+  );
+}
 
 /// Nội dung khung chi tiết trượt lên + hiện dần (không xuất hiện chớp nhoáng).
 Widget _slideUp(Widget child, Animation<double> animation) {

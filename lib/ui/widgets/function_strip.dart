@@ -1,22 +1,44 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'glass.dart';
 import 'pill_segmented.dart';
 import '../../core/i18n/i18n.dart';
 import '../widgets/app_popups.dart';
+import '../../state/navigation/app_tab.dart';
 
 /// Một nút icon của cột chức năng (hoặc đường ngăn cách).
 class StripAction {
-  const StripAction(this.icon, this.tip, this.onTap, {this.on = false});
+  const StripAction(this.icon, this.tip, this.onTap,
+      {this.on = false, this.color, String? label})
+      : text = null,
+        label = label ?? tip;
   const StripAction.divider()
       : icon = null,
+        text = null,
+        color = null,
         tip = '',
+        label = '',
         onTap = null,
+        on = false;
+
+  /// Nhãn chữ nhỏ (vd kỳ đang xem), tự thu vừa bề ngang cột.
+  const StripAction.text(String this.text, this.tip, this.onTap)
+      : icon = null,
+        color = null,
+        label = '',
         on = false;
 
   final IconData? icon;
   final String tip;
+
+  /// Tên ngắn dưới icon khi cột nằm trong thanh điều hướng (mặc định = [tip]).
+  final String label;
   final VoidCallback? onTap;
+  final String? text;
+
+  /// Màu riêng của nút (vd trạng thái ca); null = theo giao diện.
+  final Color? color;
   final bool on;
 }
 
@@ -35,6 +57,18 @@ class StripValue extends ValueNotifier<StripPlacement?> {
     super.dispose();
   }
 }
+
+/// Màn lớn: nút chức năng của từng trang do SideRail hiện (trang đang xem) —
+/// màn dọc: cột riêng ngay trên thanh; màn ngang: nằm trong thanh, có tên.
+final railStripsProvider = Provider<Map<AppTab, StripValue>>((ref) {
+  final m = {for (final t in AppTab.values) t: StripValue()};
+  ref.onDispose(() {
+    for (final v in m.values) {
+      v.dispose();
+    }
+  });
+  return m;
+});
 
 /// Khung Master–Detail cấp chỗ cho trang đặt cột icon ra mép ngoài.
 class StripSlot extends InheritedWidget {
@@ -90,19 +124,24 @@ class _StripPublisherState extends State<StripPublisher> {
   @override
   void didUpdateWidget(StripPublisher old) {
     super.didUpdateWidget(old);
+    // Đổi chỗ đặt (xoay ngang ↔ dọc): gỡ khỏi chỗ cũ, tránh hiện hai cột.
+    if (old.notifier != widget.notifier) _retract(old.notifier, _published);
     _publish();
   }
 
-  @override
-  void dispose() {
-    final n = widget.notifier;
-    final mine = _published;
-    _published = null;
+  void _retract(StripValue n, Widget? mine) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!n.dead && n.value != null && identical(n.value!.strip, mine)) {
         n.value = null;
       }
     });
+  }
+
+  @override
+  void dispose() {
+    final mine = _published;
+    _published = null;
+    _retract(widget.notifier, mine);
     super.dispose();
   }
 
@@ -121,7 +160,11 @@ class FunctionStrip extends StatelessWidget {
     this.barActions,
     this.filterActions,
     this.onLeft = true,
+    this.inRail = false,
   });
+
+  /// Nằm trong cột thanh điều hướng (màn dọc): rộng bằng thanh, không lề.
+  final bool inRail;
 
   /// Nếu có: thay cho nút mở popup / dạng PillSegmented, các nút hiện thẳng.
   final List<StripAction>? barActions;
@@ -131,6 +174,15 @@ class FunctionStrip extends StatelessWidget {
   final bool onLeft;
   final Widget? bar;
   final Widget? filter;
+
+  /// Các nút theo thứ tự hiện trong thanh điều hướng (màn ngang).
+  List<StripAction> get railItems => [
+        ...?barActions,
+        if ((barActions ?? const []).isNotEmpty &&
+            (filterActions ?? const []).isNotEmpty)
+          const StripAction.divider(),
+        ...?filterActions,
+      ];
 
   static IconData iconFor(String label) =>
       {
@@ -183,7 +235,8 @@ class FunctionStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    Widget btn(IconData icon, String tip, VoidCallback onTap, {bool on = false}) =>
+    Widget btn(IconData icon, String tip, VoidCallback? onTap,
+            {bool on = false, Color? color}) =>
         IconButton(
           tooltip: tip,
           visualDensity: VisualDensity.compact,
@@ -191,18 +244,51 @@ class FunctionStrip extends StatelessWidget {
           padding: EdgeInsets.zero,
           iconSize: 20,
           isSelected: on,
-          style: on
+          style: color != null
               ? IconButton.styleFrom(
-                  backgroundColor: scheme.primaryContainer,
-                  foregroundColor: scheme.onPrimaryContainer)
-              : null,
+                  backgroundColor: on ? color.withValues(alpha: 0.24) : null,
+                  foregroundColor: color)
+              : on
+                  ? IconButton.styleFrom(
+                      backgroundColor: scheme.primaryContainer,
+                      foregroundColor: scheme.onPrimaryContainer)
+                  : null,
           onPressed: onTap,
           icon: Icon(icon),
         );
 
-    Widget act(StripAction a) => a.icon == null
+    Widget act(StripAction a) => a.text != null
+        ? Tooltip(
+            message: a.tip,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: a.onTap,
+              child: SizedBox(
+                width: 40,
+                height: 40,
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    // Nhãn dài (tên vụ) xuống dòng thay vì thu quá nhỏ.
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 52),
+                      child: Text(a.text!,
+                          maxLines: 3,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            fontSize: 12,
+                            height: 1.25,
+                            fontWeight: FontWeight.w800,
+                            color: scheme.onSurface)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          )
+        : a.icon == null
         ? const SizedBox(width: 28, child: Divider(height: 14, thickness: 1))
-        : btn(a.icon!, a.tip, a.onTap ?? () {}, on: a.on);
+        : btn(a.icon!, a.tip, a.onTap, on: a.on, color: a.color);
     final b = bar;
     final cluster1 = <Widget>[
       if (barActions != null)
@@ -224,7 +310,9 @@ class FunctionStrip extends StatelessWidget {
             () => _show(context, 'Bộ lọc / thời gian'.tr, filter!)),
     ];
     return Padding(
-      padding: onLeft
+      padding: inRail
+          ? EdgeInsets.zero
+          : onLeft
           ? const EdgeInsets.fromLTRB(4, 12, 0, 12)
           : const EdgeInsets.fromLTRB(0, 12, 4, 12),
       child: GlassPill(
@@ -238,7 +326,9 @@ class FunctionStrip extends StatelessWidget {
           child: SingleChildScrollView(
             primary: false,
             padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 3),
-            child: Column(
+            child: SizedBox(
+              width: inRail ? double.infinity : null,
+              child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 ...cluster1,
@@ -247,6 +337,7 @@ class FunctionStrip extends StatelessWidget {
                       width: 28, child: Divider(height: 14, thickness: 1)),
                 ...cluster2,
               ],
+            ),
             ),
           ),
         ),
