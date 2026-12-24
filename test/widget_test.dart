@@ -17,6 +17,7 @@ import 'package:farm_diary/data/repositories/recipe_repository.dart';
 import 'package:farm_diary/data/repositories/shift_repository.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:farm_diary/ui/widgets/pill_segmented.dart';
+import 'package:farm_diary/ui/widgets/app_date_picker.dart';
 import 'package:farm_diary/domain/models/shift.dart';
 import 'package:farm_diary/domain/models/farm_enums.dart';
 import 'package:farm_diary/state/data_providers.dart';
@@ -1578,6 +1579,7 @@ void main() {
         expect(find.text('Màu giao diện'), findsOneWidget);
         // Chọn Tùy chỉnh → hiện 5 vai trò màu để chỉnh.
         await tester.ensureVisible(find.byTooltip('Tùy chỉnh'));
+        await settle(tester);
         await tester.tap(find.byTooltip('Tùy chỉnh'));
         await settle(tester);
         expect(find.text('Phân cách'), findsOneWidget);
@@ -2275,15 +2277,15 @@ void main() {
         await tester.tap(week);
         await settle(tester);
         // Đang ở Tuần thì lần bấm này mở chọn ngày đầu → đóng lại.
-        if (find.byType(DatePickerDialog).evaluate().isNotEmpty) {
+        if (find.byType(AppDatePickerDialog).evaluate().isNotEmpty) {
           await tester.tapAt(const Offset(5, 5));
           await settle(tester);
         }
-        expect(find.byType(DatePickerDialog), findsNothing);
+        expect(find.byType(AppDatePickerDialog), findsNothing);
         // Bấm lại Tuần (đang chọn) → hộp chọn ngày đầu.
         await tester.tap(week);
         await settle(tester);
-        expect(find.byType(DatePickerDialog), findsOneWidget);
+        expect(find.byType(AppDatePickerDialog), findsOneWidget);
         await tester.tapAt(const Offset(5, 5));
         await settle(tester);
         expect(find.textContaining('đã làm'), findsWidgets);
@@ -2321,7 +2323,7 @@ void main() {
         // Bấm lần 1: chuyển kỳ; kỳ giữ nguyên khi đổi tab.
         await tester.tap(find.widgetWithText(ChoiceChip, 'Tuần'));
         await settle(tester);
-        expect(find.byType(DatePickerDialog), findsNothing);
+        expect(find.byType(AppDatePickerDialog), findsNothing);
         await tester.tap(find.descendant(
             of: find.byType(StatsPage), matching: find.text('Việc')));
         await settle(tester);
@@ -2329,7 +2331,7 @@ void main() {
         // Bấm lần 2 (nút đang chọn "Tuần này") → chọn ngày đầu.
         await tester.tap(find.widgetWithText(ChoiceChip, 'Tuần này'));
         await settle(tester);
-        expect(find.byType(DatePickerDialog), findsOneWidget);
+        expect(find.byType(AppDatePickerDialog), findsOneWidget);
         await teardown(tester);
       });
 

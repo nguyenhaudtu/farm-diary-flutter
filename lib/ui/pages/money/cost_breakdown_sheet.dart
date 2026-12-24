@@ -13,13 +13,15 @@ import '../../../state/navigation/detail_state.dart';
 import '../../details/master_detail.dart';
 import '../../forms/money_forms.dart';
 import '../../widgets/seg_label.dart';
+import '../../widgets/app_popups.dart';
+import '../../widgets/glass.dart';
 
 /// Loại ô bấm ở Thống kê › Tổng chi / Tổng kết. [all]: cả 4 nhóm chi.
 enum CostBreakdownKind { material, labor, other, all }
 
 /// Bảng trượt lên: danh sách chi tiết của một nhóm chi phí, gom theo cụm.
 Future<void> showCostBreakdown(BuildContext context, CostBreakdownKind kind) {
-  return showModalBottomSheet<void>(
+  return showAppSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
@@ -423,9 +425,8 @@ class _ClusterCard extends StatelessWidget {
     final c = cluster;
     final pct = total == 0 ? 0 : (c.amount * 100 / total).round();
     final muted = theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
-    return Card(
+    return ClippedCard(
       margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

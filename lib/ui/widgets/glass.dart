@@ -1,10 +1,9 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../state/settings/app_settings.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/glass_style.dart';
 
 /// Nền fade nhẹ cho các thanh nổi (thanh chức năng, thanh lọc, ô tìm kiếm Cài
 /// đặt): trong suốt ở trên, đậm dần xuống dưới theo màu nền giao diện Sáng / Tối.
@@ -36,52 +35,280 @@ class GlassBar extends StatelessWidget {
   }
 }
 
-/// Viên thuốc kính cùng kiểu thanh điều hướng 4 tab: viền màu giao diện, tỏa
-/// nhẹ, blur / độ trong suốt theo Cài đặt › Điều hướng. Dùng cho thanh tìm
-/// kiếm và nút Home ở Cài đặt.
-class NavPillSurface extends ConsumerWidget {
+/// Viên thuốc nổi dùng chung cho thanh điều hướng, cụm dọc, ô tìm kiếm, thanh Kỳ.
+/// Kính: viền bắt sáng, bóng đổ, quầng sáng; Phẳng: như bản cũ.
+class GlassPill extends StatelessWidget {
+  const GlassPill({super.key, required this.child, this.glow = 22});
+
+  final Widget child;
+
+  /// Độ tỏa quầng sáng (kiểu Phẳng).
+  final double glow;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final g = GlassStyle.of(context);
+    final sigma = g.navSigma;
+    final color = scheme.surfaceContainer.withValues(alpha: g.navAlpha);
+    const stadium = StadiumBorder();
+    Widget body = Material(
+      color: color,
+      shape: g.on
+          ? stadium
+          : StadiumBorder(
+              side: BorderSide(
+                  color: scheme.primary.withValues(alpha: 0.55), width: 1.3)),
+      clipBehavior: Clip.antiAlias,
+      child: child,
+    );
+    if (sigma >= 0.5) {
+      body = ClipPath(
+        clipper: const ShapeBorderClipper(shape: stadium),
+        child: BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+          child: body,
+        ),
+      );
+    }
+    if (g.on) {
+      return CustomPaint(
+        foregroundPainter: _BorderPainter(GlassBorder(
+          borderRadius: BorderRadius.circular(99),
+          dark: scheme.brightness == Brightness.dark,
+          accent: scheme.primary,
+          light: g.light,
+          halo: 0.40 * g.light,
+        )),
+        child: body,
+      );
+    }
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        shape: stadium,
+        shadows: [
+          BoxShadow(
+            color: scheme.primary.withValues(alpha: 0.28),
+            blurRadius: glow,
+            spreadRadius: 1,
+          ),
+        ],
+      ),
+      child: body,
+    );
+  }
+}
+
+class _BorderPainter extends CustomPainter {
+  const _BorderPainter(this.border);
+  final GlassBorder border;
+
+  @override
+  void paint(Canvas canvas, Size size) =>
+      border.paint(canvas, Offset.zero & size, textDirection: TextDirection.ltr);
+
+  @override
+  bool shouldRepaint(_BorderPainter o) => o.border != border;
+}
+
+/// [GlassPill] có chiều cao cố định (thanh tìm kiếm, nút Home ở Cài đặt).
+class NavPillSurface extends StatelessWidget {
   const NavPillSurface({super.key, required this.child, this.height = 52});
 
   final Widget child;
   final double height;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) =>
+      GlassPill(child: SizedBox(height: height, child: child));
+}
+
+/// Khối kính nổi (widget Tổng quan, lịch chọn ngày): mặt kính chuyển màu, vạch
+/// sáng màu nhấn ở giữa cạnh trên tỏa xuống, viền bắt sáng và bóng đổ.
+class GlassPanel extends StatelessWidget {
+  const GlassPanel({
+    super.key,
+    required this.child,
+    this.radius = 26,
+    this.popup = false,
+    this.lamp = true,
+    this.flatColor,
+  });
+
+  final Widget child;
+  final double radius;
+
+  /// Nằm trong popup: mặt kính đặc hơn để đọc chữ.
+  final bool popup;
+
+  /// Vạch sáng ở cạnh trên.
+  final bool lamp;
+
+  /// Màu mặt khối ở giao diện Phẳng.
+  final Color? flatColor;
+
+  @override
+  Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final blur = ref.watch(appSettingsProvider.select((s) => s.blur));
-    final sigma = ref.watch(appSettingsProvider.select((s) => s.navBlur));
-    final opacity = ref.watch(appSettingsProvider.select((s) => s.navOpacity));
-    final bar = Material(
-      color: blur
-          ? scheme.surfaceContainer.withValues(alpha: opacity)
-          : scheme.surfaceContainer,
-      shape: StadiumBorder(
-          side: BorderSide(
-              color: scheme.primary.withValues(alpha: 0.55), width: 1.3)),
-      clipBehavior: Clip.antiAlias,
-      child: SizedBox(height: height, child: child),
-    );
-    final Widget body = (!blur || sigma < 0.5)
-        ? bar
-        : ClipPath(
-            clipper: const ShapeBorderClipper(shape: StadiumBorder()),
-            child: BackdropFilter(
-              filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-              child: bar,
-            ),
-          );
-    return DecoratedBox(
-      decoration: ShapeDecoration(
-        shape: const StadiumBorder(),
-        shadows: [
-          BoxShadow(
-            color: scheme.primary.withValues(alpha: 0.28),
-            blurRadius: 22,
-            spreadRadius: 1,
-          ),
-        ],
+    final g = GlassStyle.of(context);
+    final br = BorderRadius.circular(radius);
+    if (!g.on) {
+      return Material(
+        color: flatColor ?? scheme.surfaceContainerLow,
+        shape: RoundedRectangleBorder(
+          borderRadius: br,
+          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: child,
+      );
+    }
+    final dark = scheme.brightness == Brightness.dark;
+    return CustomPaint(
+      painter: _PanelPainter(
+        border: GlassBorder(
+          borderRadius: br,
+          dark: dark,
+          accent: scheme.primary,
+          light: g.light,
+        ),
+        fill: AppTheme.glassFill(scheme, popup ? g.popupAlpha : g.cardAlpha),
+        lamp: lamp ? g.light : 0,
       ),
-      child: body,
+      child: ClipRRect(
+        borderRadius: br,
+        child: Material(type: MaterialType.transparency, child: child),
+      ),
+    );
+  }
+}
+
+class _PanelPainter extends CustomPainter {
+  const _PanelPainter(
+      {required this.border, required this.fill, required this.lamp});
+
+  final GlassBorder border;
+  final Color fill;
+  final double lamp;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final rr =
+        border.borderRadius.resolve(TextDirection.ltr).toRRect(rect);
+    final accent = border.accent;
+    canvas.save();
+    canvas.clipRRect(rr);
+    // Mặt kính: trên sáng hơn, dưới sẫm hơn một chút.
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color.lerp(fill, Colors.white.withValues(alpha: fill.a),
+                border.dark ? 0.07 : 0.5)!,
+            fill,
+          ],
+        ).createShader(rect),
+    );
+    if (lamp > 0) {
+      final gw = size.width * 0.95;
+      final gh = (size.height * 0.62).clamp(40.0, 150.0);
+      final glow =
+          Rect.fromCenter(center: Offset(size.width / 2, 0), width: gw, height: gh * 2);
+      canvas.drawOval(
+        glow,
+        Paint()
+          ..shader = RadialGradient(colors: [
+            accent.withValues(alpha: (border.dark ? 0.55 : 0.38) * lamp),
+            accent.withValues(alpha: (border.dark ? 0.18 : 0.12) * lamp),
+            accent.withValues(alpha: 0),
+          ], stops: const [0, 0.5, 1])
+              .createShader(glow),
+      );
+    }
+    canvas.restore();
+    border.paint(canvas, rect, textDirection: TextDirection.ltr);
+    if (lamp > 0) {
+      final bw = (size.width * 0.35).clamp(36.0, 150.0);
+      canvas.drawRRect(
+        RRect.fromRectAndCorners(
+          Rect.fromLTWH((size.width - bw) / 2, 0, bw, 3),
+          bottomLeft: const Radius.circular(3),
+          bottomRight: const Radius.circular(3),
+        ),
+        Paint()..color = accent.withValues(alpha: (0.45 + 0.55 * lamp)),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PanelPainter o) =>
+      o.border != border || o.fill != fill || o.lamp != lamp;
+}
+
+/// Thẻ có nội dung cắt theo góc bo. `Card(clipBehavior: …)` cắt luôn bóng đổ của
+/// viền kính nên ở đây chỉ cắt phần con.
+class ClippedCard extends StatelessWidget {
+  const ClippedCard({super.key, required this.child, this.color, this.margin});
+
+  final Widget child;
+  final Color? color;
+  final EdgeInsetsGeometry? margin;
+
+  @override
+  Widget build(BuildContext context) => Card(
+        color: color,
+        margin: margin,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(
+              GlassStyle.of(context).on ? AppTheme.glassRadius : AppTheme.radius),
+          child: Material(type: MaterialType.transparency, child: child),
+        ),
+      );
+}
+
+/// Khung popup lớn (cửa sổ công cụ): kính làm mờ nội dung phía sau.
+class GlassPopupFrame extends StatelessWidget {
+  const GlassPopupFrame({super.key, required this.child, this.radius = 24});
+
+  final Widget child;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final g = GlassStyle.of(context);
+    final br = BorderRadius.circular(radius);
+    if (!g.on) {
+      return Material(
+        elevation: 12,
+        borderRadius: br,
+        clipBehavior: Clip.antiAlias,
+        color: scheme.surface,
+        child: child,
+      );
+    }
+    return CustomPaint(
+      foregroundPainter: _BorderPainter(GlassBorder(
+        borderRadius: br,
+        dark: scheme.brightness == Brightness.dark,
+        accent: scheme.primary,
+        light: g.light,
+      )),
+      child: ClipRRect(
+        borderRadius: br,
+        child: BackdropFilter(
+          enabled: g.sigma >= 0.5,
+          filter: ui.ImageFilter.blur(sigmaX: g.sigma, sigmaY: g.sigma),
+          child: Material(
+            color: g.backdrop.withValues(alpha: g.popupAlpha),
+            child: child,
+          ),
+        ),
+      ),
     );
   }
 }

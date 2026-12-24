@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../../core/theme/glass_style.dart';
 
 import '../../../core/format/vn_format.dart';
 import '../../../core/i18n/i18n.dart';
@@ -16,6 +17,8 @@ import '../../../state/settings/app_settings.dart';
 import '../../../state/memory_data.dart';
 import '../../widgets/common.dart';
 import '../../widgets/shift_tile.dart';
+import '../../widgets/app_date_picker.dart';
+import '../../widgets/glass.dart';
 
 /// Ngày cách [months] tháng về trước, giữ nguyên ngày trong tháng (cắt về cuối
 /// tháng nếu tháng đó ngắn hơn, vd 31/3 → 28/2).
@@ -54,7 +57,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
 
   Future<void> _pickBase() async {
     final now = Day.of(DateTime.now());
-    final d = await showDatePicker(
+    final d = await showAppDatePicker(
       context: context,
       initialDate: _base.isAfter(now) ? now : _base,
       firstDate: DateTime(2015),
@@ -358,7 +361,7 @@ class _DayCard extends ConsumerWidget {
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
-      color: scheme.surfaceContainerLow,
+      color: GlassStyle.of(context).on ? null : scheme.surfaceContainerLow,
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -507,9 +510,8 @@ class _RecentTile extends StatelessWidget {
       '{0} lần/30 ngày'.trf([work.count30]),
       if (work.countSeason != null) '{0} lần trong vụ'.trf([work.countSeason]),
     ].join(' · ');
-    return Card(
+    return ClippedCard(
       margin: const EdgeInsets.only(bottom: 8),
-      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

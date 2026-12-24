@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'pill_segmented.dart';
 import '../../core/i18n/i18n.dart';
+import '../widgets/app_popups.dart';
 
 /// Một nút icon của cột chức năng (hoặc đường ngăn cách).
 class StripAction {
@@ -147,7 +148,7 @@ class FunctionStrip extends StatelessWidget {
       Icons.label_outline_rounded;
 
   void _show(BuildContext context, String title, Widget w) {
-    showDialog<void>(
+    showAppDialog<void>(
       context: context,
       builder: (ctx) => Dialog(
         insetPadding: const EdgeInsets.all(16),

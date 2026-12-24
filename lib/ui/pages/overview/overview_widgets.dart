@@ -27,6 +27,7 @@ import '../../../state/today_data.dart';
 import '../../../state/weather_state.dart';
 import '../../widgets/shift_tile.dart';
 import 'overview_kit.dart';
+import '../../widgets/app_date_picker.dart';
 
 /// Tên và biểu tượng của từng widget (dùng cho danh sách "Thêm widget").
 const ovMeta = <String, (String, IconData)>{
@@ -1456,10 +1457,8 @@ class _TodayW extends ConsumerWidget {
                                 width: 26,
                                 height: 26,
                                 alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: isToday ? scheme.primary : null,
-                                ),
+                                decoration:
+                                    isToday ? selectedDayDecoration(scheme) : null,
                                 child: Stack(
                                   alignment: Alignment.center,
                                   children: [

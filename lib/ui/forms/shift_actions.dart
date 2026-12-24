@@ -11,6 +11,8 @@ import '../../state/settings/app_settings.dart';
 import 'form_kit.dart';
 import 'shift_form.dart';
 import '../../core/i18n/i18n.dart';
+import '../widgets/app_popups.dart';
+import '../widgets/app_date_picker.dart';
 
 /// Thêm ca (form) rồi báo kết quả. Trả về id ca (đầu chuỗi) hoặc null.
 Future<String?> addShift(
@@ -81,7 +83,7 @@ Future<String?> remindShiftFlow(BuildContext context, WidgetRef ref) async {
   if (src == null || !context.mounted) return null;
   final now = DateTime.now();
   final today = DateTime(now.year, now.month, now.day);
-  final picked = await showDatePicker(
+  final picked = await showAppDatePicker(
     context: context,
     helpText: 'Chọn ngày nhắc lại'.tr,
     initialDate: today.add(const Duration(days: 1)),
@@ -132,7 +134,7 @@ Future<void> saveShiftTemplate(
 }) async {
   final messenger = ScaffoldMessenger.of(context);
   final repo = ref.read(shiftRepositoryProvider);
-  final name = await showDialog<String>(
+  final name = await showAppDialog<String>(
     context: context,
     builder: (ctx) => _TemplateNameDialog(
       initial: currentName ?? suggestedName,

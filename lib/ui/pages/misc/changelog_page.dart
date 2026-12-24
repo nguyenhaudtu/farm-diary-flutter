@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/services/changelog.dart';
 import '../../../core/i18n/i18n.dart';
+import '../../widgets/app_popups.dart';
 
 /// Nhật ký thay đổi đóng gói trong app (`assets/changelog.md`).
 final changelogProvider = FutureProvider<List<ChangelogEntry>>((ref) async {
@@ -79,7 +80,7 @@ Future<void> showChangelogPopup(
   int? currentBuild,
 }) {
   final size = MediaQuery.sizeOf(context);
-  return showDialog<void>(
+  return showAppDialog<void>(
     context: context,
     builder: (_) => Dialog(
       insetPadding: const EdgeInsets.all(16),

@@ -23,6 +23,8 @@ import '../shell/route_depth.dart';
 import '../widgets/common.dart';
 import 'detail_parts.dart';
 import '../../core/i18n/i18n.dart';
+import '../widgets/app_popups.dart';
+import '../widgets/app_date_picker.dart';
 
 /// Chi tiết ca. Đổi trạng thái / kiểu dùng phân thuốc / số lượng chỉ là bản
 /// nháp: bấm **Lưu** mới ghi và vẫn ở lại trang; **Đóng**
@@ -395,7 +397,7 @@ class _ShiftDetailState extends ConsumerState<ShiftDetail> {
       case 'recipe':
         final recipeId = row?.recipeId;
         if (recipeId != null) {
-          await showModalBottomSheet<void>(
+          await showAppSheet<void>(
             context: context,
             isScrollControlled: true,
             showDragHandle: true,
@@ -427,7 +429,7 @@ class _ShiftDetailState extends ConsumerState<ShiftDetail> {
         await editShift(context, ref, shift.id);
       case 'delete':
         final messenger = ScaffoldMessenger.of(context);
-        final ok = await showDialog<bool>(
+        final ok = await showAppDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
             title: Text('Xóa ca này?'.tr),
@@ -472,7 +474,7 @@ class _ShiftDetailState extends ConsumerState<ShiftDetail> {
     final messenger = ScaffoldMessenger.of(context);
     final repo = ref.read(shiftRepositoryProvider);
     final from = Day.add(Day.of(shift.date), 1);
-    final picked = await showDatePicker(
+    final picked = await showAppDatePicker(
       context: context,
       helpText: 'Làm tiếp vào ngày'.tr,
       initialDate: from,

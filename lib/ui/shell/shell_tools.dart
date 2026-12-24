@@ -11,6 +11,9 @@ import '../pages/misc/recipes_page.dart';
 import '../pages/misc/remind_page.dart';
 import '../pages/settings/settings_page.dart';
 import '../../core/i18n/i18n.dart';
+import '../widgets/app_popups.dart';
+import '../widgets/app_backdrop.dart';
+import '../widgets/glass.dart';
 
 /// Công cụ trên Header (điện thoại) / cột trái (màn rộng).
 /// Cẩm nang và Công thức mặc định ẩn (bật ở Cài đặt › Vườn).
@@ -56,7 +59,7 @@ void runShellTool(BuildContext context, WidgetRef ref, ShellTool tool) {
 
 /// Mở trang của công cụ thành một trang riêng (từ Cài đặt › Vườn).
 void openToolPage(BuildContext context, ShellTool tool) => Navigator.of(context)
-    .push(MaterialPageRoute<void>(builder: (_) => _toolPage(tool)));
+    .push(MaterialPageRoute<void>(builder: (_) => AppBackdrop(child: _toolPage(tool))));
 
 Widget _toolPage(ShellTool t) => switch (t) {
       ShellTool.remind => const RemindPage(),
@@ -172,11 +175,8 @@ class _ToolsRoute extends ConsumerWidget {
                 constraints: BoxConstraints(
                     maxWidth: 1180,
                     maxHeight: (size.height - topPad - botPad).clamp(120.0, 4000.0)),
-                child: Material(
-                  elevation: 12,
-                  borderRadius: BorderRadius.circular(dual ? 18 : 24),
-                  clipBehavior: Clip.antiAlias,
-                  color: Theme.of(context).colorScheme.surface,
+                child: GlassPopupFrame(
+                  radius: dual ? 18 : 24,
                   child: _ToolsPopup(
                     tools: tools,
                     initial: initial,
@@ -196,7 +196,7 @@ class _ToolsRoute extends ConsumerWidget {
 /// Giữ lâu một nút → hộp thoại kéo thả đổi vị trí các nút.
 Future<void> showToolOrderDialog(BuildContext context, WidgetRef ref) {
   HapticFeedback.mediumImpact();
-  return showDialog<void>(
+  return showAppDialog<void>(
     context: context,
     builder: (ctx) => _ToolOrderDialog(
       initial: ref.read(orderedToolsProvider),

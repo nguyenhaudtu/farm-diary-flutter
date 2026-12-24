@@ -12,11 +12,12 @@ import '../../../state/navigation/detail_state.dart';
 import '../../details/detail_parts.dart';
 import '../../widgets/common.dart';
 import '../../../core/i18n/i18n.dart';
+import '../../widgets/app_popups.dart';
 
 /// Bảng thông tin của ảnh (vuốt lên trên ảnh): mặt hàng hoặc ca chứa ảnh, kèm
 /// phân thuốc / vật tư và công của ca.
 Future<void> showPhotoInfo(BuildContext context, Photo photo) {
-  return showModalBottomSheet<void>(
+  return showAppSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,

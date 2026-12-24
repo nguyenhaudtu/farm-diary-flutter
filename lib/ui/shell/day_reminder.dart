@@ -15,6 +15,7 @@ import '../../state/settings/app_settings.dart';
 import '../forms/form_kit.dart';
 import '../widgets/common.dart';
 import '../../core/i18n/i18n.dart';
+import '../widgets/app_popups.dart';
 
 /// Bật / tắt nhắc ca 22:00 trong app (test tắt để không mở bảng bất ngờ).
 final dayReminderEnabledProvider = Provider<bool>((ref) => true);
@@ -104,7 +105,7 @@ class _DayReminderHostState extends ConsumerState<DayReminderHost>
 
 /// Bảng cập nhật nhanh trạng thái các ca trong ngày hôm nay.
 Future<void> showDayReminder(BuildContext context) =>
-    showModalBottomSheet<void>(
+    showAppSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,

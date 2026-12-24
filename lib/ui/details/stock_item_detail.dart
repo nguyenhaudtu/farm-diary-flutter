@@ -14,6 +14,7 @@ import '../widgets/common.dart';
 import 'detail_parts.dart';
 import 'item_images.dart';
 import '../../core/i18n/i18n.dart';
+import '../widgets/app_popups.dart';
 
 /// Chi tiết mặt hàng kho: Nhập / Xuất / Kiểm kê, menu Sửa / Gộp / Xóa,
 /// thông tin, ảnh, lịch sử phiếu.
@@ -175,7 +176,7 @@ class StockItemDetail extends ConsumerWidget {
   Future<void> _deleteMove(
       BuildContext context, WidgetRef ref, StockMoveView m) async {
     final messenger = ScaffoldMessenger.of(context);
-    final ok = await showDialog<bool>(
+    final ok = await showAppDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Xóa phiếu {0}?'.trf([m.type.label.toLowerCase()])),

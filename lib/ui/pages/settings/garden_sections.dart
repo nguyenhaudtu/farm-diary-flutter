@@ -17,6 +17,7 @@ import '../../forms/csv_export_dialog.dart';
 import '../../forms/form_kit.dart';
 import 'garden_forms.dart';
 import '../../../core/i18n/i18n.dart';
+import '../../widgets/app_popups.dart';
 
 Widget _sub(BuildContext context, String text) => Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -255,7 +256,7 @@ class _TreesSectionState extends ConsumerState<TreesSection> {
     final c = TextEditingController(text: '$current');
     final messenger = ScaffoldMessenger.of(context);
     final repo = ref.read(gardenRepositoryProvider);
-    final ok = await showDialog<bool>(
+    final ok = await showAppDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Tuổi cây kinh doanh'.tr),
@@ -620,7 +621,7 @@ class _ItemGroupsSectionState extends ConsumerState<ItemGroupsSection> {
 
   Future<void> _rename(ItemGroupInfo g) async {
     final ctl = TextEditingController(text: g.name);
-    final ok = await showDialog<bool>(
+    final ok = await showAppDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Sửa tên nhóm'.tr),
@@ -664,7 +665,7 @@ class _ItemGroupsSectionState extends ConsumerState<ItemGroupsSection> {
   }
 
   Future<void> _delete(ItemGroupInfo g) async {
-    final ok = await showDialog<bool>(
+    final ok = await showAppDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Xóa nhóm "{0}"?'.trf([g.name])),

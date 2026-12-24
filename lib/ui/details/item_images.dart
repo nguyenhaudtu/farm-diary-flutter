@@ -12,6 +12,7 @@ import '../../state/image_tags.dart';
 import '../forms/form_kit.dart';
 import 'detail_parts.dart';
 import '../../core/i18n/i18n.dart';
+import '../widgets/app_popups.dart';
 
 /// Ảnh của mặt hàng: dải ảnh nhỏ + Thêm ảnh (chụp / chọn nhiều).
 class ItemImagesSection extends ConsumerWidget {
@@ -176,7 +177,7 @@ Future<void> addItemImages(
   final canCamera = picker.supportsImageSource(ImageSource.camera);
   final source = !canCamera
       ? ImageSource.gallery
-      : await showModalBottomSheet<ImageSource>(
+      : await showAppSheet<ImageSource>(
           context: context,
           showDragHandle: true,
           builder: (ctx) => SafeArea(
@@ -248,7 +249,7 @@ Future<List<PendingImage>> pickPendingImages(
 
   final progress = ValueNotifier<int>(0);
   final nav = Navigator.of(context, rootNavigator: true);
-  showDialog<void>(
+  showAppDialog<void>(
     context: context,
     barrierDismissible: false,
     builder: (ctx) => AlertDialog(
@@ -316,7 +317,7 @@ class _LabelImagesFormState extends ConsumerState<LabelImagesForm> {
 
   Future<void> _rename(int i, String current) async {
     final c = TextEditingController(text: current);
-    final name = await showDialog<String>(
+    final name = await showAppDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Tên file'.tr),
@@ -436,7 +437,7 @@ Future<void> showItemImage(
   required ItemImage image,
   required List<ItemImage> all,
 }) {
-  return showDialog<void>(
+  return showAppDialog<void>(
     context: context,
     builder: (_) => _ImageViewer(itemId: itemId, image: image, all: all),
   );

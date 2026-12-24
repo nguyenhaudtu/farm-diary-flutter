@@ -35,6 +35,7 @@ import '../../widgets/shift_tile.dart';
 import 'today_stat_tiles.dart';
 import 'today_tiny_tiles.dart';
 import '../../../core/i18n/i18n.dart';
+import '../../widgets/app_popups.dart';
 
 /// Bố cục ô mặc định của Hôm nay (rộng × cao theo ô lưới).
 const todayLayout = DashPageSpec('today', [
@@ -344,7 +345,7 @@ class TodayPage extends ConsumerWidget {
 
   /// "Xem thêm": toàn bộ ca dự kiến (kể cả trùng tên).
   void _showAllUpcoming(BuildContext context, List<Shift> all) {
-    showModalBottomSheet<void>(
+    showAppSheet<void>(
       context: context,
       showDragHandle: true,
       useSafeArea: true,

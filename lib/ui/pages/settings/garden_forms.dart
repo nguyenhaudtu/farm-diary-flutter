@@ -8,6 +8,8 @@ import '../../../state/db_providers.dart';
 import '../../../domain/services/plot_rows.dart';
 import '../../forms/form_kit.dart';
 import '../../../core/i18n/i18n.dart';
+import '../../widgets/app_popups.dart';
+import '../../widgets/app_date_picker.dart';
 
 /// Ô chọn ngày có thể để trống (kèm nút xóa ngày).
 class OptionalDateField extends StatelessWidget {
@@ -28,7 +30,7 @@ class OptionalDateField extends StatelessWidget {
     return InkWell(
       borderRadius: BorderRadius.circular(12),
       onTap: () async {
-        final picked = await showDatePicker(
+        final picked = await showAppDatePicker(
           context: context,
           initialDate: value ?? DateTime.now(),
           firstDate: DateTime(2015),
@@ -544,7 +546,7 @@ class _PlotRowsEditorState extends State<PlotRowsEditor> {
     final r = widget.rows[i];
     final count = TextEditingController(text: '${r.count}');
     final year = TextEditingController(text: r.year?.toString() ?? '');
-    final res = await showDialog<PlotRowSpec>(
+    final res = await showAppDialog<PlotRowSpec>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Hàng {0}'.trf([i + 1])),

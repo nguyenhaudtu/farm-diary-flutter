@@ -7,6 +7,8 @@ import '../../../domain/services/money_rules.dart';
 import '../../../state/money_period.dart';
 import '../../widgets/function_strip.dart' show StripAction;
 import '../../../core/i18n/i18n.dart';
+import '../../widgets/app_popups.dart';
+import '../../widgets/app_date_picker.dart';
 
 /// Thanh chọn kỳ dùng chung Tiền · Thống kê · Nhật ký › Ca làm: một hàng
 /// Tuần / Tháng / Vụ (3 nút bằng nhau). Bấm lần đầu: chuyển sang kỳ đó; bấm
@@ -121,7 +123,7 @@ Future<void> tapPeriod(BuildContext context, WidgetRef ref, MoneyPeriodKind k,
 Future<DateTime?> pickPeriodStart(
     BuildContext context, MoneyPeriodKind k, DateTime initial) {
   final now = DateTime.now();
-  return showDatePicker(
+  return showAppDatePicker(
     context: context,
     initialDate: initial,
     firstDate: DateTime(2015),
@@ -141,7 +143,7 @@ Future<int?> pickSeasonSheet(
         content: Text('Chưa có vụ nào. Thêm vụ ở Cài đặt › Vườn.'.tr)));
     return Future.value();
   }
-  return showModalBottomSheet<int>(
+  return showAppSheet<int>(
     context: context,
     showDragHandle: true,
     useSafeArea: true,

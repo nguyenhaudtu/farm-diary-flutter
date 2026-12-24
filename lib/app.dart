@@ -35,6 +35,7 @@ class FarmDiaryApp extends ConsumerWidget {
         .watch(appSettingsProvider.select((s) => s.rolesFor(Brightness.light)));
     final dark = ref
         .watch(appSettingsProvider.select((s) => s.rolesFor(Brightness.dark)));
+    final glass = ref.watch(appSettingsProvider.select((s) => s.glassStyle));
     final lang = ref.watch(effectiveLanguageProvider);
     // Đặt trước khi dựng: mọi .tr bên dưới đọc ngôn ngữ này.
     I18n.lang = lang;
@@ -44,8 +45,8 @@ class FarmDiaryApp extends ConsumerWidget {
       title: 'Nhật ký nông nghiệp'.tr,
       debugShowCheckedModeBanner: false,
       themeMode: mode,
-      theme: AppTheme.light(light),
-      darkTheme: AppTheme.dark(dark),
+      theme: AppTheme.light(light, glass: glass),
+      darkTheme: AppTheme.dark(dark, glass: glass),
       themeAnimationDuration: const Duration(milliseconds: 220),
       locale:
           lang == AppLang.vi ? const Locale('vi', 'VN') : const Locale('en'),

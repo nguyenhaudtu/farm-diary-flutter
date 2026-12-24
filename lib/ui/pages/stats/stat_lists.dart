@@ -4,13 +4,14 @@ import '../../../core/i18n/i18n.dart';
 import '../../../domain/models/shift.dart';
 import '../../widgets/common.dart';
 import '../../widgets/shift_tile.dart';
+import '../../widgets/app_popups.dart';
 
 /// Bảng trượt lên: danh sách ca (bấm ô thống kê → xem các ca tương ứng).
 /// Mới nhất ở trên; bấm một ca mở chi tiết ca.
 Future<void> showShiftListSheet(
     BuildContext context, String title, List<Shift> shifts) {
   final list = [...shifts]..sort((a, b) => b.date.compareTo(a.date));
-  return showModalBottomSheet<void>(
+  return showAppSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,

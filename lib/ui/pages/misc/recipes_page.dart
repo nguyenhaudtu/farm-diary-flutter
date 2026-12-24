@@ -17,6 +17,8 @@ import '../../widgets/common.dart';
 import '../../shell/shell_tools.dart' show ToolPopupScope;
 import '../../widgets/glass.dart';
 import '../../../core/i18n/i18n.dart';
+import '../../widgets/app_popups.dart';
+import '../../widgets/app_backdrop.dart';
 
 /// Công thức pha: danh sách theo loại + gợi ý từ lịch sử ca + chi tiết.
 /// Màn rộng (≥ 900 px): danh sách bên trái, chi tiết bên phải.
@@ -42,7 +44,7 @@ class _RecipesPageState extends ConsumerState<RecipesPage> {
       return;
     }
     Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => _RecipeDetailPage(recipeId: id),
+      builder: (_) => AppBackdrop(child: _RecipeDetailPage(recipeId: id)),
     ));
   }
 
@@ -455,7 +457,7 @@ class RecipeDetail extends ConsumerWidget {
               style: TextButton.styleFrom(
                   foregroundColor: theme.colorScheme.error),
               onPressed: () async {
-                final ok = await showDialog<bool>(
+                final ok = await showAppDialog<bool>(
                   context: context,
                   builder: (ctx) => AlertDialog(
                     title: Text('Xóa "{0}"?'.trf([r.name])),

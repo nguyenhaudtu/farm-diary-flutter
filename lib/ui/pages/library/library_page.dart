@@ -15,6 +15,7 @@ import '../../widgets/function_strip.dart' show StripAction;
 import '../../widgets/pill_segmented.dart';
 import 'photo_viewer.dart';
 import '../../../core/i18n/i18n.dart';
+import '../../widgets/app_popups.dart';
 
 /// Thư viện ảnh (tab con thứ 3 của Kho): lọc, xem Ngày / Tuần / Tháng, lưới 3
 /// cột có dải tên. Kho dựng thanh tab con; phần này cung cấp nội dung, các
@@ -174,7 +175,7 @@ class _ModeBar extends ConsumerWidget {
   /// Một nút duy nhất cho mọi nhãn: chọn trong bảng (Mọi nhãn / Mặt sau / …).
   void _pickTag(BuildContext context, WidgetRef ref, List<String> tags) {
     final notifier = ref.read(libraryFilterProvider.notifier);
-    showModalBottomSheet<void>(
+    showAppSheet<void>(
       context: context,
       showDragHandle: true,
       useSafeArea: true,

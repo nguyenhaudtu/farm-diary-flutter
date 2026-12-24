@@ -18,6 +18,7 @@ import '../pages/library/photo_info.dart';
 import '../pages/library/photo_viewer.dart';
 import 'detail_parts.dart';
 import '../../core/i18n/i18n.dart';
+import '../widgets/app_popups.dart';
 
 // ------------------------------------------------------------ Người làm
 class WorkerDetail extends ConsumerWidget {
@@ -110,7 +111,7 @@ class WorkerDetail extends ConsumerWidget {
 // ------------------------------------------------------------ Ảnh
 /// Menu giữ lâu trên ảnh: tải về máy.
 void _photoMenu(BuildContext context, WidgetRef ref, Photo photo) {
-  showModalBottomSheet<void>(
+  showAppSheet<void>(
     context: context,
     showDragHandle: true,
     builder: (ctx) => SafeArea(

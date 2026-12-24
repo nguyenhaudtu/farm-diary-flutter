@@ -26,6 +26,8 @@ import '../../widgets/pill_segmented.dart';
 import '../../widgets/remembered_sub_tab.dart';
 import '../library/library_page.dart';
 import '../../../core/i18n/i18n.dart';
+import '../../widgets/app_popups.dart';
+import '../../widgets/glass.dart';
 
 /// Ô tổng hợp của Kho (dùng chung bố cục cho Phân thuốc và Vật tư).
 /// Mặc định ẩn cả lưới (giống bản cũ); bật lại trong menu Xem.
@@ -487,7 +489,7 @@ class _FilterRow extends ConsumerWidget {
 
 /// Bảng "Xem & xếp": kiểu xem, xếp theo (chạm lại để đảo chiều), ô tổng hợp.
 void _showViewSheet(BuildContext context) {
-  showModalBottomSheet<void>(
+  showAppSheet<void>(
     context: context,
     showDragHandle: true,
     useSafeArea: true,
@@ -897,8 +899,7 @@ class _StockTable extends ConsumerWidget {
       final divider = Divider(
           height: 1,
           color: theme.colorScheme.outlineVariant.withValues(alpha: 0.6));
-      return Card(
-        clipBehavior: Clip.antiAlias,
+      return ClippedCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

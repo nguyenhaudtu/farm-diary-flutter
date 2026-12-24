@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'dart:ui' as ui;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +7,10 @@ import '../../../core/layout/breakpoints.dart';
 import '../../../core/format/money_input_formatter.dart';
 import '../../../core/format/vn_format.dart';
 import '../../../core/theme/app_palette.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/glass_style.dart';
+import '../../widgets/app_backdrop.dart';
+import '../../widgets/glass.dart';
 import '../../../domain/models/farm_enums.dart';
 import '../../../domain/services/day_reminder.dart';
 import '../../../domain/services/work_type_config.dart';
@@ -24,6 +27,7 @@ import '../../widgets/language_picker.dart';
 import '../../widgets/app_logo.dart';
 import '../../../core/platform/launcher_icon.dart';
 import '../../widgets/seg_label.dart';
+import '../../widgets/app_popups.dart';
 
 // ============================================================== Giao diện
 
@@ -64,6 +68,8 @@ class AppearanceSection extends ConsumerWidget {
         ),
         GroupHeaderLite('Logo ứng dụng'.tr),
         const _LogoPicker(),
+        GroupHeaderLite('Kiểu giao diện'.tr),
+        const _GlassSection(),
         GroupHeaderLite('Màu giao diện'.tr),
         const _SchemePicker(),
         Align(
@@ -79,6 +85,119 @@ class AppearanceSection extends ConsumerWidget {
   }
 }
 
+/// Kính / Phẳng và ba thanh chỉnh kính. Kéo thì chỉ hình minh họa đổi, thả tay mới
+/// áp dụng cho cả app (đổi là dựng lại toàn bộ theme).
+class _GlassSection extends ConsumerStatefulWidget {
+  const _GlassSection();
+
+  @override
+  ConsumerState<_GlassSection> createState() => _GlassSectionState();
+}
+
+class _GlassSectionState extends ConsumerState<_GlassSection> {
+  double? _clear, _blur, _light;
+
+  void _commit() {
+    ref
+        .read(appSettingsProvider.notifier)
+        .setGlassLook(clear: _clear, blur: _blur, light: _light);
+    setState(() => _clear = _blur = _light = null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = ref.watch(appSettingsProvider);
+    final ctrl = ref.read(appSettingsProvider.notifier);
+    final theme = Theme.of(context);
+    final clear = _clear ?? s.glassClear;
+    final blur = _blur ?? s.glassBlur;
+    final light = _light ?? s.glassLight;
+    String pct(double v) => '${(v * 100).round()}%';
+    final note = theme.textTheme.bodySmall
+        ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    final style = GlassStyle(on: true, clear: clear, sigma: blur, light: light);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SegmentedButton<bool>(
+          style: segStyle,
+          segments: [
+            ButtonSegment(value: true, label: segLabel('Kính'.tr)),
+            ButtonSegment(value: false, label: segLabel('Phẳng'.tr)),
+          ],
+          selected: {s.glass},
+          showSelectedIcon: false,
+          onSelectionChanged: (v) => ctrl.setGlass(v.first),
+        ),
+        if (!s.glass)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+                'Giao diện phẳng như bản cũ. Độ mờ của thanh điều hướng chỉnh ở mục Điều hướng.'
+                    .tr,
+                style: note),
+          )
+        else ...[
+          const SizedBox(height: 10),
+          Theme(
+            data: theme.brightness == Brightness.dark
+                ? AppTheme.dark(s.rolesFor(Brightness.dark), glass: style)
+                : AppTheme.light(s.rolesFor(Brightness.light), glass: style),
+            child: const _NavPreview(),
+          ),
+          const SizedBox(height: 4),
+          _LabeledSlider(
+            label: 'Độ trong suốt'.tr,
+            value: clear,
+            min: 0,
+            max: 1,
+            display: pct,
+            onChanged: (v) => setState(() => _clear = v),
+            onChangeEnd: (_) => _commit(),
+          ),
+          _LabeledSlider(
+            label: 'Độ mờ nền'.tr,
+            value: blur / GlassStyle.maxSigma,
+            min: 0,
+            max: 1,
+            display: pct,
+            onChanged: (v) => setState(() => _blur = v * GlassStyle.maxSigma),
+            onChangeEnd: (_) => _commit(),
+          ),
+          _LabeledSlider(
+            label: 'Ánh sáng nền'.tr,
+            value: light,
+            min: 0,
+            max: 1,
+            display: pct,
+            onChanged: (v) => setState(() => _light = v),
+            onChangeEnd: (_) => _commit(),
+          ),
+          Text(
+              kIsWeb
+                  ? 'Áp dụng cho thẻ, thanh điều hướng và popup. Bản web tăng độ mờ có thể làm cuộn giật.'
+                      .tr
+                  : 'Áp dụng cho thẻ, thanh điều hướng và popup; màu lấy theo bảng màu giao diện.'
+                      .tr,
+              style: note),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => ctrl.setGlassLook(
+                clear: GlassStyle.defaultClear,
+                blur: kIsWeb ? 0 : GlassStyle.defaultSigma,
+                light: GlassStyle.defaultLight,
+              ),
+              icon: const Icon(Icons.restart_alt_rounded),
+              label: Text('Kính về mặc định'.tr),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 /// Chọn logo: đổi hình trong app và (Android) icon ngoài màn hình chính.
 class _LogoPicker extends ConsumerWidget {
   const _LogoPicker();
@@ -88,9 +207,10 @@ class _LogoPicker extends ConsumerWidget {
     final cur = AppLogo.of(ref.watch(appSettingsProvider.select((s) => s.logo)));
     final scheme = Theme.of(context).colorScheme;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Wrap(
+          alignment: WrapAlignment.center,
           spacing: 12,
           runSpacing: 12,
           children: [
@@ -151,8 +271,10 @@ class NavBarSection extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (!wide) ...[
-          const _NavPreview(),
-          const SizedBox(height: 8),
+          if (!settings.glass) ...[
+            const _NavPreview(),
+            const SizedBox(height: 8),
+          ],
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: Text('Ẩn thanh điều hướng khi cuộn'.tr),
@@ -179,6 +301,8 @@ class NavBarSection extends ConsumerWidget {
             value: settings.iconStripWide,
             onChanged: ctrl.setIconStripWide,
           ),
+        // Kính: độ mờ / trong suốt chỉnh chung ở Giao diện.
+        if (!settings.glass) ...[
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: Text('Hiệu ứng làm mờ (Blur)'.tr),
@@ -204,6 +328,7 @@ class NavBarSection extends ConsumerWidget {
           display: (v) => '${(v * 100).round()}%',
           onChanged: (v) => ctrl.setNavOpacity(1 - v),
         ),
+        ],
         GroupHeaderLite('Tốc độ hiệu ứng chuyển trang'.tr),
         SegmentedButton<int>(
           style: segStyle,
@@ -489,7 +614,7 @@ class _WorkTypesSectionState extends ConsumerState<WorkTypesSection> {
   Future<void> _rename(WorkTypeConfig c, String code, String current) async {
     final messenger = ScaffoldMessenger.of(context);
     final ctl = TextEditingController(text: current);
-    final ok = await showDialog<bool>(
+    final ok = await showAppDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Sửa tên loại công việc'.tr),
@@ -690,7 +815,7 @@ class DemoSection extends ConsumerWidget {
               showToast(messenger, 'Không có dữ liệu mẫu để xóa.'.tr);
               return;
             }
-            final ok = await showDialog<bool>(
+            final ok = await showAppDialog<bool>(
               context: context,
               builder: (ctx) => AlertDialog(
                 title: Text('Xóa dữ liệu mẫu?'.tr),
@@ -875,7 +1000,7 @@ class _SchemePicker extends ConsumerWidget {
                             ),
                           ),
                           onTap: () async {
-                            final c = await showDialog<Color>(
+                            final c = await showAppDialog<Color>(
                               context: context,
                               builder: (_) => _ColorDialog(
                                   initial: s.customOf(b).of(role)),
@@ -930,6 +1055,7 @@ class _LabeledSlider extends StatelessWidget {
     required this.max,
     required this.display,
     required this.onChanged,
+    this.onChangeEnd,
   });
 
   final String label;
@@ -938,6 +1064,7 @@ class _LabeledSlider extends StatelessWidget {
   final double max;
   final String Function(double) display;
   final ValueChanged<double> onChanged;
+  final ValueChanged<double>? onChangeEnd;
 
   @override
   Widget build(BuildContext context) {
@@ -950,6 +1077,7 @@ class _LabeledSlider extends StatelessWidget {
             min: min,
             max: max,
             onChanged: onChanged,
+            onChangeEnd: onChangeEnd,
           ),
         ),
         SizedBox(
@@ -962,22 +1090,15 @@ class _LabeledSlider extends StatelessWidget {
 }
 /// Hình minh họa trực tiếp: thanh điều hướng giả đè lên nền nhiều màu, đổi theo
 /// Blur, Độ mờ nền và Độ trong suốt đang chọn.
-class _NavPreview extends ConsumerWidget {
+class _NavPreview extends StatelessWidget {
   const _NavPreview();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final s = ref.watch(appSettingsProvider);
+  Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final sigma = s.blur ? s.navBlur : 0.0;
-    final bar = Container(
+    final g = GlassStyle.of(context);
+    final bar = SizedBox(
       height: 52,
-      decoration: ShapeDecoration(
-        shape: StadiumBorder(
-            side: BorderSide(
-                color: scheme.primary.withValues(alpha: 0.55), width: 1.3)),
-        color: scheme.surfaceContainer.withValues(alpha: s.navOpacity),
-      ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
@@ -989,7 +1110,7 @@ class _NavPreview extends ConsumerWidget {
               Icon(Icons.wb_sunny_outlined,
                   size: 20, color: scheme.onPrimaryContainer),
               const SizedBox(width: 6),
-              Text('Hôm nay'.tr,
+              Text('Tổng quan'.tr,
                   style: TextStyle(
                       fontWeight: FontWeight.w700,
                       color: scheme.onPrimaryContainer)),
@@ -1004,6 +1125,7 @@ class _NavPreview extends ConsumerWidget {
         ],
       ),
     );
+    if (g.on) return _glass(context, bar);
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
       child: SizedBox(
@@ -1042,21 +1164,61 @@ class _NavPreview extends ConsumerWidget {
               left: 10,
               right: 10,
               bottom: 8,
-              child: ClipPath(
-                clipper: const ShapeBorderClipper(shape: StadiumBorder()),
-                child: sigma < 0.5
-                    ? bar
-                    : BackdropFilter(
-                        filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-                        child: bar,
-                      ),
-              ),
+              child: GlassPill(child: bar),
             ),
           ],
         ),
       ),
     );
   }
+
+  /// Kính: nền thật của app, một thẻ và thanh điều hướng đè lên chữ.
+  Widget _glass(BuildContext context, Widget bar) => ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: AppBackdrop(
+          child: SizedBox(
+            height: 190,
+            child: Stack(children: [
+              Positioned(
+                left: 18,
+                right: 18,
+                top: 16,
+                height: 128,
+                child: GlassPanel(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Chi phí'.tr,
+                            style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant)),
+                        const SizedBox(height: 4),
+                        const Text('12.5tr',
+                            style: TextStyle(
+                                fontSize: 28, fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 14),
+                        const Text('1.2tr   3.4tr   5.6tr   2.3tr',
+                            maxLines: 1,
+                            style: TextStyle(fontWeight: FontWeight.w700)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 10,
+                right: 10,
+                bottom: 14,
+                child: GlassPill(child: bar),
+              ),
+            ]),
+          ),
+        ),
+      );
 }
 
 /// Hình minh họa: máy tính bảng với cụm điều hướng dọc ở cạnh trái / phải.

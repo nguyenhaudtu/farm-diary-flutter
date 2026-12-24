@@ -16,6 +16,8 @@ import '../../../state/data_providers.dart';
 import '../money/cost_breakdown_sheet.dart';
 import '../money/money_stats.dart' show SeasonHarvestSection;
 import 'stat_lists.dart';
+import '../../widgets/app_popups.dart';
+import '../../widgets/glass.dart';
 
 /// Thống kê › Tổng kết: gộp Việc + Tổng chi của một kỳ, mỗi mục là một thẻ
 /// (bật / tắt ở nút Tùy chọn mục).
@@ -288,7 +290,7 @@ class RecapView extends ConsumerWidget {
     return r == 0 ? '{0} giờ'.trf([h]) : '{0} giờ {1} phút'.trf([h, r]);
   }
 
-  Future<void> _pickSections(BuildContext context) => showModalBottomSheet<void>(
+  Future<void> _pickSections(BuildContext context) => showAppSheet<void>(
         context: context,
         showDragHandle: true,
         useSafeArea: true,
@@ -346,9 +348,8 @@ class _RecapCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
+    return ClippedCard(
       margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(

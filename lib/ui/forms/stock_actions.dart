@@ -15,6 +15,7 @@ import '../widgets/common.dart';
 import 'form_kit.dart';
 import 'item_form.dart';
 import '../../core/i18n/i18n.dart';
+import '../widgets/app_popups.dart';
 
 /// Menu thao tác của mặt hàng.
 enum StockAction {
@@ -82,7 +83,7 @@ Future<void> runStockAction(
         showToast(messenger, 'Đã xóa "{0}"'.trf([item.name]));
       } on ItemInUseException catch (e) {
         if (!context.mounted) return;
-        await showDialog<void>(
+        await showAppDialog<void>(
           context: context,
           builder: (ctx) => AlertDialog(
             title: Text('Chưa xóa được'.tr),
@@ -134,7 +135,7 @@ Future<bool> _confirm(
   required String body,
   required String action,
 }) async {
-  final ok = await showDialog<bool>(
+  final ok = await showAppDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
       title: Text(title),

@@ -19,6 +19,7 @@ import '../../widgets/common.dart';
 import '../../widgets/function_strip.dart' show StripAction;
 import '../../widgets/pill_segmented.dart';
 import '../../../core/i18n/i18n.dart';
+import '../../widgets/glass.dart';
 
 export 'money_stats.dart' show moneyStatsLayout;
 
@@ -246,8 +247,7 @@ class _LaborViewState extends ConsumerState<_LaborView> {
       for (final t in tasks)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-          child: Card(
-            clipBehavior: Clip.antiAlias,
+          child: ClippedCard(
             child: ExpansionTile(
               shape: const Border(),
               collapsedShape: const Border(),
@@ -383,8 +383,7 @@ class _ExpenseViewState extends ConsumerState<_ExpenseView> {
           for (final g in groups)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-              child: Card(
-                clipBehavior: Clip.antiAlias,
+              child: ClippedCard(
                 child: ExpansionTile(
                   shape: const Border(),
                   collapsedShape: const Border(),

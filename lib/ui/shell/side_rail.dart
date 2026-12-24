@@ -1,4 +1,3 @@
-import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../state/navigation/app_tab.dart';
 import '../../state/navigation/nav_controller.dart';
 import '../../state/settings/app_settings.dart';
+import '../widgets/glass.dart';
 import 'quick_add.dart';
 import 'shell_tools.dart';
 import 'tab_icon.dart';
@@ -52,50 +52,12 @@ class SideRail extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = Theme.of(context).colorScheme;
     final full = mode == RailMode.full;
     final tools = ref.watch(orderedToolsProvider).length;
-    // Độ mờ / blur giống thanh pill điện thoại (Cài đặt › Giao diện).
-    final blur = ref.watch(appSettingsProvider.select((s) => s.blur));
-    final sigma = ref.watch(appSettingsProvider.select((s) => s.navBlur));
-    final opacity = ref.watch(appSettingsProvider.select((s) => s.navOpacity));
     final glow = full ? 14.0 : 8.0;
     final margin = full ? 12.0 : 6.0;
 
-    Widget pill(Widget child) {
-      Widget m = Material(
-        color: blur
-            ? scheme.surfaceContainer.withValues(alpha: opacity)
-            : scheme.surfaceContainer,
-        shape: StadiumBorder(
-            side: BorderSide(
-                color: scheme.primary.withValues(alpha: 0.55), width: 1.3)),
-        clipBehavior: Clip.antiAlias,
-        child: child,
-      );
-      if (blur && sigma >= 0.5) {
-        m = ClipPath(
-          clipper: const ShapeBorderClipper(shape: StadiumBorder()),
-          child: BackdropFilter(
-            filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-            child: m,
-          ),
-        );
-      }
-      // Quầng sáng mờ dần theo màu giao diện (chừa đủ lề để không bị cắt).
-      return DecoratedBox(
-        decoration: ShapeDecoration(
-          shape: const StadiumBorder(),
-          shadows: [
-            BoxShadow(
-              color: scheme.primary.withValues(alpha: 0.26),
-              blurRadius: glow,
-            ),
-          ],
-        ),
-        child: m,
-      );
-    }
+    Widget pill(Widget child) => GlassPill(glow: glow, child: child);
 
     return SafeArea(
       left: side == NavSide.left,

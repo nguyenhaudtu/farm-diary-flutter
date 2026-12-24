@@ -19,6 +19,7 @@ import '../../../state/today_stats.dart';
 import '../../../state/weather_state.dart';
 import '../../details/master_detail.dart';
 import '../../details/today_stats_detail.dart';
+import '../../widgets/glass.dart';
 
 /// Ô Hôm nay dạng hẹp (1 cột): biểu tượng, tiêu đề, một số lớn và dòng phụ.
 /// Ô 1×1 chỉ hiện số chính; từ 1×2 trở lên thêm các dòng chi tiết.
@@ -50,8 +51,7 @@ class TinyCard extends StatelessWidget {
     final scheme = theme.colorScheme;
     final muted = theme.textTheme.bodySmall?.copyWith(
         color: scheme.onSurfaceVariant, fontSize: 12);
-    return Card(
-      clipBehavior: Clip.antiAlias,
+    return ClippedCard(
       child: InkWell(
         onTap: onTap,
         child: Padding(

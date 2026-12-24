@@ -6,6 +6,8 @@ import '../../../state/data_providers.dart';
 import '../../forms/shift_actions.dart';
 import '../../widgets/common.dart';
 import '../../../core/i18n/i18n.dart';
+import '../../widgets/app_date_picker.dart';
+import '../../widgets/glass.dart';
 
 /// Nhắc lại ca (màn rộng): bên trái chọn ca gần đây, bên phải chọn ngày nhắc.
 class RemindPage extends ConsumerStatefulWidget {
@@ -78,11 +80,25 @@ class _RemindPageState extends ConsumerState<RemindPage> {
                         .titleMedium
                         ?.copyWith(fontWeight: FontWeight.w800)),
                 Expanded(
-                  child: CalendarDatePicker(
-                    initialDate: _date,
-                    firstDate: first,
-                    lastDate: first.add(const Duration(days: 365)),
-                    onDateChanged: (d) => _date = d,
+                  child: Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 18),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 380),
+                        child: GlassPanel(
+                          radius: 32,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(14, 18, 14, 10),
+                            child: AppCalendar(
+                              initialDate: _date,
+                              firstDate: first,
+                              lastDate: first.add(const Duration(days: 365)),
+                              onChanged: (d) => _date = d,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
                 FilledButton.icon(

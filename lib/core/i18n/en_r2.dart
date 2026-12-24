@@ -909,4 +909,24 @@ const Map<String, String> enR2 = {
   'Tiết kế': 'Next term',
   'Tiết {0}': 'Term: {0}',
   '{0} sau': '{0} in',
+  'Chọn': 'Select',
+  'Năm trước': 'Previous year',
+  'Năm sau': 'Next year',
+  'Th{0}': 'M{0}',
+  'Kiểu giao diện': 'Interface style',
+  'Kính': 'Glass',
+  'Phẳng': 'Flat',
+  'Ánh sáng nền': 'Background light',
+  'Kính về mặc định': 'Reset glass',
+  'Giao diện phẳng như bản cũ. Độ mờ của thanh điều hướng chỉnh ở mục Điều hướng.':
+      'Flat look as before. Adjust the navigation bar blur under Navigation.',
+  'Áp dụng cho thẻ, thanh điều hướng và popup; màu lấy theo bảng màu giao diện.':
+      'Applies to cards, the navigation bar and pop-ups; colors follow the interface palette.',
+  'Áp dụng cho thẻ, thanh điều hướng và popup. Bản web tăng độ mờ có thể làm cuộn giật.':
+      'Applies to cards, the navigation bar and pop-ups. On the web, more blur can make scrolling stutter.',
+  'Xem': 'View',
+  'Chọn ngày đầu · xem 7 ngày': 'Pick the first day · shows 7 days',
+  'Chọn ngày đầu · xem 1 tháng (28–31 ngày)':
+      'Pick the first day · shows 1 month (28–31 days)',
+  'Làm tiếp vào ngày': 'Continue on',
 };

@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../widgets/glass.dart';
+
 import '../../../core/i18n/i18n.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../state/layout/overview_layout.dart';
@@ -41,34 +43,7 @@ class OvCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final c = accent ?? scheme.primary;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    // Kính mờ: nền chuyển màu nhẹ, viền sáng, quầng màu nhấn.
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            scheme.surfaceContainerHigh.withValues(alpha: dark ? 0.78 : 0.95),
-            scheme.surfaceContainerLow.withValues(alpha: dark ? 0.55 : 0.85),
-          ],
-        ),
-        border: Border.all(
-            color: dark
-                ? Colors.white.withValues(alpha: 0.12)
-                : scheme.outlineVariant.withValues(alpha: 0.6)),
-        boxShadow: [
-          BoxShadow(
-              color: c.withValues(alpha: dark ? 0.10 : 0.07),
-              blurRadius: 22,
-              offset: const Offset(0, 8)),
-        ],
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        borderRadius: BorderRadius.circular(24),
-        clipBehavior: Clip.antiAlias,
+    return GlassPanel(
         child: InkWell(
           onTap: onTap,
           child: Padding(
@@ -108,7 +83,6 @@ class OvCard extends StatelessWidget {
             ),
           ),
         ),
-      ),
     );
   }
 }

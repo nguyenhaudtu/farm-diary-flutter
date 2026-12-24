@@ -8,6 +8,7 @@ import '../../state/settings/app_settings.dart' show sharedPreferencesProvider;
 import '../../state/update_state.dart';
 import '../pages/misc/changelog_page.dart';
 import '../../core/i18n/i18n.dart';
+import '../widgets/app_popups.dart';
 
 /// Bao quanh khung app: sau khi khởi động 3 giây đọc `version.json`; có bản
 /// mới hơn thì mở hộp thoại thông báo thay đổi → tải APK có thanh tiến trình
@@ -79,7 +80,7 @@ Future<void> showUpdateDialog(BuildContext context) async {
   try {
     final size = MediaQuery.sizeOf(context);
     // Cửa sổ popup giữa màn hình (mọi cỡ màn), không mở trang lớn.
-    await showDialog<void>(
+    await showAppDialog<void>(
       context: context,
       builder: (_) => Dialog(
         insetPadding: const EdgeInsets.all(16),

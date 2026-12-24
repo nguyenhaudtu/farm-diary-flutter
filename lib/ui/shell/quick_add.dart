@@ -17,6 +17,7 @@ import '../forms/money_forms.dart';
 import '../forms/recipe_actions.dart';
 import '../forms/shift_actions.dart';
 import '../../core/i18n/i18n.dart';
+import '../widgets/app_popups.dart';
 
 /// Các mục trong menu nút + (thứ tự giữ như bản PWA).
 enum QuickAddAction {
@@ -160,7 +161,7 @@ Future<void> showQuickAddMenu(
         bottom: overlay.size.height - topLeft.dy + 10,
       ),
     );  } else {
-    picked = await showModalBottomSheet<QuickAddAction>(
+    picked = await showAppSheet<QuickAddAction>(
       context: context,
       showDragHandle: true,
       useSafeArea: true,

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../core/theme/glass_style.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/layout/breakpoints.dart';
@@ -8,6 +9,8 @@ import '../../state/navigation/detail_state.dart';
 import '../widgets/function_strip.dart';
 import 'detail_view.dart';
 import '../../core/i18n/i18n.dart';
+import '../widgets/app_popups.dart';
+import '../widgets/glass.dart';
 
 /// Cho các ô trong danh sách biết mình thuộc tab nào và trang đang chia
 /// Master–Detail hay không.
@@ -172,12 +175,11 @@ class MasterDetail extends ConsumerWidget {
                         height: topH,
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(0, 12, 16, 0),
-                          child: Card(
+                          child: ClippedCard(
                             margin: EdgeInsets.zero,
                             color: Theme.of(context)
                                 .colorScheme
                                 .surfaceContainerLow,
-                            clipBehavior: Clip.antiAlias,
                             child: MasterDetailScope(
                                 tab: tab, split: true, child: topPane!),
                           ),
@@ -261,10 +263,9 @@ class _DetailPane extends ConsumerWidget {
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(0, 12, 16, 16),
-      child: Card(
+      child: ClippedCard(
         margin: EdgeInsets.zero,
-        color: scheme.surfaceContainerLow,
-        clipBehavior: Clip.antiAlias,
+        color: GlassStyle.of(context).on ? null : scheme.surfaceContainerLow,
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 240),
           transitionBuilder: _slideUp,
@@ -365,7 +366,7 @@ Future<void> openDetail(
     ref.read(openDetailsProvider.notifier).open(scope.tab, detail);
     return;
   }
-  await showModalBottomSheet<void>(
+  await showAppSheet<void>(
     context: context,
     showDragHandle: true,
     useSafeArea: true,

@@ -33,6 +33,9 @@ import '../../../domain/services/money_rules.dart' show MoneyPeriod, MoneyPeriod
 import '../../../state/settings/app_settings.dart';
 import '../money/period_bar.dart';
 import '../../../core/i18n/i18n.dart';
+import '../../widgets/app_popups.dart';
+import '../../widgets/glass.dart';
+import '../../widgets/app_date_picker.dart';
 
 /// Nhật ký: Tuần / Tháng / Ca làm (Thống kê việc nằm ở tab Thống kê).
 class DiaryPage extends ConsumerStatefulWidget {
@@ -473,12 +476,17 @@ class _MonthViewState extends ConsumerState<_MonthView> {
         const _MonthHeader(),
         _SwipeStep(
           onStep: ref.read(diaryMonthProvider.notifier).move,
-          child: _MonthGrid(
+          child: GlassPanel(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 14, 8, 8),
+              child: _MonthGrid(
             from: month,
             to: MoneyPeriod.monthEnd(month),
             selected: _selected,
             byDay: byDay,
             onSelect: _select,
+              ),
+            ),
           ),
         ),
       ],
@@ -641,14 +649,8 @@ class _MonthGrid extends StatelessWidget {
 
     return Column(
       children: [
-        // Hàng Thứ dạng viên thuốc màu chủ đạo, CN chữ đỏ.
-        Container(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          decoration: BoxDecoration(
-            color: scheme.primaryContainer.withValues(alpha: 0.6),
-            borderRadius: BorderRadius.circular(99),
-          ),
-          child: Row(
+        // Hàng Thứ chữ nhạt như lịch chọn ngày, CN chữ đỏ.
+        Row(
             children: [
               for (final w in weekdays)
                 Expanded(
@@ -658,13 +660,14 @@ class _MonthGrid extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
-                        color: w == 'CN' ? scheme.error : scheme.primary,
+                        color: w == 'CN'
+                            ? scheme.error.withValues(alpha: 0.8)
+                            : scheme.onSurfaceVariant.withValues(alpha: 0.75),
                       ),
                     ),
                   ),
                 ),
             ],
-          ),
         ),
         const SizedBox(height: 4),
         // Lịch cố định 6 hàng (42 ô).
@@ -726,9 +729,7 @@ class _DayCell extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.all(2),
       child: Material(
-        color: isSel
-            ? scheme.primaryContainer
-            : (inMonth ? scheme.surfaceContainerLow : Colors.transparent),
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(10),
         child: InkWell(
           borderRadius: BorderRadius.circular(10),
@@ -737,7 +738,7 @@ class _DayCell extends StatelessWidget {
             // Màn rộng (ô đủ rộng): hiện tên ca; điện thoại: chấm 6 px.
             final names = c.maxWidth >= 76;
             return SizedBox(
-              height: names ? 86 : 50,
+              height: names ? 92 : 50,
               child: Padding(
                 padding: EdgeInsets.fromLTRB(names ? 6 : 0, 4, names ? 6 : 0, 2),
                 child: Column(
@@ -747,11 +748,28 @@ class _DayCell extends StatelessWidget {
                       ? CrossAxisAlignment.start
                       : CrossAxisAlignment.center,
                   children: [
-                    Text(
-                      '${day.day}',
-                      style: TextStyle(
-                        fontWeight: isToday ? FontWeight.w900 : FontWeight.w500,
-                        color: numColor,
+                    Container(
+                      width: 28,
+                      height: 28,
+                      alignment: Alignment.center,
+                      decoration: isSel
+                          ? selectedDayDecoration(scheme)
+                          : (isToday
+                              ? BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                      color: scheme.primary
+                                          .withValues(alpha: 0.7),
+                                      width: 1.4),
+                                )
+                              : null),
+                      child: Text(
+                        '${day.day}',
+                        style: TextStyle(
+                          fontWeight:
+                              isToday || isSel ? FontWeight.w800 : FontWeight.w500,
+                          color: isSel ? scheme.onPrimary : numColor,
+                        ),
                       ),
                     ),
                     if (names) ...[
@@ -792,20 +810,24 @@ class _DayCell extends StatelessWidget {
                                 color: scheme.primary)),
                     ] else ...[
                       const SizedBox(height: 4),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          for (final s in shifts.take(3))
-                            Container(
-                              width: 6,
-                              height: 6,
-                              margin: const EdgeInsets.symmetric(horizontal: 1),
-                              decoration: BoxDecoration(
-                                color: s.status.color(context),
-                                shape: BoxShape.circle,
+                      // Chừa chỗ chấm cả khi không có ca → số ngày thẳng hàng.
+                      SizedBox(
+                        height: 6,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            for (final s in shifts.take(3))
+                              Container(
+                                width: 6,
+                                height: 6,
+                                margin: const EdgeInsets.symmetric(horizontal: 1),
+                                decoration: BoxDecoration(
+                                  color: s.status.color(context),
+                                  shape: BoxShape.circle,
+                                ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
                     ],
                   ],
@@ -1019,7 +1041,7 @@ class WorkStatsView extends ConsumerWidget {
   const WorkStatsView({super.key});
 
   void _openType(BuildContext context, String label, List<Shift> list) {
-    showModalBottomSheet<void>(
+    showAppSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,

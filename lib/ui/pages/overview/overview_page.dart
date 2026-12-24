@@ -20,6 +20,8 @@ import '../../forms/form_kit.dart' show showToast;
 import 'overview_empty.dart';
 import 'overview_kit.dart';
 import 'overview_widgets.dart';
+import '../../widgets/app_popups.dart';
+import '../../widgets/glass.dart';
 
 /// Tổng quan: các widget xếp như màn hình chính iPhone, nhiều màn hình vuốt
 /// ngang, giữ lâu để chỉnh + kéo thả trong một lần chạm.
@@ -281,7 +283,7 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
   }
 
   void _addWidgetSheet() {
-    showModalBottomSheet<void>(
+    showAppSheet<void>(
       context: context,
       showDragHandle: true,
       useSafeArea: true,
@@ -374,23 +376,9 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
   /// Thanh Kỳ nổi ngay trên thanh điều hướng: ‹ kỳ › (bấm nhãn đổi loại kỳ).
   Widget _periodBar() {
     final scheme = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final span = ref.watch(ovSpanProvider(OvPeriod.common)).span;
     ref.watch(ovPeriodProvider);
-    return Container(
-      decoration: BoxDecoration(
-        color:
-            scheme.surfaceContainerHigh.withValues(alpha: dark ? 0.82 : 0.94),
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(
-            color: scheme.primary.withValues(alpha: dark ? 0.35 : 0.3)),
-        boxShadow: [
-          BoxShadow(
-              color: scheme.primary.withValues(alpha: 0.14),
-              blurRadius: 18,
-              offset: const Offset(0, 4)),
-        ],
-      ),
+    return GlassPill(
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         IconButton(
           visualDensity: VisualDensity.compact,

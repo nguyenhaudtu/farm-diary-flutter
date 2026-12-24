@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/format/vn_format.dart';
 import '../../core/platform/launcher_icon.dart';
 import '../../core/theme/app_palette.dart';
+import '../../core/theme/glass_style.dart';
 import '../../domain/services/day_reminder.dart';
 import '../db_providers.dart';
 import '../../core/i18n/i18n.dart';
@@ -63,6 +64,10 @@ class AppSettings {
     this.shownTools = const {},
     this.hideNavOnScroll = false,
     this.hideHeaderOnScroll = true,
+    this.glass = true,
+    this.glassClear = GlassStyle.defaultClear,
+    this.glassBlur = GlassStyle.defaultSigma,
+    this.glassLight = GlassStyle.defaultLight,
     this.navBlur = 14,
     this.navOpacity = 0.8,
     this.pageAnimSpeed = 1,
@@ -127,6 +132,24 @@ class AppSettings {
   /// Điện thoại: cuộn xuống ẩn luôn tên trang + thanh công cụ trên cùng.
   final bool hideHeaderOnScroll;
 
+  /// Giao diện Kính (true) hoặc Phẳng như bản cũ.
+  final bool glass;
+
+  /// Kính, dùng chung cho thẻ, thanh điều hướng và popup: độ trong suốt (0-1),
+  /// độ mờ nền (0-24), ánh sáng nền (0-1).
+  final double glassClear;
+  final double glassBlur;
+  final double glassLight;
+
+  GlassStyle get glassStyle => GlassStyle(
+        on: glass,
+        clear: glassClear,
+        sigma: glassBlur,
+        light: glassLight,
+        flatNavAlpha: blur ? navOpacity : 1,
+        flatNavSigma: blur ? navBlur : 0,
+      );
+
   /// Độ mờ nền (0-24) và độ đục (0.2-1) của thanh điều hướng.
   final double navBlur;
   final double navOpacity;
@@ -172,6 +195,10 @@ class AppSettings {
     Set<String>? shownTools,
     bool? hideNavOnScroll,
     bool? hideHeaderOnScroll,
+    bool? glass,
+    double? glassClear,
+    double? glassBlur,
+    double? glassLight,
     double? navBlur,
     double? navOpacity,
     int? pageAnimSpeed,
@@ -200,6 +227,10 @@ class AppSettings {
       shownTools: shownTools ?? this.shownTools,
       hideNavOnScroll: hideNavOnScroll ?? this.hideNavOnScroll,
       hideHeaderOnScroll: hideHeaderOnScroll ?? this.hideHeaderOnScroll,
+      glass: glass ?? this.glass,
+      glassClear: glassClear ?? this.glassClear,
+      glassBlur: glassBlur ?? this.glassBlur,
+      glassLight: glassLight ?? this.glassLight,
       navBlur: navBlur ?? this.navBlur,
       navOpacity: navOpacity ?? this.navOpacity,
       pageAnimSpeed: pageAnimSpeed ?? this.pageAnimSpeed,
@@ -237,6 +268,10 @@ class AppSettingsController extends Notifier<AppSettings> {
   static const kShownTools = 'ui.tools.shown';
   static const kHideNav = 'ui.hideNav';
   static const kHideHeader = 'ui.hideHeader';
+  static const kGlass = 'ui.glass';
+  static const kGlassClear = 'ui.glass.clear';
+  static const kGlassBlur = 'ui.glass.blur';
+  static const kGlassLight = 'ui.glass.light';
   static const kNavBlur = 'ui.navBlur';
   static const kNavOpacity = 'ui.navOpacity';
   static const kPageAnim = 'ui.pageAnim';
@@ -301,6 +336,18 @@ class AppSettingsController extends Notifier<AppSettings> {
           .toSet(),
       hideNavOnScroll: prefs.getBool(kHideNav) ?? false,
       hideHeaderOnScroll: prefs.getBool(kHideHeader) ?? true,
+      glass: prefs.getBool(kGlass) ?? true,
+      glassClear: (prefs.getDouble(kGlassClear) ?? GlassStyle.defaultClear)
+          .clamp(0, 1)
+          .toDouble(),
+      // Web: mặc định không làm mờ (blur khi cuộn gây giật), vẫn chỉnh được.
+      glassBlur: (prefs.getDouble(kGlassBlur) ??
+              (kIsWeb ? 0 : GlassStyle.defaultSigma))
+          .clamp(0, GlassStyle.maxSigma)
+          .toDouble(),
+      glassLight: (prefs.getDouble(kGlassLight) ?? GlassStyle.defaultLight)
+          .clamp(0, 1)
+          .toDouble(),
       navBlur: (prefs.getDouble(kNavBlur) ?? 14).clamp(0, 24).toDouble(),
       navOpacity:
           (prefs.getDouble(kNavOpacity) ?? 0.8).clamp(0, 1).toDouble(),
@@ -483,6 +530,24 @@ class AppSettingsController extends Notifier<AppSettings> {
     if (on == state.hideHeaderOnScroll) return;
     state = state.copyWith(hideHeaderOnScroll: on);
     _saveUi(kHideHeader, on);
+  }
+
+  void setGlass(bool on) {
+    if (on == state.glass) return;
+    state = state.copyWith(glass: on);
+    _saveUi(kGlass, on);
+  }
+
+  /// Lưu các thanh chỉnh kính (gọi khi thả tay, vì đổi là dựng lại cả theme).
+  void setGlassLook({double? clear, double? blur, double? light}) {
+    state = state.copyWith(
+      glassClear: clear?.clamp(0, 1).toDouble(),
+      glassBlur: blur?.clamp(0, GlassStyle.maxSigma).toDouble(),
+      glassLight: light?.clamp(0, 1).toDouble(),
+    );
+    _prefs.setDouble(kGlassClear, state.glassClear);
+    _prefs.setDouble(kGlassBlur, state.glassBlur);
+    _prefs.setDouble(kGlassLight, state.glassLight);
   }
 
   void setNavBlur(double v) {

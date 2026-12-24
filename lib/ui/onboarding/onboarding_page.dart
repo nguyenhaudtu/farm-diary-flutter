@@ -15,6 +15,8 @@ import '../../state/sync_state.dart';
 import '../pages/settings/connect_sections.dart' show BackupSection;
 import '../../core/i18n/i18n.dart';
 import '../widgets/language_picker.dart';
+import '../widgets/app_popups.dart';
+import '../widgets/app_backdrop.dart';
 
 /// Khóa (chỉ lưu trên máy) đã xem hướng dẫn lần đầu.
 const kOnboardedKey = 'sys.onboarded';
@@ -54,7 +56,7 @@ class _OnboardingHostState extends ConsumerState<OnboardingHost> {
 Future<void> showOnboarding(BuildContext context) =>
     Navigator.of(context, rootNavigator: true).push<void>(
       MaterialPageRoute(
-          fullscreenDialog: true, builder: (_) => const OnboardingPage()),
+          fullscreenDialog: true, builder: (_) => const AppBackdrop(child: OnboardingPage())),
     );
 
 enum _Path { none, local, sync }
@@ -333,7 +335,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                   }),
                   _choice(Icons.restore_rounded, 'Khôi phục từ file sao lưu'.tr,
                       'Dành cho người đã dùng app trước đó.'.tr, () {
-                    showDialog<void>(
+                    showAppDialog<void>(
                       context: context,
                       builder: (ctx) => AlertDialog(
                         title: Text('Khôi phục dữ liệu'.tr),

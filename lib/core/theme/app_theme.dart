@@ -4,21 +4,39 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_colors.dart';
 import 'app_palette.dart';
+import 'glass_style.dart';
 
 /// Dựng ThemeData Sáng/Tối từ bảng phối 5 màu (xem [SchemeRoles]).
 class AppTheme {
   const AppTheme._();
 
-  static const double radius = 22;
+  static const double radius = 16;
+  static const double glassRadius = 22;
 
-  /// Màu nền trang (Scaffold trong suốt để hiện [AppBackdrop]).
-  static Color page(ThemeData t) => t.brightness == Brightness.dark
-      ? t.colorScheme.surface
-      : t.colorScheme.surfaceContainerLowest;
+  /// Màu nền trang. Giao diện Kính: Scaffold trong suốt, nền do `AppBackdrop` vẽ.
+  static Color page(ThemeData t) {
+    final g = t.extension<GlassStyle>();
+    return g != null && g.on ? g.backdrop : t.scaffoldBackgroundColor;
+  }
+
+  /// Mặt kính: Tối sẫm hơn nền, Sáng gần trắng → khối tách hẳn khỏi nền.
+  static Color glassFill(ColorScheme s, double alpha) =>
+      (s.brightness == Brightness.dark
+              ? Color.lerp(s.surface, s.surfaceContainer, 0.35)!
+              : Color.lerp(s.surface, Colors.white, 0.75)!)
+          .withValues(alpha: alpha);
+
+  static Color _backdrop(ColorScheme s) => s.brightness == Brightness.dark
+      ? Color.lerp(
+          Color.lerp(s.surfaceContainer, s.onSurfaceVariant, 0.16)!, s.primary, 0.06)!
+      : Color.lerp(
+          Color.lerp(s.surface, s.onSurfaceVariant, 0.10)!, s.primary, 0.08)!;
   static const double pillHeight = 46;
 
-  static ThemeData light(SchemeRoles r) => _build(r, Brightness.light);
-  static ThemeData dark(SchemeRoles r) => _build(r, Brightness.dark);
+  static ThemeData light(SchemeRoles r, {GlassStyle glass = const GlassStyle()}) =>
+      _build(r, Brightness.light, glass);
+  static ThemeData dark(SchemeRoles r, {GlassStyle glass = const GlassStyle()}) =>
+      _build(r, Brightness.dark, glass);
 
   static Color _on(Color c) =>
       c.computeLuminance() > 0.45 ? const Color(0xFF111111) : Colors.white;
@@ -55,18 +73,29 @@ class AppTheme {
     );
   }
 
-  static ThemeData _build(SchemeRoles r, Brightness brightness) {
+  static ThemeData _build(SchemeRoles r, Brightness brightness, GlassStyle style) {
     final isDark = brightness == Brightness.dark;
     final scheme = schemeOf(r, brightness);
+    final g = style.copyWith(backdrop: _backdrop(scheme));
+    GlassBorder edge(BorderRadius br, {double depth = 1}) => GlassBorder(
+        borderRadius: br,
+        dark: isDark,
+        accent: scheme.primary,
+        light: g.light,
+        depth: depth);
+    final popup = scheme.surfaceContainerHigh.withValues(alpha: g.popupAlpha);
+    final scrim = Colors.black.withValues(alpha: isDark ? 0.42 : 0.28);
 
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
       brightness: brightness,
-      scaffoldBackgroundColor: Colors.transparent,
+      scaffoldBackgroundColor: g.on
+          ? Colors.transparent
+          : (isDark ? scheme.surface : scheme.surfaceContainerLowest),
       visualDensity: VisualDensity.standard,
       splashFactory: InkSparkle.splashFactory,
-      extensions: [isDark ? AppColors.dark : AppColors.light],
+      extensions: [isDark ? AppColors.dark : AppColors.light, g],
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
@@ -82,34 +111,43 @@ class AppTheme {
       cardTheme: CardThemeData(
         elevation: 0,
         margin: EdgeInsets.zero,
-        // Kính mờ: thẻ hơi trong để thấy nền chuyển màu phía sau.
-        color: r.content.withValues(alpha: isDark ? 0.66 : 0.88),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radius),
-          side: BorderSide(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.10)
-                  : scheme.outlineVariant.withValues(alpha: 0.7)),
-        ),
+        color: g.on ? glassFill(scheme, g.cardAlpha) : r.content,
+        shape: g.on
+            ? edge(BorderRadius.circular(glassRadius), depth: 0.8)
+            : RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(radius),
+                side: BorderSide(
+                    color: scheme.outlineVariant.withValues(alpha: 0.7)),
+              ),
       ),
-      dialogTheme: DialogThemeData(
-        backgroundColor: scheme.surfaceContainerHigh,
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(28),
-          side: BorderSide(
-              color: Colors.white.withValues(alpha: isDark ? 0.10 : 0)),
-        ),
-      ),
-      bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: scheme.surfaceContainerHigh,
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-          side: BorderSide(
-              color: Colors.white.withValues(alpha: isDark ? 0.10 : 0)),
-        ),
-      ),
+      dialogTheme: g.on
+          ? DialogThemeData(
+              backgroundColor: popup,
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              barrierColor: scrim,
+              shape: edge(BorderRadius.circular(28)),
+            )
+          : null,
+      bottomSheetTheme: g.on
+          ? BottomSheetThemeData(
+              backgroundColor: popup,
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              modalElevation: 0,
+              modalBarrierColor: scrim,
+              shape: edge(
+                  const BorderRadius.vertical(top: Radius.circular(28))),
+            )
+          : null,
+      popupMenuTheme: g.on
+          ? PopupMenuThemeData(
+              // Menu nhỏ không có lớp mờ phía sau nên gần đặc.
+              color: scheme.surfaceContainerHigh.withValues(alpha: 0.96),
+              surfaceTintColor: Colors.transparent,
+              shape: edge(BorderRadius.circular(18)),
+            )
+          : null,
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           shape: const StadiumBorder(),
@@ -137,14 +175,14 @@ class AppTheme {
         contentPadding: EdgeInsets.symmetric(horizontal: 16),
       ),
       pageTransitionsTheme: const PageTransitionsTheme(
-        builders: {
-          TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
-          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
-          TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
-          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
-        },
-      ),
+      builders: {
+        TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
+        TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
+        TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+      },
+    ),
     );
   }
 }

@@ -1,3 +1,8 @@
+## 2.26.0 (73)
+- Giao diện Kính làm lại: widget và thẻ nổi khối, viền bắt sáng, vạch sáng màu nhấn, nền có ánh sáng theo bảng màu.
+- Cài đặt › Giao diện: chọn Kính hoặc Phẳng (như cũ); chỉnh độ trong suốt, độ mờ nền, ánh sáng nền cho cả app, thanh điều hướng và popup.
+- Lịch chọn ngày mới: vuốt đổi tháng, chạm tên tháng để chọn nhanh tháng / năm; lịch tháng trong Nhật ký cùng kiểu.
+- Bảng chọn logo nằm giữa khung.
 ## 2.25.0 (72)
 - Giao diện kính mờ toàn app: nền chuyển màu có quầng sáng, thẻ trong suốt viền sáng, hộp thoại và bảng dưới bo góc lớn.
 - Tổng quan: thanh Kỳ nằm ngay trên thanh điều hướng; bỏ nút Chỉnh sửa, bấm giữ để chỉnh.

@@ -9,6 +9,7 @@ import '../../domain/services/donate_rules.dart';
 import '../../state/settings/app_settings.dart' show sharedPreferencesProvider;
 import '../forms/form_kit.dart';
 import '../forms/photo_save.dart';
+import '../widgets/app_popups.dart';
 
 /// Bật nhắc ủng hộ (test tắt để không mở bảng bất ngờ).
 final donatePromptEnabledProvider = Provider<bool>((ref) => true);
@@ -108,7 +109,7 @@ class _DonateHostState extends ConsumerState<DonateHost>
   Widget build(BuildContext context) => widget.child;
 }
 
-Future<void> showDonateSheet(BuildContext context) => showModalBottomSheet<void>(
+Future<void> showDonateSheet(BuildContext context) => showAppSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,

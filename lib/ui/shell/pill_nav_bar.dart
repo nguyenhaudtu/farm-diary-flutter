@@ -1,14 +1,11 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 import 'dart:ui' show lerpDouble;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import '../../core/theme/app_theme.dart';
-import '../../state/settings/app_settings.dart';
+import '../widgets/glass.dart';
 import '../../state/navigation/app_tab.dart';
 import '../../state/navigation/nav_controller.dart';
 import 'tab_icon.dart';
@@ -29,51 +26,7 @@ class PillNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Consumer(builder: (context, ref, _) {
-      final blur = ref.watch(appSettingsProvider.select((s) => s.blur));
-      final sigma = ref.watch(appSettingsProvider.select((s) => s.navBlur));
-      final opacity =
-          ref.watch(appSettingsProvider.select((s) => s.navOpacity));
-      final bar = Material(
-        color: blur
-            ? scheme.surfaceContainer.withValues(alpha: opacity)
-            : scheme.surfaceContainer,
-        shape: blur
-            ? StadiumBorder(
-                side: BorderSide(
-                    color: scheme.primary.withValues(alpha: 0.55), width: 1.3))
-            : StadiumBorder(
-                side: BorderSide(
-                    color: scheme.primary.withValues(alpha: 0.55), width: 1.3)),
-        elevation: blur ? 0 : 3,
-        shadowColor: scheme.shadow.withValues(alpha: 0.35),
-        clipBehavior: Clip.antiAlias,
-        child: _body(context, scheme),
-      );
-      // Quầng sáng mờ quanh thanh (không có nền đặc phía dưới).
-      Widget glow(Widget child) => DecoratedBox(
-            decoration: ShapeDecoration(
-              shape: const StadiumBorder(),
-              shadows: [
-                BoxShadow(
-                  color: scheme.primary.withValues(alpha: 0.28),
-                  blurRadius: 22,
-                  spreadRadius: 1,
-                ),
-              ],
-            ),
-            child: child,
-          );
-      if (!blur || sigma < 0.5) return glow(bar);
-      // Làm mờ nền phía sau thanh (tắt được ở Cài đặt → Giao diện).
-      return glow(ClipPath(
-        clipper: const ShapeBorderClipper(shape: StadiumBorder()),
-        child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-          child: bar,
-        ),
-      ));
-    });
+    return GlassPill(child: _body(context, scheme));
   }
 
   Widget _body(BuildContext context, ColorScheme scheme) {

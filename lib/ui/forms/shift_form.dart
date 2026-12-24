@@ -28,6 +28,7 @@ import 'form_images.dart';
 import 'form_kit.dart';
 import 'recipe_form.dart' show pickStockItem;
 import '../../core/i18n/i18n.dart';
+import '../widgets/app_popups.dart';
 
 /// Form Thêm / Sửa ca làm. Trả về id ca đã lưu (ca đầu nếu là chuỗi), null nếu hủy.
 ///
@@ -317,7 +318,7 @@ class _ShiftFormState extends ConsumerState<ShiftForm> {
     _refreshStageHint();
   }
 
-  Future<bool?> _askApplyLater(int n) => showDialog<bool>(
+  Future<bool?> _askApplyLater(int n) => showAppDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: Text('Áp dụng cho các ca phía sau?'.tr),

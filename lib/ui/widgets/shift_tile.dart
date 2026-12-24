@@ -14,6 +14,7 @@ import '../details/master_detail.dart';
 import '../pages/diary/shift_actions_sheet.dart';
 import 'common.dart';
 import '../../core/i18n/i18n.dart';
+import '../widgets/app_popups.dart';
 
 /// Ô ca làm. Vuốt (quy ước bản cũ):
 /// - vuốt trái → **Nhân bản** sang hôm nay (ca dự kiến);
@@ -176,7 +177,7 @@ class ShiftTile extends ConsumerWidget {
           final repo = ref.read(shiftRepositoryProvider);
           if (direction == DismissDirection.endToStart) {
             // Vuốt nhầm khi cuộn rất dễ tạo ca thừa ở mọi máy → hỏi lại.
-            final ok = await showDialog<bool>(
+            final ok = await showAppDialog<bool>(
               context: context,
               builder: (ctx) => AlertDialog(
                 title: Text('Nhân bản ca sang hôm nay?'.tr),

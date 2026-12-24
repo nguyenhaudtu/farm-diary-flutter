@@ -9,6 +9,7 @@ import '../../../state/db_providers.dart';
 import '../../../state/today_data.dart';
 import '../../forms/form_kit.dart';
 import '../../../core/i18n/i18n.dart';
+import '../../widgets/glass.dart';
 
 /// Cẩm nang theo giai đoạn: việc nên làm từng giai đoạn / từng mốc ngày sau
 /// làm bông hoặc xổ nhụy. Nạp mẫu lần đầu; mọi mục sửa / xóa / thêm được.
@@ -251,9 +252,8 @@ class _StageCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Card(
+    return ClippedCard(
       margin: const EdgeInsets.only(top: 12),
-      clipBehavior: Clip.antiAlias,
       child: Theme(
         data: theme.copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(

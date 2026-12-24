@@ -45,8 +45,7 @@ void main() {
     expect(s.onSurface, r.title);
     expect(s.onSurfaceVariant, r.desc);
     expect(s.outlineVariant, r.divider);
-    expect(AppTheme.light(r).cardTheme.color,
-        r.content.withValues(alpha: 0.88)); // thẻ kính hơi trong
+    expect(AppTheme.light(r).cardTheme.color, r.content);
   });
 
   test('bản cũ: màu gốc có sẵn → bảng phối tương ứng', () async {

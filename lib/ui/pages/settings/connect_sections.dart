@@ -29,6 +29,7 @@ import '../../shell/update_dialog.dart';
 import '../library/library_page.dart';
 import '../../onboarding/onboarding_page.dart';
 import '../../../core/i18n/i18n.dart';
+import '../../widgets/app_popups.dart';
 
 Widget _sub(BuildContext context, String text) => Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -413,7 +414,7 @@ class _SheetsSectionState extends ConsumerState<SheetsSection> {
     final (k, msg) = await ref.read(syncServiceProvider.notifier).check();
     if (!mounted) return;
     setState(() => _busy = false);
-    await showDialog<void>(
+    await showAppDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(k?.ok == true
@@ -561,7 +562,7 @@ class _ImagesSectionState extends ConsumerState<ImagesSection> {
       showToast(ScaffoldMessenger.of(context), 'Chưa có vụ nào.'.tr);
       return;
     }
-    final pick = await showDialog<SeasonRow>(
+    final pick = await showAppDialog<SeasonRow>(
       context: context,
       builder: (ctx) => SimpleDialog(
         title: Text('Tải ảnh theo vụ'.tr),
@@ -782,7 +783,7 @@ class _BackupSectionState extends ConsumerState<BackupSection> {
       showToast(messenger, e.message);
       return;
     }
-    final ok = await showDialog<bool>(
+    final ok = await showAppDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Khôi phục từ bản sao lưu?'.tr),
@@ -831,7 +832,7 @@ class _BackupSectionState extends ConsumerState<BackupSection> {
       final json = await ref.read(backupPickerProvider)();
       if (json == null || !mounted) return;
       final total = SettingsPortService.inspect(json);
-      final ok = await showDialog<bool>(
+      final ok = await showAppDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: Text('Nhập cài đặt?'.tr),
@@ -982,7 +983,7 @@ Future<bool> _confirmDialog(
   String? ack,
 }) async {
   var checked = ack == null;
-  final ok = await showDialog<bool>(
+  final ok = await showAppDialog<bool>(
     context: context,
     builder: (ctx) => StatefulBuilder(builder: (ctx, setLocal) {
       final scheme = Theme.of(ctx).colorScheme;
@@ -1112,7 +1113,7 @@ class _DevicesSectionState extends ConsumerState<DevicesSection> {
     final me = _me ?? await ref.read(syncServiceProvider.notifier).thisDevice();
     if (!mounted) return;
     final c = TextEditingController(text: me.name);
-    final name = await showDialog<String>(
+    final name = await showAppDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Tên máy này'.tr),

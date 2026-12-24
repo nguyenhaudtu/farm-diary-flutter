@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/format/vn_format.dart';
 import '../../core/layout/breakpoints.dart';
 import '../../core/i18n/i18n.dart';
+import '../widgets/app_popups.dart';
+import '../widgets/app_date_picker.dart';
 
 /// Mở form: màn rộng → hộp thoại giữa màn (rộng tối đa 560 px);
 /// điện thoại → bảng trượt lên, tự đẩy lên khi bàn phím mở.
@@ -12,7 +14,7 @@ Future<T?> showFormSheet<T>(
   required Widget Function(BuildContext context) builder,
 }) {
   if (context.isWide) {
-    return showDialog<T>(
+    return showAppDialog<T>(
       context: context,
       builder: (ctx) => Dialog(
         insetPadding: const EdgeInsets.all(24),
@@ -26,7 +28,7 @@ Future<T?> showFormSheet<T>(
       ),
     );
   }
-  return showModalBottomSheet<T>(
+  return showAppSheet<T>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -188,7 +190,7 @@ class DateField extends StatelessWidget {
     return InkWell(
       borderRadius: BorderRadius.circular(12),
       onTap: () async {
-        final picked = await showDatePicker(
+        final picked = await showAppDatePicker(
           context: context,
           initialDate: value,
           firstDate: DateTime(2015),
@@ -242,7 +244,7 @@ class SuggestChips extends StatelessWidget {
 /// Hỏi lại trước khi xóa (không còn Hoàn tác). Trả true khi người dùng bấm Xóa.
 Future<bool> confirmDelete(BuildContext context, String title,
     {String? body}) async {
-  final ok = await showDialog<bool>(
+  final ok = await showAppDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
       title: Text(title),
