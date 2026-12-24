@@ -1,3 +1,8 @@
+## 2.25.0 (72)
+- Giao diện kính mờ toàn app: nền chuyển màu có quầng sáng, thẻ trong suốt viền sáng, hộp thoại và bảng dưới bo góc lớn.
+- Tổng quan: thanh Kỳ nằm ngay trên thanh điều hướng; bỏ nút Chỉnh sửa, bấm giữ để chỉnh.
+- Lịch hôm nay: thêm tiết khí hiện tại và tiết kế tiếp.
+- Thời tiết: thêm bình minh, nắng đỉnh, hoàng hôn và chỉ số UV.
 ## 2.24.0 (71)
 - Trang Hôm nay đổi thành Tổng quan: các widget xếp như màn hình chính iPhone (Lịch, Thời tiết, Chi phí, Ca dự kiến, Ca làm, Chu kỳ, Kho, Công & nợ, Thu hoạch & lãi).
 - 3 cỡ Nhỏ / Vừa / Lớn, mỗi widget có biểu đồ và % tăng giảm so với kỳ trước.

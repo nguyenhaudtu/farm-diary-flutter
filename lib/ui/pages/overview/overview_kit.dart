@@ -41,46 +41,71 @@ class OvCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final c = accent ?? scheme.primary;
-    return Material(
-      color: scheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(22),
-        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5)),
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    // Kính mờ: nền chuyển màu nhẹ, viền sáng, quầng màu nhấn.
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            scheme.surfaceContainerHigh.withValues(alpha: dark ? 0.78 : 0.95),
+            scheme.surfaceContainerLow.withValues(alpha: dark ? 0.55 : 0.85),
+          ],
+        ),
+        border: Border.all(
+            color: dark
+                ? Colors.white.withValues(alpha: 0.12)
+                : scheme.outlineVariant.withValues(alpha: 0.6)),
+        boxShadow: [
+          BoxShadow(
+              color: c.withValues(alpha: dark ? 0.10 : 0.07),
+              blurRadius: 22,
+              offset: const Offset(0, 8)),
+        ],
       ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: EdgeInsets.all(pad),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 26,
-                    height: 26,
-                    decoration: BoxDecoration(
-                      color: c.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(9),
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(24),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: EdgeInsets.all(pad),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 26,
+                      height: 26,
+                      decoration: BoxDecoration(
+                        color: c.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: Icon(icon, size: 16, color: c),
                     ),
-                    child: Icon(icon, size: 16, color: c),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: scheme.onSurfaceVariant)),
-                  ),
-                  if (trailing != null) trailing!,
-                ],
-              ),
-              const SizedBox(height: 8),
-              Expanded(child: child),
-            ],
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context)
+                              .textTheme
+                              .labelLarge
+                              ?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: scheme.onSurfaceVariant)),
+                    ),
+                    if (trailing != null) trailing!,
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Expanded(child: child),
+              ],
+            ),
           ),
         ),
       ),
@@ -516,5 +541,182 @@ class OvEmpty extends StatelessWidget {
         ),
       );
     });
+  }
+}
+
+/// Cung mặt trời trong ngày: bình minh – nắng đỉnh – hoàng hôn, chấm vàng là
+/// vị trí hiện tại.
+class OvSunArc extends StatelessWidget {
+  const OvSunArc({
+    super.key,
+    required this.sunrise,
+    required this.noon,
+    required this.sunset,
+    required this.nowMin,
+    required this.color,
+    this.arcHeight = 54,
+    required this.labels,
+  });
+
+  /// Phút kể từ 0h.
+  final int sunrise;
+  final int noon;
+  final int sunset;
+  final int nowMin;
+  final Color color;
+  final double arcHeight;
+
+  /// [Bình minh, Nắng đỉnh, Hoàng hôn].
+  final List<String> labels;
+
+  static String _t(int m) {
+    final x = m % 1440;
+    return '${(x ~/ 60).toString().padLeft(2, '0')}:${(x % 60).toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final f = sunset <= sunrise
+        ? 0.0
+        : ((nowMin - sunrise) / (sunset - sunrise)).clamp(0.0, 1.0);
+    final up = nowMin >= sunrise && nowMin <= sunset;
+    Widget col(String label, int m, CrossAxisAlignment a) => Column(
+          crossAxisAlignment: a,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            OvText(_t(m), strong: true, size: 12),
+            OvText(label, size: 10),
+          ],
+        );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          height: arcHeight,
+          width: double.infinity,
+          child: CustomPaint(
+            painter: _SunArcPainter(
+              f: f,
+              up: up,
+              color: color,
+              track: scheme.surfaceContainerHighest,
+              glow: scheme.surface,
+            ),
+          ),
+        ),
+        const SizedBox(height: 2),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            col(labels[0], sunrise, CrossAxisAlignment.start),
+            col(labels[1], noon, CrossAxisAlignment.center),
+            col(labels[2], sunset, CrossAxisAlignment.end),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _SunArcPainter extends CustomPainter {
+  _SunArcPainter({
+    required this.f,
+    required this.up,
+    required this.color,
+    required this.track,
+    required this.glow,
+  });
+  final double f;
+  final bool up;
+  final Color color;
+  final Color track;
+  final Color glow;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const pad = 8.0;
+    final rx = size.width / 2 - pad;
+    final base = size.height - 4;
+    final ry = base - 8;
+    final cx = size.width / 2;
+    final rect = Rect.fromLTRB(cx - rx, base - ry, cx + rx, base + ry);
+    final p = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(rect, math.pi, math.pi, false, p..color = track);
+    // Đường chân trời.
+    canvas.drawLine(Offset(pad - 4, base), Offset(size.width - pad + 4, base),
+        Paint()
+          ..color = track
+          ..strokeWidth = 1);
+    if (f > 0) {
+      canvas.drawArc(
+          rect,
+          math.pi,
+          math.pi * f,
+          false,
+          p
+            ..shader = LinearGradient(colors: [
+              color.withValues(alpha: 0.4),
+              color,
+            ]).createShader(rect)
+            ..color = color);
+      p.shader = null;
+    }
+    final t = math.pi * f;
+    final pos = Offset(cx - rx * math.cos(t), base - ry * math.sin(t));
+    if (up) {
+      canvas.drawCircle(
+          pos, 11, Paint()..color = color.withValues(alpha: 0.22));
+    }
+    canvas.drawCircle(pos, 5.5, Paint()..color = up ? color : track);
+    canvas.drawCircle(
+        pos,
+        5.5,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5
+          ..color = glow);
+  }
+
+  @override
+  bool shouldRepaint(_SunArcPainter o) =>
+      o.f != f || o.up != up || o.color != color || o.track != track;
+}
+
+/// Chỉ số UV: màu và mức theo thang WHO.
+class OvUvChip extends StatelessWidget {
+  const OvUvChip(this.uv, {super.key, this.showLevel = true});
+  final double? uv;
+  final bool showLevel;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = uv;
+    if (v == null) return const SizedBox.shrink();
+    final (c, lv) = v < 3
+        ? (const Color(0xFF43A047), 'Thấp'.tr)
+        : v < 6
+            ? (const Color(0xFFF9A825), 'Vừa'.tr)
+            : v < 8
+                ? (const Color(0xFFFB8C00), 'Cao'.tr)
+                : v < 11
+                    ? (const Color(0xFFE53935), 'Rất cao'.tr)
+                    : (const Color(0xFF8E24AA), 'Cực cao'.tr);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: c.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: c.withValues(alpha: 0.5)),
+      ),
+      child: Text(
+        showLevel ? 'UV ${v.round()} · $lv' : 'UV ${v.round()}',
+        maxLines: 1,
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: c),
+      ),
+    );
   }
 }

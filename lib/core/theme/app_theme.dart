@@ -9,7 +9,12 @@ import 'app_palette.dart';
 class AppTheme {
   const AppTheme._();
 
-  static const double radius = 16;
+  static const double radius = 22;
+
+  /// Màu nền trang (Scaffold trong suốt để hiện [AppBackdrop]).
+  static Color page(ThemeData t) => t.brightness == Brightness.dark
+      ? t.colorScheme.surface
+      : t.colorScheme.surfaceContainerLowest;
   static const double pillHeight = 46;
 
   static ThemeData light(SchemeRoles r) => _build(r, Brightness.light);
@@ -58,8 +63,7 @@ class AppTheme {
       useMaterial3: true,
       colorScheme: scheme,
       brightness: brightness,
-      scaffoldBackgroundColor:
-          isDark ? scheme.surface : scheme.surfaceContainerLowest,
+      scaffoldBackgroundColor: Colors.transparent,
       visualDensity: VisualDensity.standard,
       splashFactory: InkSparkle.splashFactory,
       extensions: [isDark ? AppColors.dark : AppColors.light],
@@ -78,10 +82,32 @@ class AppTheme {
       cardTheme: CardThemeData(
         elevation: 0,
         margin: EdgeInsets.zero,
-        color: r.content,
+        // Kính mờ: thẻ hơi trong để thấy nền chuyển màu phía sau.
+        color: r.content.withValues(alpha: isDark ? 0.66 : 0.88),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radius),
-          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.7)),
+          side: BorderSide(
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.10)
+                  : scheme.outlineVariant.withValues(alpha: 0.7)),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: scheme.surfaceContainerHigh,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(28),
+          side: BorderSide(
+              color: Colors.white.withValues(alpha: isDark ? 0.10 : 0)),
+        ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: scheme.surfaceContainerHigh,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          side: BorderSide(
+              color: Colors.white.withValues(alpha: isDark ? 0.10 : 0)),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(

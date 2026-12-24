@@ -22,6 +22,7 @@ import 'ui/shell/donate.dart';
 import 'ui/shell/home_widget_host.dart';
 import 'ui/shell/update_dialog.dart';
 import 'ui/shell/web_theme_color.dart';
+import 'ui/widgets/app_backdrop.dart';
 
 class FarmDiaryApp extends ConsumerWidget {
   const FarmDiaryApp({super.key});
@@ -30,8 +31,8 @@ class FarmDiaryApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Chỉ rebuild MaterialApp khi đổi giao diện/màu, không khi đổi cài đặt khác.
     final mode = ref.watch(appSettingsProvider.select((s) => s.themeMode));
-    final light = ref.watch(
-        appSettingsProvider.select((s) => s.rolesFor(Brightness.light)));
+    final light = ref
+        .watch(appSettingsProvider.select((s) => s.rolesFor(Brightness.light)));
     final dark = ref
         .watch(appSettingsProvider.select((s) => s.rolesFor(Brightness.dark)));
     final lang = ref.watch(effectiveLanguageProvider);
@@ -46,7 +47,8 @@ class FarmDiaryApp extends ConsumerWidget {
       theme: AppTheme.light(light),
       darkTheme: AppTheme.dark(dark),
       themeAnimationDuration: const Duration(milliseconds: 220),
-      locale: lang == AppLang.vi ? const Locale('vi', 'VN') : const Locale('en'),
+      locale:
+          lang == AppLang.vi ? const Locale('vi', 'VN') : const Locale('en'),
       supportedLocales: const [Locale('vi', 'VN'), Locale('en')],
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
@@ -62,9 +64,8 @@ class FarmDiaryApp extends ConsumerWidget {
           value: SystemUiOverlayStyle(
             // Web: màu này thành meta theme-color của trình duyệt — trong suốt
             // bị vẽ thành dải đen → dùng màu nền app (theo Sáng / Tối).
-            statusBarColor: kIsWeb
-                ? Theme.of(context).scaffoldBackgroundColor
-                : Colors.transparent,
+            statusBarColor:
+                kIsWeb ? AppTheme.page(Theme.of(context)) : Colors.transparent,
             systemNavigationBarColor: Colors.transparent,
             systemNavigationBarDividerColor: Colors.transparent,
             systemNavigationBarContrastEnforced: false,
@@ -76,7 +77,9 @@ class FarmDiaryApp extends ConsumerWidget {
             title: 'Nhật ký nông nghiệp'.tr,
             child: DateFormatRefresh(
               child: KeyboardGuard(
-                child: KeyboardScope(child: child ?? const SizedBox.shrink()),
+                child: KeyboardScope(
+                    child:
+                        AppBackdrop(child: child ?? const SizedBox.shrink())),
               ),
             ),
           ),
@@ -85,7 +88,8 @@ class FarmDiaryApp extends ConsumerWidget {
       home: const OnboardingHost(
           child: UpdateHost(
               child: DayReminderHost(
-                  child: HomeWidgetHost(child: DonateHost(child: AppShell()))))),
+                  child:
+                      HomeWidgetHost(child: DonateHost(child: AppShell()))))),
     );
   }
 }

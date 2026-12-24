@@ -330,10 +330,8 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
     });
   }
 
-  Widget _header(bool editing) {
-    final scheme = Theme.of(context).colorScheme;
-    final span = ref.watch(ovSpanProvider(OvPeriod.common)).span;
-    ref.watch(ovPeriodProvider);
+  /// Hàng nút chỉ hiện khi đang chỉnh (vào chế độ chỉnh bằng cách bấm giữ).
+  Widget _editBar(bool editing) {
     Widget chip(IconData i, String t, VoidCallback f, {bool filled = false}) =>
         Padding(
           padding: const EdgeInsets.only(right: 8),
@@ -347,13 +345,13 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
             label: Text(t),
           ),
         );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 12, 6),
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 180),
-        child: editing
-            ? Row(
-                key: const ValueKey('edit'),
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 180),
+      alignment: Alignment.topCenter,
+      child: editing
+          ? Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 12, 6),
+              child: Row(
                 children: [
                   Expanded(
                     child: SingleChildScrollView(
@@ -367,65 +365,70 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
                   ),
                   chip(Icons.check, 'Xong'.tr, _done, filled: true),
                 ],
-              )
-            : Row(
-                key: const ValueKey('view'),
-                children: [
-                  Flexible(
-                      child: Container(
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(24),
-                    ),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        tooltip: 'Kỳ trước'.tr,
-                        onPressed: _canBack() ? () => _stepPeriod(-1) : null,
-                        icon: const Icon(Icons.chevron_left_rounded),
-                      ),
-                      Flexible(
-                          child: InkWell(
-                        borderRadius: BorderRadius.circular(16),
-                        onTap: _cycleKind,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 6),
-                          child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            Icon(Icons.date_range_outlined,
-                                size: 16, color: scheme.primary),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(span.label,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 13)),
-                            ),
-                            const SizedBox(width: 2),
-                            Icon(Icons.unfold_more_rounded,
-                                size: 16, color: scheme.onSurfaceVariant),
-                          ]),
-                        ),
-                      )),
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        tooltip: 'Kỳ sau'.tr,
-                        onPressed: _canForward() ? () => _stepPeriod(1) : null,
-                        icon: const Icon(Icons.chevron_right_rounded),
-                      ),
-                    ]),
-                  )),
-                  const SizedBox(width: 4),
-                  IconButton(
-                    tooltip: 'Chỉnh sửa'.tr,
-                    onPressed: _enterEdit,
-                    icon: const Icon(Icons.dashboard_customize_outlined),
-                  ),
-                ],
               ),
+            )
+          : const SizedBox(width: double.infinity),
+    );
+  }
+
+  /// Thanh Kỳ nổi ngay trên thanh điều hướng: ‹ kỳ › (bấm nhãn đổi loại kỳ).
+  Widget _periodBar() {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final span = ref.watch(ovSpanProvider(OvPeriod.common)).span;
+    ref.watch(ovPeriodProvider);
+    return Container(
+      decoration: BoxDecoration(
+        color:
+            scheme.surfaceContainerHigh.withValues(alpha: dark ? 0.82 : 0.94),
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(
+            color: scheme.primary.withValues(alpha: dark ? 0.35 : 0.3)),
+        boxShadow: [
+          BoxShadow(
+              color: scheme.primary.withValues(alpha: 0.14),
+              blurRadius: 18,
+              offset: const Offset(0, 4)),
+        ],
       ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          tooltip: 'Kỳ trước'.tr,
+          onPressed: _canBack() ? () => _stepPeriod(-1) : null,
+          icon: const Icon(Icons.chevron_left_rounded),
+        ),
+        Flexible(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: _cycleKind,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.date_range_outlined,
+                    size: 16, color: scheme.primary),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(span.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w700, fontSize: 13)),
+                ),
+                const SizedBox(width: 2),
+                Icon(Icons.unfold_more_rounded,
+                    size: 16, color: scheme.onSurfaceVariant),
+              ]),
+            ),
+          ),
+        ),
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          tooltip: 'Kỳ sau'.tr,
+          onPressed: _canForward() ? () => _stepPeriod(1) : null,
+          icon: const Icon(Icons.chevron_right_rounded),
+        ),
+      ]),
     );
   }
 
@@ -460,7 +463,7 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
   Widget _screen(int p, OvLayoutState st, bool editing) {
     final items = st.pages[p];
     final rects = ovPack(items, _w);
-    final bottom = MediaQuery.paddingOf(context).bottom + 56;
+    final bottom = MediaQuery.paddingOf(context).bottom + 120;
     final sc = _sc(p);
     return RefreshIndicator(
       onRefresh: _pullRefresh,
@@ -517,7 +520,7 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
       _w = math.min(c.maxWidth - 32, 720.0);
       return Column(
         children: [
-          _header(editing),
+          _editBar(editing),
           if (empty) const OvEmptyDataCard(),
           Expanded(
             child: Stack(
@@ -558,41 +561,54 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
                       ),
                     ),
                   ),
-                if (count > 1 || editing)
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: MediaQuery.paddingOf(context).bottom + 8,
-                    child: IgnorePointer(
-                      child: Center(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 5),
-                          decoration: BoxDecoration(
-                            color: scheme.surfaceContainerHigh
-                                .withValues(alpha: 0.9),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            for (var i = 0; i < count; i++)
-                              AnimatedContainer(
-                                duration: const Duration(milliseconds: 200),
-                                margin:
-                                    const EdgeInsets.symmetric(horizontal: 3),
-                                width: i == _page ? 16 : 6,
-                                height: 6,
-                                decoration: BoxDecoration(
-                                  color: i == _page
-                                      ? scheme.primary
-                                      : scheme.outlineVariant,
-                                  borderRadius: BorderRadius.circular(3),
-                                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: MediaQuery.paddingOf(context).bottom + 14,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (count > 1 || editing)
+                        IgnorePointer(
+                          child: Center(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: scheme.surfaceContainerHigh
+                                    .withValues(alpha: 0.9),
+                                borderRadius: BorderRadius.circular(12),
                               ),
-                          ]),
+                              child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    for (var i = 0; i < count; i++)
+                                      AnimatedContainer(
+                                        duration:
+                                            const Duration(milliseconds: 200),
+                                        margin: const EdgeInsets.symmetric(
+                                            horizontal: 3),
+                                        width: i == _page ? 16 : 6,
+                                        height: 6,
+                                        decoration: BoxDecoration(
+                                          color: i == _page
+                                              ? scheme.primary
+                                              : scheme.outlineVariant,
+                                          borderRadius:
+                                              BorderRadius.circular(3),
+                                        ),
+                                      ),
+                                  ]),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
+                      if (!editing) ...[
+                        const SizedBox(height: 8),
+                        Center(child: _periodBar()),
+                      ],
+                    ],
                   ),
+                ),
               ],
             ),
           ),

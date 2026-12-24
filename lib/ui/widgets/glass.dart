@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../state/settings/app_settings.dart';
+import '../../core/theme/app_theme.dart';
 
 /// Nền fade nhẹ cho các thanh nổi (thanh chức năng, thanh lọc, ô tìm kiếm Cài
 /// đặt): trong suốt ở trên, đậm dần xuống dưới theo màu nền giao diện Sáng / Tối.
@@ -16,7 +17,7 @@ class GlassBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg = Theme.of(context).scaffoldBackgroundColor;
+    final bg = AppTheme.page(Theme.of(context));
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(

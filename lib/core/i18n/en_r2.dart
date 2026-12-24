@@ -901,4 +901,12 @@ const Map<String, String> enR2 = {
   'Màn hình trống. Kéo widget vào đây hoặc bấm Thêm widget.':
       'Empty screen. Drag a widget here or tap Add widget.',
   'Chưa có đợt thu hoạch trong {0}': 'No harvest in {0}',
+  'Thấp': 'Low',
+  'Cao': 'High',
+  'Rất cao': 'Very high',
+  'Cực cao': 'Extreme',
+  'Tiết khí': 'Solar term',
+  'Tiết kế': 'Next term',
+  'Tiết {0}': 'Term: {0}',
+  '{0} sau': '{0} in',
 };

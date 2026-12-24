@@ -14,6 +14,7 @@ import '../../../domain/models/stock_item.dart';
 import '../../../domain/services/day.dart';
 import '../../../domain/services/lunar.dart';
 import '../../../domain/services/money_rules.dart';
+import '../../../domain/services/sun_times.dart';
 import '../../../domain/services/today_rules.dart';
 import '../../../state/data_providers.dart';
 import '../../../state/diary_range.dart';
@@ -23,6 +24,7 @@ import '../../../state/navigation/app_tab.dart';
 import '../../../state/navigation/nav_controller.dart';
 import '../../../state/navigation/sub_tab_request.dart';
 import '../../../state/today_data.dart';
+import '../../../state/weather_state.dart';
 import '../../widgets/shift_tile.dart';
 import 'overview_kit.dart';
 
@@ -1124,19 +1126,31 @@ class _WeatherW extends ConsumerWidget {
     }
 
     final t = at(today);
-    final y = at(Day.add(today, -1));
     const warm = Color(0xFFF59E0B);
     String deg(double? v) => v == null ? '—' : '${v.round()}°';
-    final dTemp =
-        (t?.tmax != null && y?.tmax != null) ? t!.tmax! - y!.tmax! : null;
     final days = [
-      for (var i = 0; i < (size == OvSize.l ? 7 : 5); i++) Day.add(today, i)
+      for (var i = 0; i < (size == OvSize.l ? 7 : 5); i++) Day.add(today, i),
     ];
     final rain = [for (final d in days) (at(d)?.rain ?? 0).toDouble()];
     final labels = [for (final d in days) VnFormat.weekdayShort(d)];
 
+    // Bình minh – nắng đỉnh – hoàng hôn (tính offline theo vị trí vườn) và UV.
+    final loc = ref.watch(gardenLocationProvider).value ?? const GardenLocation();
+    final sun = SunTimes.of(today, lat: loc.lat, lng: loc.lng);
+    final uv = ref.watch(weatherControllerProvider).snapshot?.on(today)?.uv;
+    final arcLabels = ['Bình minh'.tr, 'Nắng đỉnh'.tr, 'Hoàng hôn'.tr];
+    Widget arc(double h) => OvSunArc(
+          sunrise: sun.sunrise,
+          noon: sun.noon,
+          sunset: sun.sunset,
+          nowMin: today.hour * 60 + today.minute,
+          color: warm,
+          arcHeight: h,
+          labels: arcLabels,
+        );
+
     Widget body;
-    if (rows.isEmpty) {
+    if (rows.isEmpty && size != OvSize.l && size != OvSize.m) {
       body = OvEmpty('Chưa có dữ liệu thời tiết.'.tr,
           icon: Icons.cloud_off_outlined);
     } else {
@@ -1148,17 +1162,29 @@ class _WeatherW extends ConsumerWidget {
               Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
                 Icon(_icon(t), color: warm, size: 28),
                 const SizedBox(width: 8),
-                OvBig(deg(t?.tmax), size: 30),
+                Flexible(child: OvBig(deg(t?.tmax), size: 30)),
               ]),
-              const SizedBox(height: 4),
+              const SizedBox(height: 2),
               OvText('Thấp nhất {0}'.trf([deg(t?.tmin)])),
               const Spacer(),
               Row(children: [
                 Icon(Icons.water_drop_outlined,
                     size: 14, color: scheme.primary),
-                const SizedBox(width: 4),
-                OvText('{0} mm'.trf([VnFormat.number(t?.rain ?? 0)]),
-                    strong: true),
+                const SizedBox(width: 3),
+                Flexible(
+                  child: OvText('{0} mm'.trf([VnFormat.number(t?.rain ?? 0)]),
+                      strong: true),
+                ),
+                const SizedBox(width: 6),
+                Flexible(child: OvUvChip(uv, showLevel: false)),
+              ]),
+              const SizedBox(height: 4),
+              Row(children: [
+                const Icon(Icons.wb_twilight, size: 14, color: warm),
+                const SizedBox(width: 3),
+                OvText(
+                    '${SunTimes.hhmm(sun.sunrise)} · ${SunTimes.hhmm(sun.sunset)}',
+                    size: 11),
               ]),
             ],
           );
@@ -1179,22 +1205,14 @@ class _WeatherW extends ConsumerWidget {
                   const Spacer(),
                   OvText('Mưa {0} mm'.trf([VnFormat.number(t?.rain ?? 0)]),
                       strong: true),
-                  if (dTemp != null)
-                    OvText(dTemp >= 0
-                        ? 'Nóng hơn hôm qua {0}°'.trf([dTemp.abs().round()])
-                        : 'Mát hơn hôm qua {0}°'.trf([dTemp.abs().round()])),
+                  const SizedBox(height: 3),
+                  Align(
+                      alignment: Alignment.centerLeft, child: OvUvChip(uv)),
                 ],
               ),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              flex: 5,
-              child: OvColumns(
-                  values: rain,
-                  labels: labels,
-                  color: scheme.primary,
-                  highlight: 0),
-            ),
+            const SizedBox(width: 14),
+            Expanded(flex: 6, child: Center(child: arc(56))),
           ]);
         case OvSize.l:
           body = Column(
@@ -1203,7 +1221,7 @@ class _WeatherW extends ConsumerWidget {
               Row(children: [
                 Icon(_icon(t), color: warm, size: 34),
                 const SizedBox(width: 10),
-                OvBig(deg(t?.tmax), size: 38),
+                OvBig(deg(t?.tmax), size: 36),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -1215,12 +1233,13 @@ class _WeatherW extends ConsumerWidget {
                     ],
                   ),
                 ),
+                OvUvChip(uv),
               ]),
-              const SizedBox(height: 12),
-              OvText('Nhiệt độ thấp – cao'.tr, strong: true),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
+              arc(52),
+              const SizedBox(height: 8),
               SizedBox(
-                height: 88,
+                height: 70,
                 child: CustomPaint(
                   painter: _TempRangePainter(
                     mins: [for (final d in days) at(d)?.tmin],
@@ -1233,9 +1252,7 @@ class _WeatherW extends ConsumerWidget {
                   size: Size.infinite,
                 ),
               ),
-              const SizedBox(height: 10),
-              OvText('Lượng mưa (mm)'.tr, strong: true),
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
               Expanded(
                 child: OvColumns(
                     values: rain,
@@ -1340,10 +1357,9 @@ class _TodayW extends ConsumerWidget {
     final lunar = LunarDate.fromSolar(now);
     final shifts = ref.watch(shiftsProvider);
     final week = TodayRules.inWeek(shifts, now);
-    final weekCost = week
-        .where((s) => s.status != ShiftStatus.planned)
-        .fold<int>(0, (s, e) => s + e.totalCost);
     final lunarText = 'Âm lịch {0}/{1}'.trf([lunar.day, lunar.month]);
+    final term = SolarTerm.on(now);
+    final (nextTerm, nextDays) = SolarTerm.next(now);
 
     Widget body;
     switch (size) {
@@ -1355,7 +1371,8 @@ class _TodayW extends ConsumerWidget {
             const SizedBox(height: 2),
             OvText(VnFormat.weekdayLong(now), strong: true, size: 13),
             const Spacer(),
-            OvText('Tháng {0}/{1}'.trf([now.month, now.year])),
+            OvText('Tiết {0}'.trf([term.name]),
+                strong: true, color: scheme.primary),
             OvText(lunarText),
           ],
         );
@@ -1381,9 +1398,10 @@ class _TodayW extends ConsumerWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _MiniFigure('Tuần này'.tr, '${week.length} ${'ca'.tr}', null),
+                _MiniFigure('Tiết khí'.tr, term.name, null),
                 const SizedBox(height: 8),
-                _MiniFigure('Đã chi'.tr, _short(weekCost), null),
+                _MiniFigure('{0} sau'.trf([nextTerm.name]),
+                    '{0} ngày'.trf([nextDays]), null),
               ],
             ),
           ),
@@ -1410,7 +1428,7 @@ class _TodayW extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     OvText(VnFormat.weekdayLong(now), strong: true, size: 14),
-                    OvText('$lunarText · ${VnFormat.monthYear(now)}'),
+                    OvText('$lunarText · ${'Tiết {0}'.trf([term.name])}'),
                   ],
                 ),
               ),
@@ -1484,8 +1502,8 @@ class _TodayW extends ConsumerWidget {
                   child: OvLegend(scheme.tertiary, 'Tuần này'.tr,
                       '${week.length} ${'ca'.tr}')),
               Expanded(
-                  child: OvLegend(context.appColors.moneyOut, 'Đã chi'.tr,
-                      _short(weekCost))),
+                  child: OvLegend(context.appColors.moneyOut, 'Tiết kế'.tr,
+                      '${nextTerm.name} · ${'{0} ngày'.trf([nextDays])}')),
             ]),
           ],
         );
