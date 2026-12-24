@@ -54,29 +54,43 @@ class OvItem {
   OvItem withSize(OvSize s) => OvItem(id, s);
 }
 
-/// Xếp các widget từ trên xuống: hai widget Nhỏ liền nhau ghép một hàng,
-/// widget Nhỏ lẻ nằm bên trái. Trả về khung từng widget (cùng thứ tự).
-List<Rect> ovPack(List<OvItem> items, double width) {
-  final half = (width - kOvGap) / 2;
+/// Số cột theo bề rộng vùng trang (màn lớn): 3 cột từ 1000 px, 2 cột từ 600 px.
+int ovColumns(double width) => width >= 1000 ? 3 : (width >= 600 ? 2 : 1);
+
+/// Chiều cao trong lưới nhiều cột: Nhỏ bằng Vừa, Lớn bằng đúng hai hàng → các
+/// cột luôn thẳng hàng với nhau.
+double _gridHeight(OvSize s) =>
+    s == OvSize.l ? ovHeight(OvSize.m) * 2 + kOvGap : ovHeight(OvSize.m);
+
+/// Xếp các widget: hai widget Nhỏ liền nhau ghép một hàng, widget Nhỏ lẻ nằm
+/// bên trái. [cols] = 1: từ trên xuống; nhiều cột: mỗi widget chiếm một cột, vào
+/// cột đang thấp nhất (ưu tiên bên trái). Trả về khung từng widget (cùng thứ tự).
+List<Rect> ovPack(List<OvItem> items, double width, {int cols = 1}) {
+  final colW = (width - kOvGap * (cols - 1)) / cols;
+  final half = (colW - kOvGap) / 2;
+  final ys = List<double>.filled(cols, 0);
   final out = <Rect>[];
-  var y = 0.0;
   var i = 0;
   while (i < items.length) {
     final it = items[i];
-    final h = ovHeight(it.size);
+    final h = cols == 1 ? ovHeight(it.size) : _gridHeight(it.size);
+    var c = 0;
+    for (var k = 1; k < cols; k++) {
+      if (ys[k] < ys[c]) c = k;
+    }
+    final x = c * (colW + kOvGap);
+    final y = ys[c];
     if (it.size == OvSize.s) {
-      out.add(Rect.fromLTWH(0, y, half, h));
+      out.add(Rect.fromLTWH(x, y, half, h));
       if (i + 1 < items.length && items[i + 1].size == OvSize.s) {
-        out.add(Rect.fromLTWH(half + kOvGap, y, half, h));
-        i += 2;
-      } else {
-        i += 1;
+        out.add(Rect.fromLTWH(x + half + kOvGap, y, half, h));
+        i++;
       }
     } else {
-      out.add(Rect.fromLTWH(0, y, width, h));
-      i += 1;
+      out.add(Rect.fromLTWH(x, y, colW, h));
     }
-    y += h + kOvGap;
+    i++;
+    ys[c] = y + h + kOvGap;
   }
   return out;
 }

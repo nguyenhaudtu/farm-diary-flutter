@@ -1,3 +1,5 @@
+## 2.27.1 (75)
+- Màn hình lớn: Tổng quan xếp lại 3 cột kín bề ngang như trước (2 cột khi hẹp hơn), mọi widget nằm trên một trang cuộn dọc.
 ## 2.27.0 (74)
 - Cài đặt › Giao diện: thêm thanh Đổ bóng widget (0–100%) cho giao diện Kính; bỏ vạch sáng trên các widget, chỉ còn ở lịch.
 - Các thanh công cụ, thanh tab phụ, hàng nút lọc và cột icon cùng kiểu với thanh điều hướng.

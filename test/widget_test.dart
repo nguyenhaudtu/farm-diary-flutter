@@ -711,6 +711,48 @@ void main() {
         await teardown(tester);
       });
 
+      testWidgets('1280: 3 cột trên một trang; kéo sang widget của màn khác',
+          (tester) async {
+        await sized(tester, const Size(1280, 900));
+        await pumpApp(tester);
+        final c = ProviderScope.containerOf(
+            tester.element(find.byType(FarmDiaryApp)));
+        List<String> ids() => c
+            .read(ovLayoutProvider)
+            .pages
+            .expand((p) => p)
+            .map((e) => e.id)
+            .toList();
+        final xs = {
+          for (final i in [
+            Icons.today_outlined,
+            Icons.payments_outlined,
+            Icons.groups_outlined,
+          ])
+            tester.getCenter(find.byIcon(i).first).dx.round(),
+        };
+        expect(xs.length, 3); // mỗi widget một cột
+        // Widget của màn hình thứ hai cũng hiện ngay trên trang.
+        final labor = find.byIcon(Icons.groups_outlined).first;
+        expect(labor, findsOneWidget);
+        final g = await tester.startGesture(
+            tester.getCenter(find.byIcon(Icons.payments_outlined).first));
+        await tester.pump(const Duration(milliseconds: 500));
+        await g.moveTo(tester.getCenter(labor));
+        for (var i = 0; i < 4; i++) {
+          await tester.pump(const Duration(milliseconds: 200));
+        }
+        await g.up();
+        await settle(tester);
+        expect(ids().indexOf('cost'), greaterThan(ids().indexOf('stock')));
+        expect(ids().length, 9);
+        expect(find.text('Thêm màn hình'), findsNothing);
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.text('Xong'));
+        await settle(tester);
+        await teardown(tester);
+      });
+
       testWidgets('360: nút trái của thanh Kỳ chọn Tuần, Tháng, Vụ; không tràn',
           (tester) async {
         await sized(tester, const Size(360, 780));

@@ -17,6 +17,21 @@ void main() {
     expect(r[3].top, r[2].bottom + kOvGap);
   });
 
+  test('màn lớn: 3 cột bằng nhau, thẳng hàng, không đè nhau', () {
+    expect([ovColumns(500), ovColumns(700), ovColumns(1100)], [1, 2, 3]);
+    final items = OvLayoutState.defaults.pages.expand((p) => p).toList();
+    final r = ovPack(items, 1224, cols: 3);
+    expect(r[2].width, 400);
+    expect([r[0].left, r[2].left, r[3].left], [0, 412, 824]);
+    expect({r[0].top, r[1].top, r[2].top, r[3].top}, {0.0});
+    expect({r[0].bottom, r[2].bottom, r[3].bottom}.length, 1);
+    for (var i = 0; i < r.length; i++) {
+      for (var k = i + 1; k < r.length; k++) {
+        expect(r[i].overlaps(r[k]), isFalse);
+      }
+    }
+  });
+
   test('đọc bố cục: bỏ mã lạ, mã mới vào danh sách ẩn', () {
     final s = OvLayoutState.parse(
         '{"pages":[[{"id":"cost","s":2},{"id":"zzz","s":0},{"id":"cost","s":0}]],"hidden":["stock"]}');

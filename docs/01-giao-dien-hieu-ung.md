@@ -90,6 +90,7 @@
 - Tab đầu tiên đổi tên **Tổng quan** (`AppTab.today` giữ nguyên mã). Trang `lib/ui/pages/overview/overview_page.dart`; widget ở `overview_widgets.dart`, thành phần vẽ chung ở `overview_kit.dart`; bố cục + kỳ ở `lib/state/layout/overview_layout.dart`.
 - 9 widget: Lịch hôm nay, Thời tiết, Chi phí, Ca dự kiến, Ca làm, Chu kỳ & tuổi trái, Kho vật tư, Công & nợ, Thu hoạch & lãi. Chỉ số dùng chung công thức với trang chi tiết (`CostStats`, `LaborLedger`, `SeasonSummary`, `statsCostFactsProvider`).
 - 3 cỡ: Nhỏ 160 · Vừa 184 · Lớn 340 px cao (`ovHeight`). Hai widget Nhỏ liền nhau ghép một hàng (`ovPack`).
+- Màn lớn (`Breakpoints.isWide`): mọi màn hình gộp thành một trang cuộn dọc, trải kín bề ngang; 3 cột khi vùng trang từ 1000 px, 2 cột từ 600 px (`ovColumns`). Mỗi widget chiếm một cột, Nhỏ cao bằng Vừa, Lớn bằng hai hàng. Kéo thả vẫn lưu theo màn của điện thoại.
 - Kỳ chung: thanh cao rộng như thanh của Nhật ký; nút trái chọn Tuần / Tháng / Vụ, bên phải là ‹ kỳ › (bấm nhãn để chọn ngày hoặc vụ, nhãn dài tự thu nhỏ). Widget Chi phí, Ca làm, Công & nợ, Thu hoạch có 3 nút Tháng · Năm · Tất cả (cỡ Vừa trở lên); bấm lại nút đang chọn thì về kỳ chung.
 - Chỉnh sửa: bấm giữ widget (hoặc nút ở góc phải) vào chế độ chỉnh, kéo luôn trong một lần chạm; nút trừ ẩn, 3 nút Nhỏ/Vừa/Lớn đổi cỡ, "Thêm widget", "Thêm màn hình". **Xong** mới lưu; thoát cách khác (đổi tab, Back) trả về bố cục cũ. Kéo sát mép trái/phải 0,6 giây để chuyển widget sang màn khác.
 - Bố cục lưu ở khóa cục bộ `ui.overview.layout` (không đồng bộ).

@@ -23,6 +23,7 @@ import 'overview_widgets.dart';
 import '../../widgets/app_popups.dart';
 import '../../widgets/glass.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/layout/breakpoints.dart';
 import '../money/period_bar.dart';
 
 /// Tổng quan: các widget xếp như màn hình chính iPhone, nhiều màn hình vuốt
@@ -44,6 +45,13 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
 
   int _page = 0;
   double _w = 360;
+  int _cols = 1;
+
+  /// Màn lớn: mọi màn hình gộp thành một trang nhiều cột, cuộn dọc.
+  bool _merged = false;
+
+  List<List<OvItem>> _view(OvLayoutState st) =>
+      _merged ? [st.pages.expand((p) => p).toList()] : st.pages;
   bool _saved = false;
 
   String? _dragId;
@@ -88,7 +96,7 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
     _saved = true;
     ref.read(ovLayoutProvider.notifier).commit();
     ref.read(layoutEditingProvider.notifier).stop();
-    final n = ref.read(ovLayoutProvider).pages.length;
+    final n = _view(ref.read(ovLayoutProvider)).length;
     if (_page >= n) _page = n - 1;
   }
 
@@ -100,7 +108,7 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
       } else {
         ref.read(ovLayoutProvider.notifier).revert();
       }
-      final n = ref.read(ovLayoutProvider).pages.length;
+      final n = _view(ref.read(ovLayoutProvider)).length;
       if (_page >= n) {
         _page = n - 1;
         if (_pc.hasClients) _pc.jumpToPage(_page);
@@ -140,7 +148,7 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
     _dragChild = null;
     final n = ref.read(ovLayoutProvider.notifier);
     n.pruneEmpty();
-    final pages = ref.read(ovLayoutProvider).pages;
+    final pages = _view(ref.read(ovLayoutProvider));
     var at = pages.indexWhere((p) => p.any((e) => e.id == id));
     if (at < 0) at = math.min(_page, pages.length - 1);
     if (at != _page) {
@@ -173,7 +181,7 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
     // Giữ sát mép trái/phải: sang màn hình bên cạnh.
     final dir = local.dx < 26 ? -1 : (local.dx > w - 26 ? 1 : 0);
     final now = DateTime.now();
-    if (dir == 0) {
+    if (dir == 0 || _merged) {
       _edgeSince = null;
     } else {
       _edgeSince ??= now;
@@ -187,6 +195,7 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
   }
 
   void _switchPage(int dir, String id) {
+    if (_merged) return;
     final n = ref.read(ovLayoutProvider.notifier);
     var to = _page + dir;
     if (to < 0) return;
@@ -211,9 +220,10 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
     if (rb == null || !rb.hasSize) return;
     final local = rb.globalToLocal(g);
     final st = ref.read(ovLayoutProvider);
-    if (_page >= st.pages.length) return;
-    final items = st.pages[_page];
-    final rects = ovPack(items, _w);
+    final pages = _view(st);
+    if (_page >= pages.length) return;
+    final items = pages[_page];
+    final rects = ovPack(items, _w, cols: _cols);
     final cur = items.indexWhere((e) => e.id == id);
     int? target;
     for (var i = 0; i < rects.length; i++) {
@@ -221,7 +231,10 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
     }
     final n = ref.read(ovLayoutProvider.notifier);
     if (target != null) {
-      n.move(id, _page, target);
+      // Trang gộp: đổi về màn và vị trí thật của widget đang nằm ở ô đó.
+      final to = items[target].id;
+      final page = st.pages.indexWhere((p) => p.any((e) => e.id == to));
+      n.move(id, page, st.pages[page].indexWhere((e) => e.id == to));
       _lastMove = now;
     } else if (cur < 0 && (items.isEmpty || local.dy > ovTotalHeight(rects))) {
       n.move(id, _page);
@@ -319,7 +332,11 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
                 title: Text(ovMeta[id]!.$1.tr),
                 trailing: const Icon(Icons.add_circle_outline),
                 onTap: () {
-                  ref.read(ovLayoutProvider.notifier).show(id, _page);
+                  ref.read(ovLayoutProvider.notifier).show(
+                      id,
+                      _merged
+                          ? ref.read(ovLayoutProvider).pages.length - 1
+                          : _page);
                   if (hidden.length == 1) Navigator.of(ctx).pop();
                 },
               ),
@@ -369,7 +386,8 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
                       scrollDirection: Axis.horizontal,
                       child: Row(children: [
                         chip(Icons.add, 'Thêm widget'.tr, _addWidgetSheet),
-                        chip(Icons.splitscreen_outlined, 'Thêm màn hình'.tr,
+                        if (!_merged)
+                          chip(Icons.splitscreen_outlined, 'Thêm màn hình'.tr,
                             _addScreen),
                       ]),
                     ),
@@ -483,8 +501,8 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
   }
 
   Widget _screen(int p, OvLayoutState st, bool editing) {
-    final items = st.pages[p];
-    final rects = ovPack(items, _w);
+    final items = _view(st)[p];
+    final rects = ovPack(items, _w, cols: _cols);
     final bottom = MediaQuery.paddingOf(context).bottom + 120;
     final sc = _sc(p);
     return RefreshIndicator(
@@ -528,7 +546,15 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
     final st = ref.watch(ovLayoutProvider);
     final editing = ref.watch(ovEditingProvider);
     final scheme = Theme.of(context).colorScheme;
-    final count = st.pages.length;
+    final merged = Breakpoints.isWide(MediaQuery.sizeOf(context));
+    if (merged != _merged) {
+      _merged = merged;
+      _page = 0;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _pc.hasClients) _pc.jumpToPage(0);
+      });
+    }
+    final count = _view(st).length;
     final empty = ref.watch(shiftsStreamProvider).hasValue &&
         ref.watch(stockItemsStreamProvider).hasValue &&
         ref.watch(shiftsProvider).isEmpty &&
@@ -539,7 +565,8 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
     if (_page >= count) _page = count - 1;
 
     final master = LayoutBuilder(builder: (context, c) {
-      _w = math.min(c.maxWidth - 32, 720.0);
+      _cols = _merged ? ovColumns(c.maxWidth) : 1;
+      _w = _cols > 1 ? c.maxWidth - 32 : math.min(c.maxWidth - 32, 720.0);
       return Column(
         children: [
           _editBar(editing),
