@@ -347,7 +347,12 @@ class HeaderToolbar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tools = ref.watch(orderedToolsProvider);
-    return Row(
+    return GlassPill(
+      blur: false,
+      glow: 12,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         for (final tool in tools)
@@ -365,6 +370,8 @@ class HeaderToolbar extends ConsumerWidget {
             ),
           ),
       ],
+        ),
+      ),
     );
   }
 }
@@ -475,12 +482,10 @@ class _ToolsPopupState extends State<_ToolsPopup> {
             _dragging = false;
             _animatePos(_index.toDouble());
           },
-          child: Container(
-            height: 44,
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(22),
-            ),
+          child: GlassPill(
+            blur: false,
+            child: SizedBox(
+            height: 46,
             child: Stack(
               children: [
                 ValueListenableBuilder<double>(
@@ -538,6 +543,7 @@ class _ToolsPopupState extends State<_ToolsPopup> {
                   ),
                 ),
               ],
+            ),
             ),
           ),
         );
@@ -637,13 +643,12 @@ class _ToolsPopupState extends State<_ToolsPopup> {
         ),
       ),
     );
-    return Container(
-      margin: const EdgeInsets.fromLTRB(10, 6, 10, 6),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(20),
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
+      child: GlassPill(
+        blur: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       child: Row(
         children: [
           btn(Icons.home_rounded, 'Về màn hình ứng dụng'.tr,
@@ -657,6 +662,8 @@ class _ToolsPopupState extends State<_ToolsPopup> {
                 () => ref.read(settingsSearchOpenProvider.notifier).toggle(),
                 on: ref.watch(settingsSearchOpenProvider)),
         ],
+      ),
+        ),
       ),
     );
   }

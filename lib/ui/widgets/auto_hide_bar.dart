@@ -314,15 +314,8 @@ class _BottomOverlayState extends State<_BottomOverlay>
               key: _barsKey,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                child: Material(
-                  color: Theme.of(context)
-                      .colorScheme
-                      .surfaceContainer
-                      .withValues(alpha: 0.94),
-                  elevation: 3,
-                  shadowColor: Colors.black38,
-                  borderRadius: BorderRadius.circular(24),
-                  clipBehavior: Clip.antiAlias,
+                child: GlassPill(
+                  radius: 28,
                   child: inner,
                 ),
               ))

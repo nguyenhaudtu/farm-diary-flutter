@@ -219,11 +219,7 @@ class _SearchButton extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Tooltip(
       message: 'Tìm mặt hàng'.tr,
-      child: Material(
-        color: scheme.surfaceContainerHigh,
-        shape: const CircleBorder(),
-        elevation: 3,
-        shadowColor: Colors.black38,
+      child: GlassPill(
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: onTap,
@@ -380,14 +376,31 @@ class _FilterRow extends ConsumerWidget {
     final current = view.filter;
 
     Widget slot(Widget child) => Expanded(child: child);
-    ButtonStyle style(bool active) => OutlinedButton.styleFrom(
-          visualDensity: VisualDensity.compact,
-          minimumSize: const Size(0, 40),
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          backgroundColor:
-              active ? scheme.primaryContainer : scheme.surfaceContainerLow,
-          side: BorderSide(
-              color: active ? scheme.primary : scheme.outlineVariant),
+    Widget button(IconData icon, String label, VoidCallback onTap) => GlassPill(
+          blur: false,
+          halo: false,
+          child: InkWell(
+            onTap: onTap,
+            child: SizedBox(
+              height: 40,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(icon, size: 18, color: scheme.primary),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w600)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         );
 
     // Giá trị null bị PopupMenuButton coi là hủy → dùng 'all' cho mục Tất cả.
@@ -414,19 +427,13 @@ class _FilterRow extends ConsumerWidget {
             ),
           ),
       ],
-      child: Container(
-        height: 40,
+      child: GlassPill(
+        blur: false,
+        halo: false,
+        color: current == null ? null : scheme.primaryContainer,
+        child: Container(
+          height: 40,
         padding: const EdgeInsets.symmetric(horizontal: 8),
-        decoration: BoxDecoration(
-          color: current != null
-              ? scheme.primaryContainer
-              : scheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-              color: current != null
-                  ? scheme.primary
-                  : scheme.outlineVariant),
-        ),
         child: Center(
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -449,6 +456,7 @@ class _FilterRow extends ConsumerWidget {
           ),
         ),
       ),
+      ),
     );
 
     return Padding(
@@ -459,27 +467,17 @@ class _FilterRow extends ConsumerWidget {
           const SizedBox(width: 8),
           slot(Tooltip(
             message: cards ? 'Xem dạng bảng'.tr : 'Xem dạng thẻ'.tr,
-            child: OutlinedButton.icon(
-              style: style(false),
-              onPressed: () => ctrl.setMode(
-                  cards ? StockViewMode.table : StockViewMode.cards),
-              icon: Icon(
-                  cards ? Icons.table_rows_outlined : Icons.grid_view_rounded,
-                  size: 18),
-              label: Text(cards ? 'Thẻ'.tr : 'Bảng'.tr,
-                  maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
+            child: button(
+                cards ? Icons.table_rows_outlined : Icons.grid_view_rounded,
+                cards ? 'Thẻ'.tr : 'Bảng'.tr,
+                () => ctrl.setMode(
+                    cards ? StockViewMode.table : StockViewMode.cards)),
           )),
           const SizedBox(width: 8),
           slot(Tooltip(
             message: 'Xem & xếp'.tr,
-            child: OutlinedButton.icon(
-              style: style(false),
-              onPressed: () => _showViewSheet(context),
-              icon: const Icon(Icons.tune_rounded, size: 18),
-              label: Text('Xem & xếp'.tr,
-                  maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
+            child: button(Icons.tune_rounded, 'Xem & xếp'.tr,
+                () => _showViewSheet(context)),
           )),
         ],
       ),

@@ -90,13 +90,13 @@
 - Tab đầu tiên đổi tên **Tổng quan** (`AppTab.today` giữ nguyên mã). Trang `lib/ui/pages/overview/overview_page.dart`; widget ở `overview_widgets.dart`, thành phần vẽ chung ở `overview_kit.dart`; bố cục + kỳ ở `lib/state/layout/overview_layout.dart`.
 - 9 widget: Lịch hôm nay, Thời tiết, Chi phí, Ca dự kiến, Ca làm, Chu kỳ & tuổi trái, Kho vật tư, Công & nợ, Thu hoạch & lãi. Chỉ số dùng chung công thức với trang chi tiết (`CostStats`, `LaborLedger`, `SeasonSummary`, `statsCostFactsProvider`).
 - 3 cỡ: Nhỏ 160 · Vừa 184 · Lớn 340 px cao (`ovHeight`). Hai widget Nhỏ liền nhau ghép một hàng (`ovPack`).
-- Kỳ chung: nút Kỳ có hai mũi tên (Tuần / Tháng / Vụ; bấm nhãn để đổi loại). Widget Chi phí, Ca làm, Công & nợ, Thu hoạch có 3 nút Tháng · Năm · Tất cả (cỡ Vừa trở lên); bấm lại nút đang chọn thì về kỳ chung.
+- Kỳ chung: thanh cao rộng như thanh của Nhật ký; nút trái chọn Tuần / Tháng / Vụ, bên phải là ‹ kỳ › (bấm nhãn để chọn ngày hoặc vụ, nhãn dài tự thu nhỏ). Widget Chi phí, Ca làm, Công & nợ, Thu hoạch có 3 nút Tháng · Năm · Tất cả (cỡ Vừa trở lên); bấm lại nút đang chọn thì về kỳ chung.
 - Chỉnh sửa: bấm giữ widget (hoặc nút ở góc phải) vào chế độ chỉnh, kéo luôn trong một lần chạm; nút trừ ẩn, 3 nút Nhỏ/Vừa/Lớn đổi cỡ, "Thêm widget", "Thêm màn hình". **Xong** mới lưu; thoát cách khác (đổi tab, Back) trả về bố cục cũ. Kéo sát mép trái/phải 0,6 giây để chuyển widget sang màn khác.
 - Bố cục lưu ở khóa cục bộ `ui.overview.layout` (không đồng bộ).
 
 ## 7. Kính / Phẳng và lịch chọn ngày
-- **Cài đặt › Giao diện › Kiểu giao diện:** Kính (mặc định) hoặc Phẳng (như bản 2.24). Kính có 3 thanh chỉnh: Độ trong suốt, Độ mờ nền, Ánh sáng nền; dùng chung cho thẻ, thanh điều hướng, popup. Kéo chỉ đổi hình minh họa, thả tay mới áp dụng cả app. Khóa cục bộ `ui.glass*`; bản web mặc định độ mờ 0 (blur khi cuộn gây giật).
-- **Thông số đi theo theme:** `GlassStyle.of(context)` (`lib/core/theme/glass_style.dart`). Viền và bóng nổi khối: `GlassBorder`. Khối có vạch sáng: `GlassPanel`; thanh nổi: `GlassPill` (`lib/ui/widgets/glass.dart`). Màu luôn lấy từ bảng màu giao diện.
+- **Cài đặt › Giao diện › Kiểu giao diện:** Kính (mặc định) hoặc Phẳng (như bản 2.24). Kính có 4 thanh chỉnh: Độ trong suốt, Độ mờ nền, Ánh sáng nền, Đổ bóng widget (0–100%, 0 = không bóng); dùng chung cho thẻ, thanh điều hướng, popup. Kéo chỉ đổi hình minh họa, thả tay mới áp dụng cả app. Khóa cục bộ `ui.glass*`; bản web mặc định độ mờ 0 (blur khi cuộn gây giật).
+- **Thông số đi theo theme:** `GlassStyle.of(context)` (`lib/core/theme/glass_style.dart`). Viền và bóng nổi khối: `GlassBorder`. Khối nổi: `GlassPanel` (`lamp: true` = vạch sáng cạnh trên, chỉ dùng cho lịch); mọi thanh nổi, thanh công cụ và nút chức năng: `GlassPill` (`lib/ui/widgets/glass.dart`). Màu luôn lấy từ bảng màu giao diện.
 - **Popup:** dùng `showAppDialog` / `showAppSheet` (`app_popups.dart`), không gọi thẳng `showDialog` / `showModalBottomSheet` (sẽ mất lớp mờ phía sau).
 - **Thẻ cần cắt góc:** dùng `ClippedCard`, không đặt `clipBehavior` trên `Card` (cắt mất bóng đổ).
 - **Trang mở bằng `MaterialPageRoute`:** bọc `AppBackdrop`, vì Scaffold trong suốt ở giao diện Kính.

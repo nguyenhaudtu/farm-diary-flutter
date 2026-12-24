@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
@@ -16,6 +17,8 @@ class GlassBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Kính: các thanh tự có mặt kính như thanh điều hướng, không cần dải nền.
+    if (GlassStyle.of(context).on) return child;
     final bg = AppTheme.page(Theme.of(context));
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -38,25 +41,57 @@ class GlassBar extends StatelessWidget {
 /// Viên thuốc nổi dùng chung cho thanh điều hướng, cụm dọc, ô tìm kiếm, thanh Kỳ.
 /// Kính: viền bắt sáng, bóng đổ, quầng sáng; Phẳng: như bản cũ.
 class GlassPill extends StatelessWidget {
-  const GlassPill({super.key, required this.child, this.glow = 22});
+  const GlassPill({
+    super.key,
+    required this.child,
+    this.glow = 22,
+    this.radius = 99,
+    this.blur = true,
+    this.halo = true,
+    this.color,
+  });
 
   final Widget child;
 
   /// Độ tỏa quầng sáng (kiểu Phẳng).
   final double glow;
 
+  final double radius;
+
+  /// false: không có gì cuộn phía sau (đầu trang, trong danh sách) → khỏi làm mờ.
+  final bool blur;
+
+  /// Quầng sáng màu nhấn; tắt cho các nút nhỏ đứng cạnh nhau.
+  final bool halo;
+
+  /// Màu phủ thêm lên mặt kính (nút đang chọn).
+  final Color? color;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final g = GlassStyle.of(context);
-    final sigma = g.navSigma;
-    final color = scheme.surfaceContainer.withValues(alpha: g.navAlpha);
-    const stadium = StadiumBorder();
+    // Nằm trong một khung kính khác: chỉ là rãnh chìm, không viền / bóng chồng nhau.
+    if (context.findAncestorWidgetOfExactType<GlassPill>() != null) {
+      return Material(
+        color: color ?? scheme.onSurface.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(radius),
+        clipBehavior: Clip.antiAlias,
+        child: child,
+      );
+    }
+    final sigma = blur ? g.navSigma : 0.0;
+    final base = scheme.surfaceContainer.withValues(
+        alpha: !blur && g.on ? math.max(g.navAlpha, 0.85) : g.navAlpha);
+    final fill = color == null ? base : Color.alphaBlend(color!, base);
+    final stadium =
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius));
     Widget body = Material(
-      color: color,
+      color: fill,
       shape: g.on
           ? stadium
-          : StadiumBorder(
+          : RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(radius),
               side: BorderSide(
                   color: scheme.primary.withValues(alpha: 0.55), width: 1.3)),
       clipBehavior: Clip.antiAlias,
@@ -64,7 +99,7 @@ class GlassPill extends StatelessWidget {
     );
     if (sigma >= 0.5) {
       body = ClipPath(
-        clipper: const ShapeBorderClipper(shape: stadium),
+        clipper: ShapeBorderClipper(shape: stadium),
         child: BackdropFilter(
           filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
           child: body,
@@ -74,11 +109,12 @@ class GlassPill extends StatelessWidget {
     if (g.on) {
       return CustomPaint(
         foregroundPainter: _BorderPainter(GlassBorder(
-          borderRadius: BorderRadius.circular(99),
+          borderRadius: BorderRadius.circular(radius),
           dark: scheme.brightness == Brightness.dark,
           accent: scheme.primary,
           light: g.light,
-          halo: 0.40 * g.light,
+          depth: halo ? 1 : 0.45,
+          halo: halo ? 0.40 * g.light : 0,
         )),
         child: body,
       );
@@ -87,11 +123,12 @@ class GlassPill extends StatelessWidget {
       decoration: ShapeDecoration(
         shape: stadium,
         shadows: [
-          BoxShadow(
-            color: scheme.primary.withValues(alpha: 0.28),
-            blurRadius: glow,
-            spreadRadius: 1,
-          ),
+          if (halo)
+            BoxShadow(
+              color: scheme.primary.withValues(alpha: 0.28),
+              blurRadius: glow,
+              spreadRadius: 1,
+            ),
         ],
       ),
       child: body,
@@ -104,8 +141,8 @@ class _BorderPainter extends CustomPainter {
   final GlassBorder border;
 
   @override
-  void paint(Canvas canvas, Size size) =>
-      border.paint(canvas, Offset.zero & size, textDirection: TextDirection.ltr);
+  void paint(Canvas canvas, Size size) => border
+      .paint(canvas, Offset.zero & size, textDirection: TextDirection.ltr);
 
   @override
   bool shouldRepaint(_BorderPainter o) => o.border != border;
@@ -123,15 +160,15 @@ class NavPillSurface extends StatelessWidget {
       GlassPill(child: SizedBox(height: height, child: child));
 }
 
-/// Khối kính nổi (widget Tổng quan, lịch chọn ngày): mặt kính chuyển màu, vạch
-/// sáng màu nhấn ở giữa cạnh trên tỏa xuống, viền bắt sáng và bóng đổ.
+/// Khối kính nổi (widget Tổng quan, lịch): mặt kính chuyển màu, viền bắt sáng và
+/// bóng đổ. Riêng lịch bật [lamp]: vạch sáng màu nhấn ở giữa cạnh trên.
 class GlassPanel extends StatelessWidget {
   const GlassPanel({
     super.key,
     required this.child,
     this.radius = 26,
     this.popup = false,
-    this.lamp = true,
+    this.lamp = false,
     this.flatColor,
   });
 
@@ -171,6 +208,7 @@ class GlassPanel extends StatelessWidget {
           dark: dark,
           accent: scheme.primary,
           light: g.light,
+          depth: popup ? 1 : g.depth,
         ),
         fill: AppTheme.glassFill(scheme, popup ? g.popupAlpha : g.cardAlpha),
         lamp: lamp ? g.light : 0,
@@ -194,8 +232,7 @@ class _PanelPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    final rr =
-        border.borderRadius.resolve(TextDirection.ltr).toRRect(rect);
+    final rr = border.borderRadius.resolve(TextDirection.ltr).toRRect(rect);
     final accent = border.accent;
     canvas.save();
     canvas.clipRRect(rr);
@@ -216,8 +253,8 @@ class _PanelPainter extends CustomPainter {
     if (lamp > 0) {
       final gw = size.width * 0.95;
       final gh = (size.height * 0.62).clamp(40.0, 150.0);
-      final glow =
-          Rect.fromCenter(center: Offset(size.width / 2, 0), width: gw, height: gh * 2);
+      final glow = Rect.fromCenter(
+          center: Offset(size.width / 2, 0), width: gw, height: gh * 2);
       canvas.drawOval(
         glow,
         Paint()
@@ -225,8 +262,11 @@ class _PanelPainter extends CustomPainter {
             accent.withValues(alpha: (border.dark ? 0.55 : 0.38) * lamp),
             accent.withValues(alpha: (border.dark ? 0.18 : 0.12) * lamp),
             accent.withValues(alpha: 0),
-          ], stops: const [0, 0.5, 1])
-              .createShader(glow),
+          ], stops: const [
+            0,
+            0.5,
+            1
+          ]).createShader(glow),
       );
     }
     canvas.restore();
@@ -263,8 +303,9 @@ class ClippedCard extends StatelessWidget {
         color: color,
         margin: margin,
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(
-              GlassStyle.of(context).on ? AppTheme.glassRadius : AppTheme.radius),
+          borderRadius: BorderRadius.circular(GlassStyle.of(context).on
+              ? AppTheme.glassRadius
+              : AppTheme.radius),
           child: Material(type: MaterialType.transparency, child: child),
         ),
       );

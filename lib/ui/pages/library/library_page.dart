@@ -16,6 +16,8 @@ import '../../widgets/pill_segmented.dart';
 import 'photo_viewer.dart';
 import '../../../core/i18n/i18n.dart';
 import '../../widgets/app_popups.dart';
+import '../../widgets/glass.dart';
+import '../../../core/theme/app_theme.dart';
 
 /// Thư viện ảnh (tab con thứ 3 của Kho): lọc, xem Ngày / Tuần / Tháng, lưới 3
 /// cột có dải tên. Kho dựng thanh tab con; phần này cung cấp nội dung, các
@@ -143,6 +145,12 @@ class _ModeBar extends ConsumerWidget {
             onChanged: (i) => notifier.setMode(PhotoGroupMode.values[i]),
           ),
         ),
+        const SizedBox(width: 8),
+        GlassPill(
+          halo: false,
+          child: SizedBox(
+            height: AppTheme.pillHeight,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
         IconButton(
           visualDensity: VisualDensity.compact,
           tooltip: f.tag.isEmpty ? 'Lọc theo nhãn'.tr : 'Nhãn: {0}'.trf([f.tag]),
@@ -167,6 +175,9 @@ class _ModeBar extends ConsumerWidget {
           tooltip: 'Bộ nhớ ảnh'.tr,
           onPressed: () => showImageCacheSheet(context, ref),
           icon: const Icon(Icons.storage_outlined),
+        ),
+            ]),
+          ),
         ),
       ],
     );

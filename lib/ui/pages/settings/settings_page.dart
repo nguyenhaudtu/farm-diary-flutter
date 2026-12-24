@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
-import '../../widgets/seg_label.dart';
+import '../../widgets/app_backdrop.dart';
+import '../../widgets/pill_segmented.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -18,18 +19,6 @@ import '../../../core/theme/app_theme.dart';
 
 /// Từ độ rộng này (vùng nội dung) trở lên: Master–Detail.
 const double settingsSplitMinWidth = 640;
-
-/// Các mục đang mở trên điện thoại (nhớ trong phiên làm việc).
-class SettingsOpenNotifier extends Notifier<Set<String>> {
-  @override
-  Set<String> build() => const {};
-
-  void toggle(String id) =>
-      state = state.contains(id) ? ({...state}..remove(id)) : {...state, id};
-}
-
-final settingsOpenProvider =
-    NotifierProvider<SettingsOpenNotifier, Set<String>>(SettingsOpenNotifier.new);
 
 /// Nội dung của một mục cài đặt.
 Widget settingsBody(String id) => switch (id) {
@@ -65,7 +54,7 @@ Widget settingsBody(String id) => switch (id) {
     };
 
 /// Cài đặt: 3 tab (Ứng dụng, Kết nối, Vườn), tìm kiếm không dấu, ẩn / hiện
-/// và đổi thứ tự mục. Điện thoại: thẻ thu gọn bấm mới xổ ra; màn rộng
+/// và đổi thứ tự mục. Điện thoại: bấm một mục mở trang riêng; màn rộng
 /// (>= 900 px): danh mục bên trái, nội dung bên phải.
 class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
@@ -78,7 +67,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   final _search = TextEditingController();
   SettingsTab _tab = SettingsTab.app;
   String? _selected;
-  final _collapsedInSearch = <String>{};
 
   @override
   void dispose() {
@@ -95,7 +83,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     ], _search.text);
   }
 
-  void _onQuery(String _) => setState(_collapsedInSearch.clear);
+  void _onQuery(String _) => setState(() {});
 
   @override
   Widget build(BuildContext context) {
@@ -134,16 +122,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   /// 3 tab (ẩn khi đang tìm kiếm).
   Widget _tabsBar() => _searching
       ? const SizedBox.shrink()
-      : SegmentedButton<SettingsTab>(
-          style: segStyle,
-          segments: [
-            for (final t in SettingsTab.values)
-              ButtonSegment(value: t, label: segLabel(t.label)),
-          ],
-          selected: {_tab},
-          showSelectedIcon: false,
-          onSelectionChanged: (s) => setState(() {
-            _tab = s.first;
+      : PillSegmented(
+          blur: false,
+          labels: [for (final t in SettingsTab.values) t.label],
+          index: _tab.index,
+          onChanged: (i) => setState(() {
+            _tab = SettingsTab.values[i];
             _selected = null;
           }),
         );
@@ -201,10 +185,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   /// Xóa chữ đang tìm; ô đã trống thì thu bàn phím.
   void _clearSearch() {
     final wasEmpty = _search.text.isEmpty;
-    setState(() {
-      _search.clear();
-      _collapsedInSearch.clear();
-    });
+    setState(_search.clear);
     if (wasEmpty) FocusManager.instance.primaryFocus?.unfocus();
   }
 
@@ -234,7 +215,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   // ------------------------------------------------------------ Điện thoại
 
   Widget _phoneBody(BuildContext context, List<SettingsEntry> entries) {
-    final open = ref.watch(settingsOpenProvider);
     final empty = entries.isEmpty
         ? Padding(
             padding: const EdgeInsets.symmetric(vertical: 32),
@@ -251,18 +231,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     Widget card(SettingsEntry e) => _EntryCard(
           entry: e,
           showTab: _searching,
-          open: _searching
-              ? !_collapsedInSearch.contains(e.id)
-              : open.contains(e.id),
-          onToggle: () {
-            if (_searching) {
-              setState(() => _collapsedInSearch.contains(e.id)
-                  ? _collapsedInSearch.remove(e.id)
-                  : _collapsedInSearch.add(e.id));
-            } else {
-              ref.read(settingsOpenProvider.notifier).toggle(e.id);
-            }
-          },
+          onTap: () => openSettingsEntry(context, e),
         );
     final header = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -416,53 +385,66 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 }
 
-/// Thẻ thu gọn của một mục (điện thoại).
+/// Mở một mục cài đặt thành trang riêng (điện thoại).
+Future<void> openSettingsEntry(BuildContext context, SettingsEntry entry) {
+  FocusManager.instance.primaryFocus?.unfocus();
+  return Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => AppBackdrop(child: SettingsEntryPage(entry: entry))));
+}
+
+class SettingsEntryPage extends StatelessWidget {
+  const SettingsEntryPage({super.key, required this.entry});
+
+  final SettingsEntry entry;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text(entry.title)),
+        body: SafeArea(
+          top: false,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: settingsBody(entry.id),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+/// Thẻ của một mục (điện thoại): bấm mở trang riêng.
 class _EntryCard extends StatelessWidget {
   const _EntryCard({
     required this.entry,
-    required this.open,
-    required this.onToggle,
+    required this.onTap,
     this.showTab = false,
   });
 
   final SettingsEntry entry;
-  final bool open;
   final bool showTab;
-  final VoidCallback onToggle;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    return ClippedCard(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ListTile(
-            leading: Icon(entry.icon),
-            title: Text(entry.title,
-                maxLines: 1, overflow: TextOverflow.ellipsis),
-            subtitle: showTab ? Text(entry.tab.label) : null,
-            trailing: AnimatedRotation(
-              turns: open ? 0.5 : 0,
-              duration: const Duration(milliseconds: 160),
-              child: const Icon(Icons.expand_more_rounded),
-            ),
-            onTap: onToggle,
-          ),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 180),
-            alignment: Alignment.topCenter,
-            child: open
-                ? Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                    child: settingsBody(entry.id),
-                  )
-                : const SizedBox(width: double.infinity),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ClippedCard(
+        margin: const EdgeInsets.only(bottom: 8),
+        child: ListTile(
+          leading: Icon(entry.icon),
+          title:
+              Text(entry.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: showTab ? Text(entry.tab.label) : null,
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: onTap,
+        ),
+      );
 }
 
 /// Hộp "Tùy chỉnh mục": bật / tắt hiển thị và kéo để đổi thứ tự theo từng tab.

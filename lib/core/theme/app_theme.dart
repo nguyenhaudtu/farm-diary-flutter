@@ -113,7 +113,7 @@ class AppTheme {
         margin: EdgeInsets.zero,
         color: g.on ? glassFill(scheme, g.cardAlpha) : r.content,
         shape: g.on
-            ? edge(BorderRadius.circular(glassRadius), depth: 0.8)
+            ? edge(BorderRadius.circular(glassRadius), depth: g.depth * 0.8)
             : RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(radius),
                 side: BorderSide(
@@ -161,7 +161,21 @@ class AppTheme {
         ),
       ),
       // Không dấu tích trên chip: chọn chip không làm đổi chiều rộng (hết nhảy giật).
-      chipTheme: const ChipThemeData(showCheckmark: false),
+      chipTheme: g.on
+          ? ChipThemeData(
+              showCheckmark: false,
+              // Cùng kiểu thanh điều hướng: viên kính, ô chọn màu nhấn nhạt.
+              color: WidgetStateProperty.resolveWith((s) =>
+                  s.contains(WidgetState.selected)
+                      ? scheme.primaryContainer
+                      : scheme.surfaceContainer.withValues(alpha: 0.92)),
+              labelStyle: TextStyle(color: scheme.onSurface),
+              secondaryLabelStyle: TextStyle(
+                  color: scheme.onPrimaryContainer,
+                  fontWeight: FontWeight.w700),
+              shape: edge(BorderRadius.circular(99), depth: 0.35),
+            )
+          : const ChipThemeData(showCheckmark: false),
       snackBarTheme: const SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         showCloseIcon: true,

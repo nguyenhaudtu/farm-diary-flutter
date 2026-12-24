@@ -64,6 +64,7 @@ class _AppDatePickerDialogState extends State<AppDatePickerDialog> {
         constraints: const BoxConstraints(maxWidth: 380),
         child: GlassPanel(
           popup: true,
+          lamp: true,
           radius: 34,
           flatColor: scheme.surfaceContainerHigh,
           child: SingleChildScrollView(

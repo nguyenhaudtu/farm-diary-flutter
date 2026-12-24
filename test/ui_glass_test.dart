@@ -2,6 +2,7 @@ import 'package:farm_diary/core/theme/app_palette.dart';
 import 'package:farm_diary/core/theme/app_theme.dart';
 import 'package:farm_diary/core/theme/glass_style.dart';
 import 'package:farm_diary/ui/widgets/app_date_picker.dart';
+import 'package:farm_diary/ui/widgets/glass.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -99,5 +100,12 @@ void main() {
     expect(g(0.8).dialogTheme.backgroundColor!.a,
         lessThan(g(0.3).dialogTheme.backgroundColor!.a));
     expect(g(0.5).cardTheme.shape, isA<GlassBorder>());
+  });
+
+  testWidgets('Đổ bóng: 0 thì hết bóng; vạch sáng mặc định tắt', (t) async {
+    const g = GlassStyle(on: true, shadow: 0);
+    expect(g.depth, 0);
+    expect(g == const GlassStyle(on: true), isFalse);
+    expect(const GlassPanel(child: SizedBox()).lamp, isFalse);
   });
 }

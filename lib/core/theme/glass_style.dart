@@ -11,6 +11,7 @@ class GlassStyle extends ThemeExtension<GlassStyle> {
     this.clear = defaultClear,
     this.sigma = defaultSigma,
     this.light = defaultLight,
+    this.shadow = defaultShadow,
     this.flatNavAlpha = 1,
     this.flatNavSigma = 0,
     this.backdrop = Colors.black,
@@ -19,6 +20,7 @@ class GlassStyle extends ThemeExtension<GlassStyle> {
   static const defaultClear = 0.45;
   static const defaultSigma = 16.0;
   static const defaultLight = 0.6;
+  static const defaultShadow = 0.5;
   static const maxSigma = 24.0;
 
   /// true = Kính, false = Phẳng (như bản cũ).
@@ -33,12 +35,18 @@ class GlassStyle extends ThemeExtension<GlassStyle> {
   /// Cường độ ánh sáng nền 0–1.
   final double light;
 
+  /// Đổ bóng của widget và thẻ 0–1 (0 = không bóng).
+  final double shadow;
+
   /// Phẳng: thanh điều hướng vẫn theo Cài đặt › Thanh điều hướng.
   final double flatNavAlpha;
   final double flatNavSigma;
 
   /// Màu nền chính phía sau các lớp kính.
   final Color backdrop;
+
+  /// Độ nổi khối đưa vào [GlassBorder.depth].
+  double get depth => shadow * 2;
 
   double get cardAlpha => 1 - clear * 0.75;
 
@@ -57,6 +65,7 @@ class GlassStyle extends ThemeExtension<GlassStyle> {
         clear: clear,
         sigma: sigma,
         light: light,
+        shadow: shadow,
         flatNavAlpha: flatNavAlpha,
         flatNavSigma: flatNavSigma,
         backdrop: backdrop ?? this.backdrop,
@@ -76,13 +85,14 @@ class GlassStyle extends ThemeExtension<GlassStyle> {
       other.clear == clear &&
       other.sigma == sigma &&
       other.light == light &&
+      other.shadow == shadow &&
       other.flatNavAlpha == flatNavAlpha &&
       other.flatNavSigma == flatNavSigma &&
       other.backdrop == backdrop;
 
   @override
   int get hashCode => Object.hash(
-      on, clear, sigma, light, flatNavAlpha, flatNavSigma, backdrop);
+      on, clear, sigma, light, shadow, flatNavAlpha, flatNavSigma, backdrop);
 }
 
 /// Viền kính: cạnh trên bắt sáng, nhạt dần xuống dưới, cộng bóng đổ nhiều lớp để

@@ -1,7 +1,7 @@
 # Cài đặt, Đồng bộ Backend & Tiện ích Hệ thống
 
 ## 1. Cấu trúc Màn hình Cài đặt (3 Tab)
-- Trên điện thoại: các mục cài đặt dạng thẻ thu gọn, bấm vào mới xổ ra (nhớ trạng thái mở trong phiên).
+- Trên điện thoại: bấm một mục thì mở trang riêng (`SettingsEntryPage`), không xổ ra tại chỗ; màn rộng hiện nội dung ở khung bên phải.
 - Trên màn hình lớn / Tablet (≥ 900 px): giao diện **Master–Detail** (danh mục bên trái, nội dung cài đặt chi tiết bên phải).
 - **Tìm kiếm & Tùy chỉnh:** Thanh tìm kiếm ngay trong Cài đặt lọc không phân biệt dấu và tự mở mục khớp; cho phép ẩn/hiện và đổi thứ tự các mục cài đặt trên từng tab.
 

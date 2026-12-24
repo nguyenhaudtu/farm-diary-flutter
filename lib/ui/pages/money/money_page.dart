@@ -166,6 +166,7 @@ class _LaborViewState extends ConsumerState<_LaborView> {
             children: [
               Expanded(
                 child: PillSegmented(
+                  blur: false,
                   labels: ['Theo tên'.tr, 'Theo việc'.tr],
                   index: _mode,
                   onChanged: (i) => setState(() => _mode = i),
@@ -351,6 +352,7 @@ class _ExpenseViewState extends ConsumerState<_ExpenseView> {
             children: [
               Expanded(
                 child: PillSegmented(
+                  blur: false,
                   labels: ['Theo loại'.tr, 'Theo ngày'.tr],
                   index: _mode,
                   onChanged: (i) => setState(() => _mode = i),

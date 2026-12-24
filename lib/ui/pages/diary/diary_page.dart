@@ -477,6 +477,7 @@ class _MonthViewState extends ConsumerState<_MonthView> {
         _SwipeStep(
           onStep: ref.read(diaryMonthProvider.notifier).move,
           child: GlassPanel(
+            lamp: true,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(8, 14, 8, 8),
               child: _MonthGrid(
@@ -955,8 +956,7 @@ class _ShiftListView extends ConsumerWidget {
   }
 }
 
-/// Ô bật/tắt một trạng thái ca: nền nhạt + viền theo màu trạng thái khi bật,
-/// viền xám khi tắt; kèm số ca trong khoảng.
+/// Ô bật/tắt một trạng thái ca: phủ màu trạng thái khi bật; kèm số ca trong khoảng.
 class _StatusToggle extends StatelessWidget {
   const _StatusToggle({
     required this.status,
@@ -978,15 +978,10 @@ class _StatusToggle extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      child: Material(
-        color: selected ? c.withValues(alpha: 0.14) : Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
-          side: BorderSide(
-              color: selected ? c : scheme.outlineVariant,
-              width: selected ? 1.5 : 1),
-        ),
-        clipBehavior: Clip.antiAlias,
+      child: GlassPill(
+        blur: false,
+        halo: false,
+        color: selected ? c.withValues(alpha: 0.22) : null,
         child: InkWell(
           onTap: onTap,
           child: SizedBox(

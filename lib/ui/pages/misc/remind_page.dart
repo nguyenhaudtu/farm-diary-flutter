@@ -87,6 +87,7 @@ class _RemindPageState extends ConsumerState<RemindPage> {
                         constraints: const BoxConstraints(maxWidth: 380),
                         child: GlassPanel(
                           radius: 32,
+                          lamp: true,
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(14, 18, 14, 10),
                             child: AppCalendar(

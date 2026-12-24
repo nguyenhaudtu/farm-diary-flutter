@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_theme.dart';
+import 'glass.dart';
 
 /// Thanh chọn dạng viên thuốc (cao 46px) với viên nền trượt mượt.
 /// Dùng cho tab con: Tuần/Tháng/Ca làm, Phân thuốc/Vật tư, Công/Chi phí/…
@@ -12,6 +13,7 @@ class PillSegmented extends StatelessWidget {
     required this.onChanged,
     this.icons,
     this.onReselect,
+    this.blur = true,
   });
 
   final List<String> labels;
@@ -22,14 +24,15 @@ class PillSegmented extends StatelessWidget {
   /// Bấm lại ô đang chọn (vd. Tuần / Tháng: mở chọn ngày đầu).
   final ValueChanged<int>? onReselect;
 
+  /// Đặt false khi nằm trong nội dung trang (không đè lên gì).
+  final bool blur;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final n = labels.length;
-    return Material(
-      color: scheme.surfaceContainerHigh,
-      shape: const StadiumBorder(),
-      clipBehavior: Clip.antiAlias,
+    return GlassPill(
+      blur: blur,
       child: Container(
       height: AppTheme.pillHeight,
       padding: const EdgeInsets.all(4),

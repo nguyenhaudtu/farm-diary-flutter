@@ -43,6 +43,7 @@ class AppearanceSection extends ConsumerWidget {
       children: [
         GroupHeaderLite('Ngôn ngữ'.tr),
         const LanguagePicker(),
+        const SizedBox(height: 8),
         SegmentedButton<ThemeMode>(
           style: segStyle,
           segments: [
@@ -85,7 +86,7 @@ class AppearanceSection extends ConsumerWidget {
   }
 }
 
-/// Kính / Phẳng và ba thanh chỉnh kính. Kéo thì chỉ hình minh họa đổi, thả tay mới
+/// Kính / Phẳng và bốn thanh chỉnh kính. Kéo thì chỉ hình minh họa đổi, thả tay mới
 /// áp dụng cho cả app (đổi là dựng lại toàn bộ theme).
 class _GlassSection extends ConsumerStatefulWidget {
   const _GlassSection();
@@ -95,13 +96,14 @@ class _GlassSection extends ConsumerStatefulWidget {
 }
 
 class _GlassSectionState extends ConsumerState<_GlassSection> {
-  double? _clear, _blur, _light;
+  double? _clear, _blur, _light, _shadow;
 
   void _commit() {
     ref
         .read(appSettingsProvider.notifier)
-        .setGlassLook(clear: _clear, blur: _blur, light: _light);
-    setState(() => _clear = _blur = _light = null);
+        .setGlassLook(
+            clear: _clear, blur: _blur, light: _light, shadow: _shadow);
+    setState(() => _clear = _blur = _light = _shadow = null);
   }
 
   @override
@@ -112,10 +114,12 @@ class _GlassSectionState extends ConsumerState<_GlassSection> {
     final clear = _clear ?? s.glassClear;
     final blur = _blur ?? s.glassBlur;
     final light = _light ?? s.glassLight;
+    final shadow = _shadow ?? s.glassShadow;
     String pct(double v) => '${(v * 100).round()}%';
     final note = theme.textTheme.bodySmall
         ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
-    final style = GlassStyle(on: true, clear: clear, sigma: blur, light: light);
+    final style = GlassStyle(
+        on: true, clear: clear, sigma: blur, light: light, shadow: shadow);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -173,6 +177,15 @@ class _GlassSectionState extends ConsumerState<_GlassSection> {
             onChanged: (v) => setState(() => _light = v),
             onChangeEnd: (_) => _commit(),
           ),
+          _LabeledSlider(
+            label: 'Đổ bóng widget'.tr,
+            value: shadow,
+            min: 0,
+            max: 1,
+            display: pct,
+            onChanged: (v) => setState(() => _shadow = v),
+            onChangeEnd: (_) => _commit(),
+          ),
           Text(
               kIsWeb
                   ? 'Áp dụng cho thẻ, thanh điều hướng và popup. Bản web tăng độ mờ có thể làm cuộn giật.'
@@ -187,6 +200,7 @@ class _GlassSectionState extends ConsumerState<_GlassSection> {
                 clear: GlassStyle.defaultClear,
                 blur: kIsWeb ? 0 : GlassStyle.defaultSigma,
                 light: GlassStyle.defaultLight,
+                shadow: GlassStyle.defaultShadow,
               ),
               icon: const Icon(Icons.restart_alt_rounded),
               label: Text('Kính về mặc định'.tr),

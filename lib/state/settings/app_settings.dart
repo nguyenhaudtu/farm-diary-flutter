@@ -68,6 +68,7 @@ class AppSettings {
     this.glassClear = GlassStyle.defaultClear,
     this.glassBlur = GlassStyle.defaultSigma,
     this.glassLight = GlassStyle.defaultLight,
+    this.glassShadow = GlassStyle.defaultShadow,
     this.navBlur = 14,
     this.navOpacity = 0.8,
     this.pageAnimSpeed = 1,
@@ -141,11 +142,15 @@ class AppSettings {
   final double glassBlur;
   final double glassLight;
 
+  /// Đổ bóng của widget, thẻ (0-1).
+  final double glassShadow;
+
   GlassStyle get glassStyle => GlassStyle(
         on: glass,
         clear: glassClear,
         sigma: glassBlur,
         light: glassLight,
+        shadow: glassShadow,
         flatNavAlpha: blur ? navOpacity : 1,
         flatNavSigma: blur ? navBlur : 0,
       );
@@ -199,6 +204,7 @@ class AppSettings {
     double? glassClear,
     double? glassBlur,
     double? glassLight,
+    double? glassShadow,
     double? navBlur,
     double? navOpacity,
     int? pageAnimSpeed,
@@ -231,6 +237,7 @@ class AppSettings {
       glassClear: glassClear ?? this.glassClear,
       glassBlur: glassBlur ?? this.glassBlur,
       glassLight: glassLight ?? this.glassLight,
+      glassShadow: glassShadow ?? this.glassShadow,
       navBlur: navBlur ?? this.navBlur,
       navOpacity: navOpacity ?? this.navOpacity,
       pageAnimSpeed: pageAnimSpeed ?? this.pageAnimSpeed,
@@ -272,6 +279,7 @@ class AppSettingsController extends Notifier<AppSettings> {
   static const kGlassClear = 'ui.glass.clear';
   static const kGlassBlur = 'ui.glass.blur';
   static const kGlassLight = 'ui.glass.light';
+  static const kGlassShadow = 'ui.glass.shadow';
   static const kNavBlur = 'ui.navBlur';
   static const kNavOpacity = 'ui.navOpacity';
   static const kPageAnim = 'ui.pageAnim';
@@ -348,6 +356,10 @@ class AppSettingsController extends Notifier<AppSettings> {
       glassLight: (prefs.getDouble(kGlassLight) ?? GlassStyle.defaultLight)
           .clamp(0, 1)
           .toDouble(),
+      glassShadow:
+          (prefs.getDouble(kGlassShadow) ?? GlassStyle.defaultShadow)
+              .clamp(0, 1)
+              .toDouble(),
       navBlur: (prefs.getDouble(kNavBlur) ?? 14).clamp(0, 24).toDouble(),
       navOpacity:
           (prefs.getDouble(kNavOpacity) ?? 0.8).clamp(0, 1).toDouble(),
@@ -539,15 +551,18 @@ class AppSettingsController extends Notifier<AppSettings> {
   }
 
   /// Lưu các thanh chỉnh kính (gọi khi thả tay, vì đổi là dựng lại cả theme).
-  void setGlassLook({double? clear, double? blur, double? light}) {
+  void setGlassLook(
+      {double? clear, double? blur, double? light, double? shadow}) {
     state = state.copyWith(
       glassClear: clear?.clamp(0, 1).toDouble(),
       glassBlur: blur?.clamp(0, GlassStyle.maxSigma).toDouble(),
       glassLight: light?.clamp(0, 1).toDouble(),
+      glassShadow: shadow?.clamp(0, 1).toDouble(),
     );
     _prefs.setDouble(kGlassClear, state.glassClear);
     _prefs.setDouble(kGlassBlur, state.glassBlur);
     _prefs.setDouble(kGlassLight, state.glassLight);
+    _prefs.setDouble(kGlassShadow, state.glassShadow);
   }
 
   void setNavBlur(double v) {

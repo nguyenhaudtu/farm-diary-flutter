@@ -589,7 +589,7 @@ class _Header extends StatelessWidget {
       child: SizedBox(
         height: Breakpoints.isDual(MediaQuery.sizeOf(context)) ? 48 : 56,
         child: Padding(
-          padding: EdgeInsets.only(left: 16, right: showTools ? 4 : 16),
+          padding: EdgeInsets.only(left: 16, right: showTools ? 12 : 16),
           child: Row(
             children: [
               Expanded(

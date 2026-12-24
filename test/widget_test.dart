@@ -210,7 +210,7 @@ void main() {
       expect(find.text('Thêm mục cẩm nang'), findsNothing);
       final rows = await drive(tester, db.select(db.stageGuides).get());
       expect(rows.any((r) => r.task == 'Việc thử'), isTrue);
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.byType(BackButton).last);
       await settle(tester);
       await teardown(tester);
     });
@@ -708,6 +708,29 @@ void main() {
         expect(ids().indexOf('today'), greaterThan(1));
         await tester.tap(find.text('Xong'));
         await settle(tester);
+        await teardown(tester);
+      });
+
+      testWidgets('360: nút trái của thanh Kỳ chọn Tuần, Tháng, Vụ; không tràn',
+          (tester) async {
+        await sized(tester, const Size(360, 780));
+        await pumpApp(tester);
+        final c = ProviderScope.containerOf(
+            tester.element(find.byType(FarmDiaryApp)));
+        for (final k in [
+          MoneyPeriodKind.season,
+          MoneyPeriodKind.week,
+          MoneyPeriodKind.month,
+        ]) {
+          await tester.tap(find.byTooltip('Chọn loại kỳ'));
+          await settle(tester);
+          await tester.tap(find.descendant(
+              of: find.byType(CheckedPopupMenuItem<MoneyPeriodKind>),
+              matching: find.text(k.label)));
+          await settle(tester);
+          expect(c.read(ovPeriodProvider).kind, k);
+          expect(tester.takeException(), isNull);
+        }
         await teardown(tester);
       });
 
@@ -1490,12 +1513,14 @@ void main() {
 
       Future<void> pickTab(WidgetTester tester, String label) async {
         await tester.tap(find.descendant(
-            of: find.byType(SegmentedButton<SettingsTab>),
+            of: find.descendant(
+                of: find.byType(SettingsPage),
+                matching: find.byType(PillSegmented)),
             matching: find.text(label)));
         await settle(tester);
       }
 
-      testWidgets('360: 3 tab, thẻ thu gọn bấm mới mở, tìm không dấu tự mở mục khớp',
+      testWidgets('360: 3 tab, bấm mục mở trang riêng, tìm không dấu',
           (tester) async {
         await sized(tester, const Size(360, 780));
         await pumpApp(tester);
@@ -1505,7 +1530,7 @@ void main() {
         expect(find.text('Kết nối'), findsOneWidget);
         expect(find.text('Vườn'), findsOneWidget);
         expect(find.text('Giao diện'), findsOneWidget);
-        expect(find.text('Màu giao diện'), findsNothing); // đang thu gọn
+        expect(find.text('Màu giao diện'), findsNothing); // chỉ có trong trang riêng
 
         await tester.tap(find.text('Giao diện'));
         await settle(tester);
@@ -1515,6 +1540,11 @@ void main() {
         expect(AppPalette.presets.length, 8);
         expect(AppPalette.isMono(AppPalette.byId('mono').light.accent), isTrue);
         expect(AppPalette.isMono(AppPalette.byId(null).light.accent), isFalse);
+        expect(find.byType(SettingsEntryPage), findsOneWidget);
+        await tester.tap(find.byType(BackButton).last);
+        await settle(tester);
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(SettingsEntryPage), findsNothing);
 
         await pickTab(tester, 'Kết nối');
         expect(find.text('Google Sheets / Apps Script'), findsOneWidget);
@@ -1524,8 +1554,12 @@ void main() {
         await tester.enterText(searchField(), 'dong bo');
         await settle(tester);
         expect(find.text('Google Sheets / Apps Script'), findsOneWidget);
-        expect(find.text('Lưu & đồng bộ'), findsOneWidget);
         expect(find.text('Giao diện'), findsNothing);
+        await tester.tap(find.text('Google Sheets / Apps Script'));
+        await settle(tester);
+        expect(find.text('Lưu & đồng bộ'), findsOneWidget);
+        await tester.tap(find.byType(BackButton).last);
+        await settle(tester);
 
         await tester.enterText(searchField(), 'nhac');
         await settle(tester);
@@ -1781,7 +1815,9 @@ void main() {
 
         expect(find.text('Loại công việc'), findsNothing); // tab Ứng dụng
         await tester.tap(find.descendant(
-            of: find.byType(SegmentedButton<SettingsTab>),
+            of: find.descendant(
+                of: find.byType(SettingsPage),
+                matching: find.byType(PillSegmented)),
             matching: find.text('Vườn')));
         await settle(tester);
         for (final l in ['Loại công việc', 'Nhóm phân thuốc', 'Nhóm vật tư']) {

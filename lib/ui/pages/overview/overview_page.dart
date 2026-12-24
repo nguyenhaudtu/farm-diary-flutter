@@ -22,6 +22,8 @@ import 'overview_kit.dart';
 import 'overview_widgets.dart';
 import '../../widgets/app_popups.dart';
 import '../../widgets/glass.dart';
+import '../../../core/theme/app_theme.dart';
+import '../money/period_bar.dart';
 
 /// Tổng quan: các widget xếp như màn hình chính iPhone, nhiều màn hình vuốt
 /// ngang, giữ lâu để chỉnh + kéo thả trong một lần chạm.
@@ -260,12 +262,19 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
     return true;
   }
 
-  void _cycleKind() {
+  /// Chạm nhãn kỳ: chọn ngày đầu tuần / tháng, hoặc chọn vụ trong danh sách.
+  Future<void> _pickPeriod() async {
+    final n = ref.read(ovPeriodProvider.notifier);
     final st = ref.read(ovPeriodProvider);
-    const order = MoneyPeriodKind.values;
-    ref
-        .read(ovPeriodProvider.notifier)
-        .setKind(order[(order.indexOf(st.kind) + 1) % order.length]);
+    if (st.kind == MoneyPeriodKind.season) {
+      final i = await pickSeasonSheet(
+          context, ref.read(moneySeasonsProvider), st.season);
+      if (i != null) n.pickSeason(i);
+      return;
+    }
+    final from = ref.read(ovSpanProvider(OvPeriod.common)).span.from;
+    final d = await pickPeriodStart(context, st.kind, from);
+    if (d != null) n.pickFrom(st.kind, d);
   }
 
   // ----------------------------------------------------------------- Giao diện
@@ -373,50 +382,75 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
     );
   }
 
-  /// Thanh Kỳ nổi ngay trên thanh điều hướng: ‹ kỳ › (bấm nhãn đổi loại kỳ).
+  /// Thanh Kỳ cao rộng như thanh Tuần / Tháng của Nhật ký: trái là nút chọn loại
+  /// kỳ, phải là ‹ kỳ › (chạm nhãn để chọn ngày / vụ). Nhãn dài tự thu nhỏ.
   Widget _periodBar() {
     final scheme = Theme.of(context).colorScheme;
     final span = ref.watch(ovSpanProvider(OvPeriod.common)).span;
-    ref.watch(ovPeriodProvider);
+    final kind = ref.watch(ovPeriodProvider).kind;
+    Widget fit(Widget child) => FittedBox(fit: BoxFit.scaleDown, child: child);
+    Widget arrow(IconData i, String tip, VoidCallback? f) => IconButton(
+          tooltip: tip,
+          onPressed: f,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints.tightFor(width: 40, height: 38),
+          icon: Icon(i),
+        );
     return GlassPill(
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        IconButton(
-          visualDensity: VisualDensity.compact,
-          tooltip: 'Kỳ trước'.tr,
-          onPressed: _canBack() ? () => _stepPeriod(-1) : null,
-          icon: const Icon(Icons.chevron_left_rounded),
-        ),
-        Flexible(
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: _cycleKind,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.date_range_outlined,
-                    size: 16, color: scheme.primary),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(span.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontWeight: FontWeight.w700, fontSize: 13)),
-                ),
-                const SizedBox(width: 2),
-                Icon(Icons.unfold_more_rounded,
-                    size: 16, color: scheme.onSurfaceVariant),
-              ]),
+      child: Container(
+        height: AppTheme.pillHeight,
+        padding: const EdgeInsets.all(4),
+        child: Row(children: [
+          PopupMenuButton<MoneyPeriodKind>(
+            tooltip: 'Chọn loại kỳ'.tr,
+            borderRadius: BorderRadius.circular(99),
+            initialValue: kind,
+            onSelected: ref.read(ovPeriodProvider.notifier).setKind,
+            itemBuilder: (_) => [
+              for (final k in MoneyPeriodKind.values)
+                CheckedPopupMenuItem(
+                    value: k, checked: k == kind, child: Text(k.label)),
+            ],
+            child: Container(
+              width: 112,
+              padding: const EdgeInsets.only(left: 12, right: 6),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer,
+                borderRadius: BorderRadius.circular(99),
+              ),
+              child: fit(Row(mainAxisSize: MainAxisSize.min, children: [
+                Text(kind.label,
+                    maxLines: 1,
+                    style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: scheme.onPrimaryContainer)),
+                Icon(Icons.arrow_drop_down_rounded,
+                    size: 22, color: scheme.onPrimaryContainer),
+              ])),
             ),
           ),
-        ),
-        IconButton(
-          visualDensity: VisualDensity.compact,
-          tooltip: 'Kỳ sau'.tr,
-          onPressed: _canForward() ? () => _stepPeriod(1) : null,
-          icon: const Icon(Icons.chevron_right_rounded),
-        ),
-      ]),
+          const SizedBox(width: 2),
+          arrow(Icons.chevron_left_rounded, 'Kỳ trước'.tr,
+              _canBack() ? () => _stepPeriod(-1) : null),
+          Expanded(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(99),
+              onTap: _pickPeriod,
+              child: Center(
+                child: fit(Text(span.label,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: const TextStyle(
+                        fontSize: 14, fontWeight: FontWeight.w700))),
+              ),
+            ),
+          ),
+          arrow(Icons.chevron_right_rounded, 'Kỳ sau'.tr,
+              _canForward() ? () => _stepPeriod(1) : null),
+        ]),
+      ),
     );
   }
 
@@ -552,7 +586,7 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
                 Positioned(
                   left: 0,
                   right: 0,
-                  bottom: MediaQuery.paddingOf(context).bottom + 14,
+                  bottom: MediaQuery.paddingOf(context).bottom + 10,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -592,7 +626,15 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
                         ),
                       if (!editing) ...[
                         const SizedBox(height: 8),
-                        Center(child: _periodBar()),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 720),
+                              child: _periodBar(),
+                            ),
+                          ),
+                        ),
                       ],
                     ],
                   ),

@@ -1,3 +1,8 @@
+## 2.27.0 (74)
+- Cài đặt › Giao diện: thêm thanh Đổ bóng widget (0–100%) cho giao diện Kính; bỏ vạch sáng trên các widget, chỉ còn ở lịch.
+- Các thanh công cụ, thanh tab phụ, hàng nút lọc và cột icon cùng kiểu với thanh điều hướng.
+- Tổng quan: thanh Kỳ rộng như trang Nhật ký; nút trái chọn Tuần / Tháng / Vụ, bên phải lùi / tiến kỳ, bấm tên kỳ để chọn ngày hoặc vụ.
+- Cài đặt trên điện thoại: bấm một mục thì mở trang riêng, không xổ ra tại chỗ nữa.
 ## 2.26.0 (73)
 - Giao diện Kính làm lại: widget và thẻ nổi khối, viền bắt sáng, vạch sáng màu nhấn, nền có ánh sáng theo bảng màu.
 - Cài đặt › Giao diện: chọn Kính hoặc Phẳng (như cũ); chỉnh độ trong suốt, độ mờ nền, ánh sáng nền cho cả app, thanh điều hướng và popup.

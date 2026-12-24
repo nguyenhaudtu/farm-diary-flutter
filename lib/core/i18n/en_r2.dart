@@ -929,4 +929,6 @@ const Map<String, String> enR2 = {
   'Chọn ngày đầu · xem 1 tháng (28–31 ngày)':
       'Pick the first day · shows 1 month (28–31 days)',
   'Làm tiếp vào ngày': 'Continue on',
+  'Đổ bóng widget': 'Widget shadow',
+  'Chọn loại kỳ': 'Choose period type',
 };

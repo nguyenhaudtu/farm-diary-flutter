@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'glass.dart';
 import 'pill_segmented.dart';
 import '../../core/i18n/i18n.dart';
 import '../widgets/app_popups.dart';
@@ -226,9 +227,9 @@ class FunctionStrip extends StatelessWidget {
       padding: onLeft
           ? const EdgeInsets.fromLTRB(4, 12, 0, 12)
           : const EdgeInsets.fromLTRB(0, 12, 4, 12),
-      child: Material(
-        color: scheme.surfaceContainer.withValues(alpha: 0.92),
-        borderRadius: BorderRadius.circular(22),
+      child: GlassPill(
+        radius: 26,
+        glow: 12,
         // Thêm / bớt nút: thanh trượt giãn ra / thu lại vừa đủ, không chớp.
         child: AnimatedSize(
           duration: const Duration(milliseconds: 260),
