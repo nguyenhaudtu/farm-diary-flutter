@@ -26,9 +26,11 @@ import '../../data/repositories/image_repository.dart';
 import '../../domain/models/item_image.dart';
 import 'form_images.dart';
 import 'form_kit.dart';
+import '../pages/settings/garden_forms.dart' show showPlotForm;
 import 'recipe_form.dart' show pickStockItem;
 import '../../core/i18n/i18n.dart';
 import '../widgets/app_popups.dart';
+import '../widgets/choice.dart';
 
 /// Form Thêm / Sửa ca làm. Trả về id ca đã lưu (ca đầu nếu là chuỗi), null nếu hủy.
 ///
@@ -77,9 +79,15 @@ Future<String?> pickShiftToCopy(BuildContext context,
 
 class _MatRow {
   _MatRow(this.itemId, double qty)
-      : qty = TextEditingController(text: qtyText(qty == 0 ? null : qty));
+      : qty = TextEditingController(text: qtyText(qty == 0 ? null : qty)),
+        open = qty == 0;
   final String itemId;
   final TextEditingController qty;
+
+  /// Đang nhập số lượng; nhập xong thu còn một dòng.
+  bool open;
+
+  bool get valid => (parseQty(qty.text) ?? 0) > 0;
 }
 
 class _RecipeUse {
@@ -296,7 +304,19 @@ class _ShiftFormState extends ConsumerState<ShiftForm> {
       allowedGroups: _allowedGroups,
     );
     if (id == null) return;
-    setState(() => _mats.add(_MatRow(id, 0)));
+    setState(() {
+      for (final m in _mats) {
+        if (m.valid) m.open = false;
+      }
+      _mats.add(_MatRow(id, 0));
+    });
+  }
+
+  Future<void> _addPlot() async {
+    final id = await showPlotForm(context);
+    if (id == null || !mounted) return;
+    setState(() => _plotIds.add(id));
+    _refreshStageHint();
   }
 
   Future<void> _addRecipe() async {
@@ -347,10 +367,12 @@ class _ShiftFormState extends ConsumerState<ShiftForm> {
       mats.add(MaterialInput(itemId: id, qty: q));
     }
     for (final m in _mats) {
-      final q = parseQty(m.qty.text);
-      if (q == null || q <= 0) {
-        setState(() => _error =
-            'Nhập liều lượng cho {0}.'.trf([_items[m.itemId]?.name ?? 'mặt hàng']));
+      if (!m.valid) {
+        setState(() {
+          m.open = true;
+          _error = 'Nhập liều lượng cho {0}.'
+              .trf([_items[m.itemId]?.name ?? 'mặt hàng']);
+        });
         return;
       }
     }
@@ -515,9 +537,7 @@ class _ShiftFormState extends ConsumerState<ShiftForm> {
         ),
         formGap,
         if (!_editing)
-          Wrap(
-            spacing: 8,
-            children: [
+          ChipGroup(children: [
               ActionChip(
                 avatar: const Icon(Icons.history_rounded, size: 18),
                 label: Text('Từ ca gần đây'.tr),
@@ -533,14 +553,7 @@ class _ShiftFormState extends ConsumerState<ShiftForm> {
 
         // ---- Lô / khu vực
         _label('Lô / khu vực'.tr),
-        if (plots.isEmpty)
-          Text('Chưa có lô nào.'.tr,
-              style: TextStyle(color: scheme.onSurfaceVariant))
-        else
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
+        ChipGroup(children: [
               for (final p in plots)
                 FilterChip(
                   label: Text(p.name),
@@ -550,6 +563,11 @@ class _ShiftFormState extends ConsumerState<ShiftForm> {
                     _refreshStageHint();
                   },
                 ),
+              ActionChip(
+                avatar: const Icon(Icons.add_rounded, size: 18),
+                label: Text('Thêm lô'.tr),
+                onPressed: _addPlot,
+              ),
             ],
           ),
 
@@ -856,7 +874,10 @@ class _RecipeUseTile extends StatelessWidget {
   }
 }
 
-class _MatTile extends StatelessWidget {
+/// Một dòng phân thuốc / vật tư. Đang nhập: ô số lượng, đơn vị đứng ngoài ô để
+/// không che số. Nhập xong (Xong trên bàn phím hoặc chạm ra ngoài): thu còn một
+/// dòng, chạm vào dòng để sửa.
+class _MatTile extends StatefulWidget {
   const _MatTile({
     super.key,
     required this.row,
@@ -871,36 +892,147 @@ class _MatTile extends StatelessWidget {
   final VoidCallback onRemove;
 
   @override
+  State<_MatTile> createState() => _MatTileState();
+}
+
+class _MatTileState extends State<_MatTile> {
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() {
+      if (!_focus.hasFocus) _close();
+    });
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _close() {
+    final row = widget.row;
+    if (!mounted || !row.open || !row.valid) return;
+    row.open = false;
+    widget.onChanged();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(item?.name ?? 'Mặt hàng đã xóa'.tr,
-                maxLines: 2, overflow: TextOverflow.ellipsis),
+    final scheme = Theme.of(context).colorScheme;
+    final row = widget.row;
+    final item = widget.item;
+    final name = item?.name ?? 'Mặt hàng đã xóa'.tr;
+    final unit = item?.unit ?? '';
+    if (!row.open) {
+      return InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () {
+          row.open = true;
+          widget.onChanged();
+        },
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 6),
+          constraints: const BoxConstraints(minHeight: 44),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+          decoration: BoxDecoration(
+            border: Border(
+                bottom: BorderSide(
+                    color: scheme.outlineVariant.withValues(alpha: 0.6))),
           ),
-          const SizedBox(width: 8),
-          SizedBox(
-            width: 110,
-            child: TextField(
-              controller: row.qty,
-              onChanged: (_) => onChanged(),
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-              ],
-              decoration: InputDecoration(
-                  isDense: true, labelText: 'Số lượng'.tr, suffixText: item?.unit),
+          child: LayoutBuilder(
+            builder: (context, c) => Row(children: [
+            Expanded(
+              child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
+            const SizedBox(width: 8),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: c.maxWidth * 0.5),
+              child: Text('${row.qty.text} $unit',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+            ),
+          ]),
           ),
-          IconButton(
-            tooltip: 'Bỏ dòng này'.tr,
-            onPressed: onRemove,
-            icon: const Icon(Icons.close_rounded),
-          ),
-        ],
+        ),
+      );
+    }
+    // Chạm nút trong khung này không tính là chạm ra ngoài ô nhập.
+    return TextFieldTapRegion(
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.fromLTRB(12, 2, 4, 12),
+        decoration: BoxDecoration(
+          border: Border.all(color: scheme.primary.withValues(alpha: 0.6)),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              Expanded(
+                child: Text(name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+              ),
+              IconButton(
+                tooltip: 'Bỏ dòng này'.tr,
+                onPressed: widget.onRemove,
+                icon: const Icon(Icons.close_rounded),
+              ),
+            ]),
+            Row(children: [
+              SizedBox(
+                width: 140,
+                child: TextField(
+                  controller: row.qty,
+                  focusNode: _focus,
+                  autofocus: true,
+                  textInputAction: TextInputAction.done,
+                  onChanged: (_) => widget.onChanged(),
+                  onSubmitted: (_) => _close(),
+                  onTapOutside: (_) => _focus.unfocus(),
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                  ],
+                  style: const TextStyle(
+                      fontSize: 17, fontWeight: FontWeight.w700),
+                  decoration: InputDecoration(
+                      isDense: true, labelText: 'Số lượng'.tr),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(unit,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                    if (item != null)
+                      Text(
+                          'Tồn {0} {1}'
+                              .trf([VnFormat.number(item.quantity), unit]),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: scheme.onSurfaceVariant)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+            ]),
+          ],
+        ),
       ),
     );
   }
@@ -982,9 +1114,7 @@ class _LaborTile extends StatelessWidget {
             const SizedBox(height: 8),
             Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: Wrap(
-                spacing: 8,
-                children: [
+              child: ChipGroup(children: [
                   for (final k in PayType.values)
                     ChoiceChip(
                       label: Text(k.label),
@@ -1158,8 +1288,10 @@ class _ShiftPicker extends ConsumerWidget {
   }
 }
 
-/// Loại công việc: lưới 3 cột, chữ nhỏ; gồm loại có sẵn (chưa ẩn) và loại tự thêm.
-class _WorkTypeGrid extends StatelessWidget {
+/// Loại công việc: lưới 3 cột, chữ nhỏ; gồm loại có sẵn (chưa ẩn) và loại tự
+/// thêm. Chỉ hiện [RecentWork.limit] loại dùng gần đây nhất và các loại đang
+/// chọn; "Xem thêm" mở hết.
+class _WorkTypeGrid extends ConsumerStatefulWidget {
   const _WorkTypeGrid({
     required this.types,
     required this.extra,
@@ -1173,8 +1305,16 @@ class _WorkTypeGrid extends StatelessWidget {
   final VoidCallback onChanged;
 
   @override
+  ConsumerState<_WorkTypeGrid> createState() => _WorkTypeGridState();
+}
+
+class _WorkTypeGridState extends ConsumerState<_WorkTypeGrid> {
+  bool _all = false;
+
+  @override
   Widget build(BuildContext context) {
-    final entries = <(String, String, bool)>[
+    final _WorkTypeGrid(:types, :extra, :config, :onChanged) = widget;
+    final every = <(String, String, bool)>[
       for (final t in WorkType.values)
         if (!config.hidden.contains(t.code) || types.contains(t))
           (t.code, t.display, types.contains(t)),
@@ -1185,9 +1325,22 @@ class _WorkTypeGrid extends StatelessWidget {
       for (final c in extra)
         if (!config.custom.containsKey(c)) (c, WorkType.labelOf(c), true),
     ];
-    return LayoutBuilder(
+    final recent = RecentWork.codes(
+      [for (final s in ref.watch(shiftsProvider)) (s.date, s.workCodes)],
+      [for (final e in every) e.$1],
+    );
+    final byCode = {for (final e in every) e.$1: e};
+    final entries = _all
+        ? every
+        : [
+            for (final c in recent) byCode[c]!,
+            for (final e in every)
+              if (e.$3 && !recent.contains(e.$1)) e,
+          ];
+    final hidden = every.length - entries.length;
+    final gap = ChoiceStyle.of(context).gap;
+    final grid = ChoiceTray(child: LayoutBuilder(
       builder: (context, c) {
-        const gap = 6.0;
         final w = (c.maxWidth - gap * 2) / 3;
         return Wrap(
           spacing: gap,
@@ -1208,7 +1361,7 @@ class _WorkTypeGrid extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 12)),
+                        style: const TextStyle(fontSize: 12.5)),
                   ),
                   selected: selected,
                   onSelected: (v) {
@@ -1225,6 +1378,18 @@ class _WorkTypeGrid extends StatelessWidget {
           ],
         );
       },
+    ));
+    if (!_all && hidden == 0) return grid;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        grid,
+        TextButton.icon(
+          onPressed: () => setState(() => _all = !_all),
+          icon: Icon(_all ? Icons.expand_less_rounded : Icons.expand_more_rounded),
+          label: Text(_all ? 'Thu gọn'.tr : 'Xem thêm {0} loại'.trf([hidden])),
+        ),
+      ],
     );
   }
 }

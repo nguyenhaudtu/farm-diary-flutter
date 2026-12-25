@@ -5,6 +5,7 @@ import '../../core/layout/breakpoints.dart';
 import '../../core/i18n/i18n.dart';
 import '../widgets/app_popups.dart';
 import '../widgets/app_date_picker.dart';
+import '../widgets/choice.dart';
 
 /// Mở form: màn rộng → hộp thoại giữa màn (rộng tối đa 560 px);
 /// điện thoại → bảng trượt lên, tự đẩy lên khi bàn phím mở.
@@ -223,18 +224,19 @@ class SuggestChips extends StatelessWidget {
       padding: const EdgeInsets.only(top: 6),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            for (final v in values)
-              Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: ActionChip(
+        child: ChoiceTray(
+          child: Row(
+            spacing: ChoiceStyle.of(context).gap,
+            children: [
+              for (final v in values)
+                ActionChip(
                   label: Text(v),
                   visualDensity: VisualDensity.compact,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   onPressed: () => onPick(v),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

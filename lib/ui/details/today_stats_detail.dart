@@ -14,6 +14,7 @@ import '../../state/diary_range.dart';
 import '../../state/today_stats.dart';
 import 'detail_parts.dart';
 import '../../core/i18n/i18n.dart';
+import '../widgets/choice.dart';
 
 /// Chọn kỳ Tuần / Tháng / Vụ (dùng ở ô Hôm nay và khung chi tiết).
 class StatsPeriodChips extends ConsumerWidget {
@@ -24,10 +25,11 @@ class StatsPeriodChips extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final idx = ref.watch(provider);
-    return Row(
+    return ChoiceTray(
+        child: Row(
+      spacing: ChoiceStyle.of(context).gap,
       children: [
         for (var i = 0; i < 3; i++) ...[
-          if (i > 0) const SizedBox(width: 6),
           Expanded(
             child: ChoiceChip(
               visualDensity: VisualDensity.compact,
@@ -44,7 +46,7 @@ class StatsPeriodChips extends ConsumerWidget {
           ),
         ],
       ],
-    );
+    ));
   }
 }
 

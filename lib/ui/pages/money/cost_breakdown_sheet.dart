@@ -15,6 +15,7 @@ import '../../forms/money_forms.dart';
 import '../../widgets/seg_label.dart';
 import '../../widgets/app_popups.dart';
 import '../../widgets/glass.dart';
+import '../../widgets/choice.dart';
 
 /// Loại ô bấm ở Thống kê › Tổng chi / Tổng kết. [all]: cả 4 nhóm chi.
 enum CostBreakdownKind { material, labor, other, all }
@@ -230,9 +231,7 @@ class _CostBreakdownViewState extends ConsumerState<CostBreakdownView> {
         if (modes.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: SegmentedButton<CostGroupBy>(
-              showSelectedIcon: false,
-              style: const ButtonStyle(visualDensity: VisualDensity.compact),
+            child: ChoiceBar<CostGroupBy>(
               segments: [
                 for (final m in modes)
                   ButtonSegment(value: m, label: segLabel('Theo {0}'.trf([m.label.toLowerCase()]))),

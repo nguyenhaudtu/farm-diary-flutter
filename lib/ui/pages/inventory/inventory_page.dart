@@ -29,6 +29,7 @@ import '../library/library_page.dart';
 import '../../../core/i18n/i18n.dart';
 import '../../widgets/app_popups.dart';
 import '../../widgets/glass.dart';
+import '../../widgets/choice.dart';
 
 /// Ô tổng hợp của Kho (dùng chung bố cục cho Phân thuốc và Vật tư).
 /// Mặc định ẩn cả lưới (giống bản cũ); bật lại trong menu Xem.
@@ -182,6 +183,7 @@ class _InventoryPageState extends ConsumerState<InventoryPage>
         onChanged: setSubTab,
       ),
       child: FloatArea(
+        page: subTab,
         bar: searchOpen
             ? null
             : _library
@@ -390,7 +392,7 @@ class _FilterRow extends ConsumerWidget {
           child: InkWell(
             onTap: onTap,
             child: SizedBox(
-              height: 40,
+              height: 34,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: Row(
@@ -440,7 +442,7 @@ class _FilterRow extends ConsumerWidget {
         halo: false,
         color: current == null ? null : scheme.primaryContainer,
         child: Container(
-          height: 40,
+          height: 34,
         padding: const EdgeInsets.symmetric(horizontal: 8),
         child: Center(
           child: Row(
@@ -469,10 +471,10 @@ class _FilterRow extends ConsumerWidget {
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-      child: Row(
+      child: ChoiceTray(bar: true, child: Row(
         children: [
           slot(levelButton),
-          const SizedBox(width: 8),
+          const SizedBox(width: 4),
           slot(Tooltip(
             message: cards ? 'Xem dạng bảng'.tr : 'Xem dạng thẻ'.tr,
             child: button(
@@ -481,14 +483,14 @@ class _FilterRow extends ConsumerWidget {
                 () => ctrl.setMode(
                     cards ? StockViewMode.table : StockViewMode.cards)),
           )),
-          const SizedBox(width: 8),
+          const SizedBox(width: 4),
           slot(Tooltip(
             message: 'Xem & xếp'.tr,
             child: button(Icons.tune_rounded, 'Xem & xếp'.tr,
                 () => _showViewSheet(context)),
           )),
         ],
-      ),
+      )),
     );
   }
 }
@@ -523,8 +525,7 @@ class _ViewSheet extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           title('Kiểu xem'.tr),
-          SegmentedButton<StockViewMode>(
-            style: segStyle,
+          ChoiceBar<StockViewMode>(
             segments: [
               for (final m in StockViewMode.values)
                 ButtonSegment(
@@ -538,7 +539,6 @@ class _ViewSheet extends ConsumerWidget {
                 ),
             ],
             selected: {view.mode},
-            showSelectedIcon: false,
             onSelectionChanged: (s) => ctrl.setMode(s.first),
           ),
           title('Xếp theo (chạm lại để đảo chiều)'.tr),
@@ -560,7 +560,7 @@ class _ViewSheet extends ConsumerWidget {
 class _SortRow extends StatelessWidget {
   const _SortRow({required this.sort, required this.desc, required this.onTap});
 
-  static const double _height = 40;
+  static const double _height = 36;
 
   final StockSort sort;
   final bool desc;
@@ -568,40 +568,27 @@ class _SortRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final gap = ChoiceStyle.of(context).gap;
     Widget button(StockSort s) {
       final on = s == sort;
-      final fg = on ? scheme.onPrimary : scheme.onSurface;
-      return Semantics(
-        button: true,
-        selected: on,
-        child: Material(
-          color: on ? scheme.primary : scheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(99),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () => onTap(s),
-            child: Container(
+      return ChoicePlate(
+              selected: on,
+              onTap: () => onTap(s),
               height: _height,
               padding: const EdgeInsets.symmetric(horizontal: 10),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Text(s.label,
                     maxLines: 1,
-                    style: TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.w600, color: fg)),
+                    style: const TextStyle(fontSize: 13)),
                 if (on) ...[
                   const SizedBox(width: 2),
                   Icon(
                       desc
                           ? Icons.arrow_downward_rounded
                           : Icons.arrow_upward_rounded,
-                      size: 14,
-                      color: fg),
+                      size: 14),
                 ],
               ]),
-            ),
-          ),
-        ),
       );
     }
 
@@ -609,9 +596,11 @@ class _SortRow extends StatelessWidget {
       alignment: Alignment.centerLeft,
       child: FittedBox(
         fit: BoxFit.scaleDown,
-        child: Row(mainAxisSize: MainAxisSize.min, spacing: 4, children: [
-          for (final s in StockSort.values) button(s),
-        ]),
+        child: ChoiceTray(
+          child: Row(mainAxisSize: MainAxisSize.min, spacing: gap, children: [
+            for (final s in StockSort.values) button(s),
+          ]),
+        ),
       ),
     );
   }

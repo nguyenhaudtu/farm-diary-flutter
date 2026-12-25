@@ -17,6 +17,7 @@ import '../details/item_images.dart' show suggestNames;
 import 'form_images.dart';
 import 'form_kit.dart';
 import '../../core/i18n/i18n.dart';
+import '../widgets/choice.dart';
 
 /// Kết quả form mặt hàng: id đã lưu, hoặc id mặt hàng có sẵn người dùng
 /// chọn mở thay vì tạo trùng.
@@ -254,14 +255,12 @@ class _ItemFormState extends ConsumerState<_ItemForm> {
         FormImages(state: _images, onChanged: () => setState(() {})),
         formGap,
         if (!_editing) ...[
-          SegmentedButton<StockKind>(
-            style: segStyle,
+          ChoiceBar<StockKind>(
             segments: [
               for (final k in StockKind.values)
                 ButtonSegment(value: k, label: segLabel(k.label)),
             ],
             selected: {_kind},
-            showSelectedIcon: false,
             onSelectionChanged: (s) => setState(() => _kind = s.first),
           ),
           formGap,

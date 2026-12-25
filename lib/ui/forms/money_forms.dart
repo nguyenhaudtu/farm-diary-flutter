@@ -12,6 +12,7 @@ import '../../state/data_providers.dart';
 import '../../state/db_providers.dart';
 import 'form_kit.dart';
 import '../../core/i18n/i18n.dart';
+import '../widgets/choice.dart';
 
 // ======================================================= Chi phí khác
 
@@ -129,10 +130,7 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> {
       error: _error,
       onSave: _save,
       children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          children: [
+        ChipGroup(children: [
             for (final c in _cats)
               ChoiceChip(
                 label: Text(c.label),
@@ -328,10 +326,7 @@ class _PayFormState extends ConsumerState<_PayForm> {
           if (workers.isEmpty)
             Text('Chưa có người làm nào có công.'.tr)
           else
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
+            ChipGroup(children: [
                 for (final w in workers)
                   ChoiceChip(
                     label: Text(w),

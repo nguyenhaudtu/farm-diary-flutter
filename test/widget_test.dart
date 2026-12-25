@@ -59,6 +59,7 @@ import 'package:farm_diary/state/navigation/app_tab.dart';
 import 'package:farm_diary/state/navigation/detail_state.dart';
 import 'package:farm_diary/state/navigation/nav_controller.dart';
 import 'package:farm_diary/ui/widgets/keyboard_guard.dart';
+import 'package:farm_diary/ui/widgets/choice.dart';
 import 'package:farm_diary/state/settings/app_settings.dart';
 import 'package:farm_diary/ui/pages/diary/diary_page.dart';
 import 'package:farm_diary/ui/pages/inventory/inventory_page.dart';
@@ -69,6 +70,7 @@ import 'package:farm_diary/ui/pages/overview/overview_page.dart';
 import 'package:farm_diary/state/layout/overview_layout.dart';
 import 'package:farm_diary/state/layout/dash_layout.dart' show layoutEditingProvider;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:farm_diary/ui/forms/shift_form.dart';
 import 'package:farm_diary/ui/shell/day_reminder.dart';
 import 'package:farm_diary/ui/shell/home_widget_host.dart';
 import 'package:farm_diary/ui/shell/donate.dart';
@@ -432,6 +434,63 @@ void main() {
       expect(find.text('Thêm widget'), findsNothing);
       await teardown(tester);
     });
+
+    for (final pos in ['bottom', 'top']) {
+      testWidgets('Nút nổi 1280 (thanh $pos): cuộn xuống ẩn, cuộn lên / cuối trang hiện, không đè ca cuối',
+          (tester) async {
+        await sized(tester, const Size(1280, 800));
+        await pumpApp(tester, initialPrefs: {'ui.tabBarPos': pos});
+        final c = ProviderScope.containerOf(tester.element(find.byType(FarmDiaryApp)));
+        final repo = c.read(shiftRepositoryProvider);
+        for (var i = 0; i < 80; i++) {
+          await drive(
+              tester,
+              repo.create(ShiftInput(
+                  workTypes: const [WorkType.tuoi],
+                  date: DateTime.now(),
+                  status: ShiftStatus.planned)));
+        }
+        await goTab(tester, 'Nhật ký');
+        await tester.tap(find.text('Ca làm').first);
+        await settle(tester);
+        final row = find.byType(FloatRow);
+        final top = find.byKey(const ValueKey('float-top'));
+        bool shown() =>
+            tester
+                .widget<AnimatedOpacity>(find
+                    .ancestor(of: row, matching: find.byType(AnimatedOpacity))
+                    .first)
+                .opacity ==
+            1;
+        final list = find
+            .ancestor(of: find.byType(ShiftTile).first, matching: find.byType(Scrollable))
+            .first;
+        expect(shown(), isTrue);
+        await tester.drag(list, const Offset(0, -200));
+        await settle(tester);
+        expect(shown(), isFalse);
+        await tester.drag(list, const Offset(0, 100));
+        await settle(tester);
+        expect(shown(), isTrue);
+        for (var i = 0; i < 4; i++) {
+          await tester.drag(list, const Offset(0, -3000));
+          await settle(tester);
+        }
+        expect(shown(), isTrue);
+        final bar = tester.getRect(row), up = tester.getRect(top);
+        expect(bar.overlaps(up), isFalse);
+        expect(up.bottom, closeTo(bar.bottom, 1));
+        for (final t in find.byType(ShiftTile).evaluate()) {
+          final r = tester.getRect(find.byWidget(t.widget));
+          expect(r.bottom, lessThanOrEqualTo(bar.top));
+        }
+        await tester.tap(top);
+        await settle(tester);
+        expect(tester.state<ScrollableState>(list).position.pixels, 0);
+        expect(tester.takeException(), isNull);
+        await teardown(tester);
+      });
+    }
 
     testWidgets('Nhật ký 1280: Tuần xếp ngày dọc, 3 nút nổi một hàng góc dưới; Tháng giữ danh sách ca',
         (tester) async {
@@ -889,10 +948,10 @@ void main() {
       await pumpApp(tester);
       await tester.tap(inRail(find.byIcon(Icons.settings_outlined)));
       await settle(tester);
-      expect(find.byType(SegmentedButton<NavSide>), findsNothing);
+      expect(find.byType(ChoiceBar<NavSide>), findsNothing);
       await tester.tap(find.widgetWithText(ListTile, 'Cử chỉ'));
       await settle(tester);
-      expect(find.byType(SegmentedButton<NavSide>), findsOneWidget);
+      expect(find.byType(ChoiceBar<NavSide>), findsOneWidget);
       await teardown(tester);
     });
 
@@ -2219,6 +2278,91 @@ void main() {
         });
       }
 
+      testWidgets('6 loại việc gần đây + Xem thêm; Thêm lô thì chọn luôn lô mới',
+          (tester) async {
+        await sized(tester, const Size(360, 780));
+        await pumpApp(tester, initialPrefs: {'ui.view.tab': 1});
+        final c = ProviderScope.containerOf(tester.element(find.byType(FarmDiaryApp)));
+        final last = WorkType.values.last;
+        await drive(
+            tester,
+            c.read(shiftRepositoryProvider).create(ShiftInput(
+                workTypes: [last],
+                date: DateTime.now(),
+                status: ShiftStatus.planned)));
+        await settle(tester);
+        await openForm(tester);
+        final chips = find.byType(FilterChip);
+        expect(chips, findsNWidgets(6)); // chưa có lô nào
+        expect(find.widgetWithText(FilterChip, last.display), findsOneWidget);
+        final more = find.textContaining('Xem thêm');
+        await tester.ensureVisible(more);
+        await settle(tester);
+        await tester.tap(more);
+        await settle(tester);
+        expect(chips.evaluate().length, greaterThan(6));
+
+        final add = find.widgetWithText(ActionChip, 'Thêm lô');
+        await tester.ensureVisible(add);
+        await settle(tester);
+        await tester.tap(add);
+        await settle(tester);
+        await tester.enterText(find.widgetWithText(TextField, 'Tên lô'), 'Lô Mới');
+        await settle(tester);
+        await tester.tap(find.widgetWithText(FilledButton, 'Lưu').last);
+        await settle(tester);
+        final chip = find.widgetWithText(FilterChip, 'Lô Mới');
+        expect(tester.widget<FilterChip>(chip).selected, isTrue);
+        expect(tester.takeException(), isNull);
+        await teardown(tester);
+      });
+
+      testWidgets('dòng vật tư: đã có số lượng thì gọn một dòng, chạm để sửa, xong thu lại',
+          (tester) async {
+        await sized(tester, const Size(360, 780));
+        await pumpApp(tester, initialPrefs: {'ui.view.tab': 1});
+        final c = ProviderScope.containerOf(tester.element(find.byType(FarmDiaryApp)));
+        final item = await drive(
+            tester,
+            c.read(stockRepositoryProvider).createItem(
+                kind: StockKind.pesticide,
+                name: 'Amino Acid',
+                unit: 'chai 500ml loại to',
+                initialQty: 12,
+                initialPrice: 1000));
+        final id = await drive(
+            tester,
+            c.read(shiftRepositoryProvider).create(ShiftInput(
+                workTypes: const [WorkType.tuoi],
+                date: DateTime.now(),
+                status: ShiftStatus.planned,
+                materials: [MaterialInput(itemId: item, qty: 1.5)])));
+        await settle(tester);
+        showShiftForm(tester.element(find.byType(DiaryPage)), shiftId: id);
+        await settle(tester);
+        final field = find.widgetWithText(TextField, 'Số lượng');
+        final line = find.text('1,5 chai 500ml loại to');
+        expect(field, findsNothing);
+        await tester.ensureVisible(line);
+        await settle(tester);
+        await tester.tap(line);
+        await settle(tester);
+        expect(field, findsOneWidget);
+        expect(find.text('Tồn 12 chai 500ml loại to'), findsOneWidget);
+        // Trống thì chưa thu lại.
+        await tester.enterText(field, '');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await settle(tester);
+        expect(field, findsOneWidget);
+        await tester.enterText(field, '22,5');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await settle(tester);
+        expect(field, findsNothing);
+        expect(find.text('22,5 chai 500ml loại to'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await teardown(tester);
+      });
+
       testWidgets('loại việc tự thêm hiện trong form; chọn Mưa → nhãn cạnh tên ca',
           (tester) async {
         await sized(tester, const Size(1280, 800));
@@ -2234,6 +2378,11 @@ void main() {
                     .toJsonString()));
         await settle(tester);
         await openForm(tester);
+        final more = find.textContaining('Xem thêm');
+        await tester.ensureVisible(more);
+        await settle(tester);
+        await tester.tap(more);
+        await settle(tester);
         expect(find.widgetWithText(FilterChip, 'Phun xịt cỏ'), findsOneWidget);
         expect(find.widgetWithText(FilterChip, 'Đánh cỏ'), findsNothing); // đã ẩn
 

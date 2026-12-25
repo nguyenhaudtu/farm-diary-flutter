@@ -19,6 +19,7 @@ import '../../../core/theme/app_theme.dart';
 import 'photo_viewer.dart';
 import '../../../core/i18n/i18n.dart';
 import '../../widgets/app_popups.dart';
+import '../../widgets/choice.dart';
 
 /// Thư viện ảnh (tab con thứ 3 của Kho): lọc, xem Ngày / Tuần / Tháng, lưới 3
 /// cột có dải tên. Kho dựng thanh tab con và đặt [LibraryFloatBar] nổi ở góc dưới.
@@ -100,10 +101,9 @@ class _FilterBar extends ConsumerWidget {
     final notifier = ref.read(libraryFilterProvider.notifier);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 2),
-      child: Row(
+      child: ChoiceTray(bar: true, child: Row(
         children: [
-          for (final (i, k) in PhotoKindFilter.values.indexed) ...[
-            if (i > 0) const SizedBox(width: 6),
+          for (final k in PhotoKindFilter.values) ...[
             Expanded(
               child: ChoiceChip(
                 label: SizedBox(
@@ -120,7 +120,7 @@ class _FilterBar extends ConsumerWidget {
             ),
           ],
         ],
-      ),
+      )),
     );
   }
 }
@@ -204,10 +204,7 @@ class _ModeBar extends ConsumerWidget {
                       .titleMedium
                       ?.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
+              ChipGroup(children: [
                   ChoiceChip(
                     label: Text('Mọi nhãn'.tr),
                     selected: cur.isEmpty,
@@ -313,7 +310,7 @@ class _FilterSheet extends ConsumerWidget {
         children: [
           if (tags.isNotEmpty || f.tag.isNotEmpty) ...[
             title('Nhãn ảnh'.tr),
-            Wrap(spacing: 8, runSpacing: 8, children: [
+            ChipGroup(children: [
               ChoiceChip(
                 label: Text('Mọi nhãn'.tr),
                 selected: f.tag.isEmpty,

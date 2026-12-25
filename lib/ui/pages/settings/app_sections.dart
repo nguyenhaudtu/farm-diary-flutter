@@ -28,6 +28,7 @@ import '../../widgets/app_logo.dart';
 import '../../../core/platform/launcher_icon.dart';
 import '../../widgets/seg_label.dart';
 import '../../widgets/app_popups.dart';
+import '../../widgets/choice.dart';
 
 // ============================================================== Giao diện
 
@@ -44,8 +45,7 @@ class AppearanceSection extends ConsumerWidget {
         GroupHeaderLite('Ngôn ngữ'.tr),
         const LanguagePicker(),
         const SizedBox(height: 8),
-        SegmentedButton<ThemeMode>(
-          style: segStyle,
+        ChoiceBar<ThemeMode>(
           segments: [
             ButtonSegment(
               value: ThemeMode.system,
@@ -64,7 +64,6 @@ class AppearanceSection extends ConsumerWidget {
             ),
           ],
           selected: {settings.themeMode},
-          showSelectedIcon: false,
           onSelectionChanged: (s) => ctrl.setThemeMode(s.first),
         ),
         GroupHeaderLite('Logo ứng dụng'.tr),
@@ -123,14 +122,12 @@ class _GlassSectionState extends ConsumerState<_GlassSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SegmentedButton<bool>(
-          style: segStyle,
+        ChoiceBar<bool>(
           segments: [
             ButtonSegment(value: true, label: segLabel('Kính'.tr)),
             ButtonSegment(value: false, label: segLabel('Phẳng'.tr)),
           ],
           selected: {s.glass},
-          showSelectedIcon: false,
           onSelectionChanged: (v) => ctrl.setGlass(v.first),
         ),
         if (!s.glass)
@@ -344,15 +341,13 @@ class NavBarSection extends ConsumerWidget {
         ),
         ],
         GroupHeaderLite('Tốc độ hiệu ứng chuyển trang'.tr),
-        SegmentedButton<int>(
-          style: segStyle,
+        ChoiceBar<int>(
           segments: [
             ButtonSegment(value: 0, label: segLabel('Chậm'.tr)),
             ButtonSegment(value: 1, label: segLabel('Vừa'.tr)),
             ButtonSegment(value: 2, label: segLabel('Nhanh'.tr)),
           ],
           selected: {settings.pageAnimSpeed},
-          showSelectedIcon: false,
           onSelectionChanged: (s) => ctrl.setPageAnimSpeed(s.first),
         ),
       ],
@@ -388,8 +383,7 @@ class NavigationSection extends ConsumerWidget {
           child: Text('Cụm điều hướng dọc (tablet, màn hình lớn)'.tr,
               style: theme.textTheme.titleSmall),
         ),
-        SegmentedButton<NavSide>(
-          style: segStyle,
+        ChoiceBar<NavSide>(
           segments: [
             ButtonSegment(
               value: NavSide.left,
@@ -403,7 +397,6 @@ class NavigationSection extends ConsumerWidget {
             ),
           ],
           selected: {settings.navSide},
-          showSelectedIcon: false,
           onSelectionChanged: (s) => ctrl.setNavSide(s.first),
         ),
         const SizedBox(height: 10),
@@ -427,8 +420,7 @@ class NavigationSection extends ConsumerWidget {
         ],
         if (!wide) ...[
         GroupHeaderLite('Thanh chức năng (điện thoại)'.tr),
-        SegmentedButton<TabBarPos>(
-          style: segStyle,
+        ChoiceBar<TabBarPos>(
           segments: [
             ButtonSegment(
               value: TabBarPos.bottom,
@@ -442,7 +434,6 @@ class NavigationSection extends ConsumerWidget {
             ),
           ],
           selected: {settings.tabBarPos},
-          showSelectedIcon: false,
           onSelectionChanged: (s) => ctrl.setTabBarPos(s.first),
         ),
         const SizedBox(height: 10),
@@ -552,15 +543,13 @@ class DayRemindSection extends ConsumerWidget {
         Text('Kênh nhắc từng ca (Chưa làm / Đang làm)'.tr,
             style: theme.textTheme.titleSmall),
         const SizedBox(height: 6),
-        SegmentedButton<String>(
-          showSelectedIcon: false,
+        ChoiceBar<String>(
           segments: [
             ButtonSegment(value: 'app', label: segLabel('Thông báo app'.tr)),
             ButtonSegment(
                 value: 'calendar', label: segLabel('Google Calendar'.tr)),
             ButtonSegment(value: 'both', label: segLabel('Cả hai'.tr)),
           ],
-          style: segStyle,
           selected: {s.remindChannel},
           onSelectionChanged: (v) async {
             final messenger = ScaffoldMessenger.of(context);
@@ -754,10 +743,7 @@ class _FormatSectionState extends ConsumerState<FormatSection> {
           padding: const EdgeInsets.only(bottom: 6),
           child: Text('Kiểu hiển thị ngày'.tr),
         ),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
+        ChipGroup(children: [
             for (final (code, label) in VnFormat.dateStyles)
               ChoiceChip(
                 label: Text('$label  (${VnFormat.styled(now, code)})'),

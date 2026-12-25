@@ -1,3 +1,9 @@
+## 2.30.0 (78)
+- Nút chọn làm lại toàn app cho nhẹ hơn: giao diện Kính là viên kính trong, giao diện Phẳng là các nút nằm chung một rãnh.
+- Thêm ca làm: có nút Thêm lô ngay trong form; Loại công việc chỉ hiện 6 loại dùng gần đây, bấm Xem thêm để mở hết.
+- Phân thuốc, vật tư trong ca: nhập xong số lượng thì thu còn một dòng, chạm vào dòng để sửa; đơn vị không còn che số.
+- Màn hình lớn: hàng nút nổi tự ẩn khi cuộn xuống, hiện lại khi cuộn lên hoặc tới cuối trang, không còn che nội dung; nút lên đầu trang nằm chung hàng.
+- Điện thoại: hàng lọc ở Nhật ký, Kho, Thư viện, Thống kê gom vào một thanh, dễ đọc hơn.
 ## 2.29.0 (77)
 - Nút + theo kiểu Kính / Phẳng trong Cài đặt.
 - Thanh chỉnh Đổ bóng áp dụng cho cả thanh điều hướng, chức năng, công cụ và nút +.

@@ -10,6 +10,7 @@ import '../../../state/today_data.dart';
 import '../../forms/form_kit.dart';
 import '../../../core/i18n/i18n.dart';
 import '../../widgets/glass.dart';
+import '../../widgets/choice.dart';
 
 /// Cẩm nang theo giai đoạn: việc nên làm từng giai đoạn / từng mốc ngày sau
 /// làm bông hoặc xổ nhụy. Nạp mẫu lần đầu; mọi mục sửa / xóa / thêm được.
@@ -452,10 +453,7 @@ class _GuideFormState extends ConsumerState<_GuideForm> {
       children: [
         Text('Giai đoạn'.tr),
         const SizedBox(height: 6),
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          children: [
+        ChipGroup(children: [
             for (final s in GrowthStage.values)
               ChoiceChip(
                 label: Text(s.label),
@@ -473,9 +471,7 @@ class _GuideFormState extends ConsumerState<_GuideForm> {
         formGap,
         Text('Tính ngày từ'.tr),
         const SizedBox(height: 6),
-        Wrap(
-          spacing: 8,
-          children: [
+        ChipGroup(children: [
             ChoiceChip(
               label: Text('Cả giai đoạn'.tr),
               selected: _anchor == null,

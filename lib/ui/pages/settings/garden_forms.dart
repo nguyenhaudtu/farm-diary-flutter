@@ -64,8 +64,9 @@ String? _num(double? v) => v == null ? null : qtyText(v);
 
 // ================================================================== Lô
 
-Future<void> showPlotForm(BuildContext context, {PlotRow? plot}) =>
-    showFormSheet<void>(
+/// Trả về id lô đã lưu, null nếu hủy.
+Future<String?> showPlotForm(BuildContext context, {PlotRow? plot}) =>
+    showFormSheet<String>(
       context,
       title: plot == null ? 'Thêm lô'.tr : 'Sửa lô'.tr,
       builder: (_) => _PlotForm(plot: plot),
@@ -106,7 +107,7 @@ class _PlotFormState extends ConsumerState<_PlotForm> {
     final messenger = ScaffoldMessenger.of(context);
     final nav = Navigator.of(context);
     try {
-      await ref.read(gardenRepositoryProvider).savePlot(
+      final id = await ref.read(gardenRepositoryProvider).savePlot(
             id: widget.plot?.id,
             name: _name.text,
             areaHa: parseQty(_area.text),
@@ -114,7 +115,7 @@ class _PlotFormState extends ConsumerState<_PlotForm> {
             note: _note.text,
             rows: _rows,
           );
-      nav.pop();
+      nav.pop(id);
       showToast(
           messenger, widget.plot == null ? 'Đã thêm lô'.tr : 'Đã lưu lô'.tr);
     } on GardenException catch (e) {

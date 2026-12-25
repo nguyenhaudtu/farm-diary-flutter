@@ -69,6 +69,8 @@
 - **Form Thêm / Sửa ca làm (bỏ `remindAfterDays` và thời tiết nhập tay):**
   - Thứ tự trường: Lô/khu vực → Hình ảnh (chụp/chọn nhiều, nén, gắn nhãn) → Ngày (mở lịch) → Giai đoạn (tự đề xuất) → Loại công việc → Phân thuốc / Vật tư → Công làm → Ghi chú → Thông tin thêm (chu kỳ ra hoa).
   - **14 loại công việc:** `bo_phan` (Bỏ phân), `tuoi_phan` (Tưới phân), `tuoi` (Tưới), `phun_la` (Phun lá), `phun_than` (Phun thân cành / dưới tán), `xu_ly_benh` (Xử lý cây bệnh), `danh_co` (Đánh cỏ), `tia_canh` (Tỉa cành), `don_canh` (Dọn cành), `don_la` (Dọn lá), `quet_bong` (Quét bông), `cot_canh` (Cột cành), `cot_trai` (Cột trái), `sua_chua` (Sửa chữa).
+  - **Chọn nhanh (2.30.0):** cuối hàng lô có nút *Thêm lô*, lưu xong lô mới được chọn luôn. Loại công việc chỉ hiện 6 loại dùng gần đây nhất (`RecentWork`) và các loại đang chọn, bấm *Xem thêm* để mở hết.
+  - **Dòng phân thuốc / vật tư (2.30.0):** nhập số lượng xong (Xong trên bàn phím hoặc chạm ra ngoài) thì thu còn một dòng "tên … số lượng đơn vị", chạm vào dòng để sửa. Đơn vị và tồn kho đứng ngoài ô nhập để không che số.
   - **Tên ca tự đặt:** Tự ghép từ loại việc + tên phân thuốc/vật tư hoặc số phút tưới (VD: *"Phun lá Lazio Teen CC500EC"*, *"Tưới 20p"*).
   - **Lọc phân thuốc theo loại việc:** Bỏ phân / Tưới phân → chỉ hiện nhóm *Phân bón gốc*; Phun lá / Phun thân cành / Xử lý cây bệnh → chỉ hiện *Thuốc BVTV + Phân bón lá* (có nút *"Hiện tất cả"*).
   - **Phối nhiều công thức:** Chọn nhiều công thức trong 1 ca, mỗi công thức có số lần pha riêng; vật tư trùng nhau tự gộp 1 dòng và tính lại chính xác khi đổi số lần pha (không cộng dồn).

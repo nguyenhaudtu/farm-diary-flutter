@@ -868,7 +868,7 @@ class _QtyRow extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           SizedBox(
-            width: 110,
+            width: 88,
             child: TextField(
               controller: controller,
               keyboardType:
@@ -877,11 +877,15 @@ class _QtyRow extends StatelessWidget {
               textInputAction: TextInputAction.done,
               scrollPadding: const EdgeInsets.only(bottom: 140),
               onChanged: (_) => onChanged(),
-              decoration: InputDecoration(
-                isDense: true,
-                suffixText: line.unit,
-              ),
+              decoration: const InputDecoration(isDense: true),
             ),
+          ),
+          // Đơn vị đứng ngoài ô: tên dài không che mất số.
+          const SizedBox(width: 8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 90),
+            child: Text(line.unit,
+                maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
         ],
       ),

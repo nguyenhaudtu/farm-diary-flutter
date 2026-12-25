@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_colors.dart';
 import 'app_palette.dart';
+import 'choice_style.dart';
 import 'glass_style.dart';
 
 /// Dựng ThemeData Sáng/Tối từ bảng phối 5 màu (xem [SchemeRoles]).
@@ -161,21 +162,7 @@ class AppTheme {
         ),
       ),
       // Không dấu tích trên chip: chọn chip không làm đổi chiều rộng (hết nhảy giật).
-      chipTheme: g.on
-          ? ChipThemeData(
-              showCheckmark: false,
-              // Cùng kiểu thanh điều hướng: viên kính, ô chọn màu nhấn nhạt.
-              color: WidgetStateProperty.resolveWith((s) =>
-                  s.contains(WidgetState.selected)
-                      ? scheme.primaryContainer
-                      : scheme.surfaceContainer.withValues(alpha: 0.92)),
-              labelStyle: TextStyle(color: scheme.onSurface),
-              secondaryLabelStyle: TextStyle(
-                  color: scheme.onPrimaryContainer,
-                  fontWeight: FontWeight.w700),
-              shape: edge(BorderRadius.circular(99), depth: 0.35),
-            )
-          : const ChipThemeData(showCheckmark: false),
+      chipTheme: ChoiceStyle(scheme, g.on).chipTheme,
       snackBarTheme: const SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         showCloseIcon: true,

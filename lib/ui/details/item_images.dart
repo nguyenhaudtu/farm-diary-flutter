@@ -13,6 +13,7 @@ import '../forms/form_kit.dart';
 import 'detail_parts.dart';
 import '../../core/i18n/i18n.dart';
 import '../widgets/app_popups.dart';
+import '../widgets/choice.dart';
 
 /// Ảnh của mặt hàng: dải ảnh nhỏ + Thêm ảnh (chụp / chọn nhiều).
 class ItemImagesSection extends ConsumerWidget {
@@ -379,10 +380,7 @@ class _LabelImagesFormState extends ConsumerState<LabelImagesForm> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        children: [
+                      ChipGroup(children: [
                           for (final t in ref.watch(imageTagsProvider).value ?? ImageTag.values)
                             ChoiceChip(
                               label: Text(t.label),
@@ -542,10 +540,7 @@ class _ImageViewerState extends ConsumerState<_ImageViewer> {
                         style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant)),
                     const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      children: [
+                    ChipGroup(children: [
                         for (final t in ref.watch(imageTagsProvider).value ?? ImageTag.values)
                           ChoiceChip(
                             label: Text(t.label),

@@ -39,6 +39,7 @@ import '../../../core/i18n/i18n.dart';
 import '../../widgets/app_popups.dart';
 import '../../widgets/glass.dart';
 import '../../widgets/app_date_picker.dart';
+import '../../widgets/choice.dart';
 
 /// Nhật ký: Tuần / Tháng / Ca làm (Thống kê việc nằm ở tab Thống kê).
 class DiaryPage extends ConsumerStatefulWidget {
@@ -138,6 +139,7 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
         onReselect: _reselect,
       ),
       child: FloatArea(
+        page: subTab,
         bar: float ? tools : null,
         child: AnimatedIndexedStack(
           index: subTab,
@@ -1143,12 +1145,10 @@ class _StatusRow extends ConsumerWidget {
     if (context.floatTools) return FloatGroup(children: toggles);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-      child: Row(children: [
-        for (final (i, t) in toggles.indexed) ...[
-          if (i > 0) const SizedBox(width: 6),
-          Expanded(child: t),
-        ],
-      ]),
+      child: ChoiceTray(
+        bar: true,
+        child: Row(children: [for (final t in toggles) Expanded(child: t)]),
+      ),
     );
   }
 }
@@ -1239,37 +1239,15 @@ class _StatusToggle extends StatelessWidget {
         if (float) label else Flexible(child: label),
       ],
     );
-    return Semantics(
-      button: true,
+    return ChoicePlate(
       selected: selected,
-      child: float
-          ? InkWell(
-              borderRadius: BorderRadius.circular(99),
-              onTap: onTap,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                height: FloatButton.size - 8,
-                padding: const EdgeInsets.symmetric(horizontal: 9),
-                decoration: BoxDecoration(
-                  color: c.withValues(alpha: selected ? 0.26 : 0),
-                  borderRadius: BorderRadius.circular(99),
-                ),
-                child: row,
-              ),
-            )
-          : GlassPill(
-              blur: false,
-              halo: false,
-              color: selected ? c.withValues(alpha: 0.26) : null,
-              child: InkWell(
-                onTap: onTap,
-                child: Container(
-                  height: 40,
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: row,
-                ),
-              ),
-            ),
+      bare: true,
+      round: true,
+      tint: c,
+      onTap: onTap,
+      height: float ? FloatButton.size - 8 : 34,
+      padding: EdgeInsets.symmetric(horizontal: float ? 9 : 6),
+      child: row,
     );
   }
 }

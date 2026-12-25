@@ -35,6 +35,25 @@ abstract final class StageSuggest {
   }
 }
 
+/// Loại công việc dùng gần đây nhất (form Thêm ca chỉ hiện sẵn các loại này).
+abstract final class RecentWork {
+  static const limit = 6;
+
+  /// [shifts]: (ngày, mã loại việc) của các ca. [all]: các mã được phép hiện,
+  /// theo thứ tự mặc định; chưa đủ [limit] loại thì lấy thêm từ đầu danh sách.
+  static List<String> codes(
+      Iterable<(DateTime, List<String>)> shifts, List<String> all) {
+    final sorted = shifts.toList()..sort((a, b) => b.$1.compareTo(a.$1));
+    final allowed = all.toSet();
+    final out = <String>{};
+    for (final c in [for (final s in sorted) ...s.$2, ...all]) {
+      if (out.length == limit) break;
+      if (allowed.contains(c)) out.add(c);
+    }
+    return out.toList();
+  }
+}
+
 /// Lọc phân thuốc / vật tư theo loại việc (docs/02 mục 5):
 /// Bỏ phân / Tưới phân → chỉ nhóm "Phân bón gốc"; Phun lá / Phun thân cành /
 /// Xử lý cây bệnh → chỉ "Thuốc BVTV" + "Phân bón lá". Loại việc khác → không lọc.

@@ -86,6 +86,7 @@ class _StatsPageState extends ConsumerState<StatsPage> with RememberedSubTab {
         onChanged: setSubTab,
       ),
       child: FloatArea(
+        page: subTab,
         bar: float ? _FloatBar(money: _money) : null,
         child: AnimatedIndexedStack(
         index: subTab,

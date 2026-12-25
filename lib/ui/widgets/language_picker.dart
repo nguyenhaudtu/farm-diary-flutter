@@ -3,6 +3,7 @@ import 'seg_label.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/i18n/i18n.dart';
+import 'choice.dart';
 
 /// Chọn ngôn ngữ: Hệ thống / Tiếng Việt / English.
 class LanguagePicker extends ConsumerWidget {
@@ -11,8 +12,7 @@ class LanguagePicker extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final choice = ref.watch(languageChoiceProvider);
-    return SegmentedButton<AppLang?>(
-      style: segStyle,
+    return ChoiceBar<AppLang?>(
       segments: [
         ButtonSegment<AppLang?>(
             value: null,
@@ -22,7 +22,6 @@ class LanguagePicker extends ConsumerWidget {
           ButtonSegment<AppLang?>(value: l, label: segLabel(l.label)),
       ],
       selected: {choice},
-      showSelectedIcon: false,
       onSelectionChanged: (s) =>
           ref.read(languageChoiceProvider.notifier).set(s.first),
     );

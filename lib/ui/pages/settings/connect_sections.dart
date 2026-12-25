@@ -30,6 +30,7 @@ import '../library/library_page.dart';
 import '../../onboarding/onboarding_page.dart';
 import '../../../core/i18n/i18n.dart';
 import '../../widgets/app_popups.dart';
+import '../../widgets/choice.dart';
 
 Widget _sub(BuildContext context, String text) => Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -592,10 +593,7 @@ class _ImagesSectionState extends ConsumerState<ImagesSection> {
       children: [
         Text('Nhãn hình ảnh'.tr, style: theme.textTheme.titleSmall),
         const SizedBox(height: 8),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
+        ChipGroup(children: [
             for (final t in tags)
               t.isBuiltIn
                   ? Chip(label: Text(t.label), visualDensity: VisualDensity.compact)
@@ -627,8 +625,7 @@ class _ImagesSectionState extends ConsumerState<ImagesSection> {
           ],
         ),
         GroupHeaderLite('Hình ảnh trên máy'.tr),
-        SegmentedButton<String>(
-          style: segStyle,
+        ChoiceBar<String>(
           segments: [
             ButtonSegment(
                 value: 'local',
@@ -640,7 +637,6 @@ class _ImagesSectionState extends ConsumerState<ImagesSection> {
                 icon: segNarrow(context) ? null : const Icon(Icons.cloud_outlined)),
           ],
           selected: {mode},
-          showSelectedIcon: false,
           onSelectionChanged: (v) => ref
               .read(settingsRepositoryProvider)
               .set(imageModeKey, v.first),

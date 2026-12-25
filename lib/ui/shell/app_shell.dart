@@ -273,9 +273,6 @@ class _AppShellState extends ConsumerState<AppShell> {
     Widget wideBody() {
       final dual = Breakpoints.isDual(size);
       final navLeft = Breakpoints.navOnLeft(size, side == NavSide.left);
-      final tabBottom =
-          ref.watch(appSettingsProvider.select((s) => s.tabBarPos)) ==
-              TabBarPos.bottom;
       Widget railOf(RailMode m, NavSide phys) => _RailSlideIn(
             key: ValueKey('shell-rail-${m.name}'),
             side: phys,
@@ -288,12 +285,12 @@ class _AppShellState extends ConsumerState<AppShell> {
           child: Stack(
             children: [
               Positioned.fill(child: pages),
-              if (scrollTopBtn)
+              // Các trang khác: nút nằm chung hàng nút nổi (FloatArea).
+              if (scrollTopBtn && nav.currentTab == AppTab.today)
                 Positioned(
                   left: navLeft ? 16 : null,
                   right: navLeft ? null : 16,
-                  // Thanh chức năng nổi ở đáy: nút nằm phía trên nó.
-                  bottom: tabBottom ? 112 : 16,
+                  bottom: 16,
                   child: _topFab(true),
                 ),
             ],

@@ -13,6 +13,7 @@ import '../../state/db_providers.dart';
 import '../widgets/common.dart';
 import 'form_kit.dart';
 import '../../core/i18n/i18n.dart';
+import '../widgets/choice.dart';
 
 /// Form Thêm / Sửa công thức. Trả về id công thức đã lưu (null nếu hủy).
 /// [recipeId] = sửa; [initial] = điền sẵn (nhân bản, lưu từ ca / gợi ý).
@@ -170,10 +171,7 @@ class _RecipeFormState extends ConsumerState<RecipeForm> {
         formGap,
         Text('Loại'.tr, style: theme.textTheme.labelLarge),
         const SizedBox(height: 6),
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          children: [
+        ChipGroup(children: [
             for (final k in RecipeKind.values)
               ChoiceChip(
                 label: Text(k.label),
@@ -185,10 +183,7 @@ class _RecipeFormState extends ConsumerState<RecipeForm> {
         formGap,
         Text('Giai đoạn'.tr, style: theme.textTheme.labelLarge),
         const SizedBox(height: 6),
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          children: [
+        ChipGroup(children: [
             ChoiceChip(
               label: Text('Mọi giai đoạn'.tr),
               selected: _stage == null,
@@ -333,7 +328,7 @@ class _LineTile extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           SizedBox(
-            width: 104,
+            width: 88,
             child: TextField(
               controller: row.qty,
               keyboardType:
@@ -344,10 +339,17 @@ class _LineTile extends StatelessWidget {
               decoration: InputDecoration(
                 isDense: true,
                 labelText: 'Liều'.tr,
-                suffixText: item?.unit,
               ),
             ),
           ),
+          if (item != null) ...[
+            const SizedBox(width: 8),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 72),
+              child: Text(item!.unit,
+                  maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+          ],
           IconButton(
             tooltip: 'Bỏ dòng này'.tr,
             onPressed: onRemove,
@@ -423,13 +425,13 @@ class _ItemPickerState extends ConsumerState<_ItemPicker> {
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: FilterChip(
+              child: ChoiceTray(child: FilterChip(
                 label: Text(_showAll
                     ? 'Đang hiện tất cả'.tr
                     : 'Chỉ {0} · Hiện tất cả'.trf([widget.allowedGroups!.join(' + ')])),
                 selected: _showAll,
                 onSelected: (v) => setState(() => _showAll = v),
-              ),
+              )),
             ),
           ),
         Flexible(

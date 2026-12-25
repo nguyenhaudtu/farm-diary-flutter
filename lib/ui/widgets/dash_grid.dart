@@ -12,6 +12,7 @@ import '../../state/layout/dash_layout.dart';
 import '../../state/navigation/nav_controller.dart';
 import '../../state/settings/app_settings.dart';
 import '../../core/i18n/i18n.dart';
+import 'choice.dart';
 
 /// Định nghĩa một ô thông tin: nội dung dựng theo kích thước hiển thị
 /// (số ô lưới rộng × cao) để tự gọn lại khi ô nhỏ.
@@ -788,11 +789,14 @@ class _EditBar extends StatelessWidget {
                           fontSize: 14,
                           color: on)),
                 ),
-                FilterChip(
-                  visualDensity: VisualDensity.compact,
-                  label: Text('Tự do'.tr),
-                  selected: free,
-                  onSelected: onFree,
+                ChoiceTray(
+                  child: FilterChip(
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    label: Text('Tự do'.tr),
+                    selected: free,
+                    onSelected: onFree,
+                  ),
                 ),
                 TextButton(
                   style: TextButton.styleFrom(
@@ -825,7 +829,6 @@ class _EditBar extends StatelessWidget {
                           avatar:
                               const Icon(Icons.visibility_outlined, size: 16),
                           label: Text('Hiện "{0}"'.trf([d.label])),
-                          shape: const StadiumBorder(),
                           onPressed: () => onShow(d.id),
                         ),
                       ),

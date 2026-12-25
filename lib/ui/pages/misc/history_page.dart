@@ -19,6 +19,7 @@ import '../../widgets/common.dart';
 import '../../widgets/shift_tile.dart';
 import '../../widgets/app_date_picker.dart';
 import '../../widgets/glass.dart';
+import '../../widgets/choice.dart';
 
 /// Ngày cách [months] tháng về trước, giữ nguyên ngày trong tháng (cắt về cuối
 /// tháng nếu tháng đó ngắn hơn, vd 31/3 → 28/2).
@@ -88,8 +89,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
           .titleSmall
           ?.copyWith(fontWeight: FontWeight.w800),
     );
-    final modeBar = SegmentedButton<int>(
-      showSelectedIcon: false,
+    final modeBar = ChoiceBar<int>(
       segments: [
         ButtonSegment(
             value: 0,
@@ -107,10 +107,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                 fit: BoxFit.scaleDown,
                 child: Text('Theo mốc'.tr, maxLines: 1, softWrap: false))),
       ],
-      style: const ButtonStyle(
-          visualDensity: VisualDensity.compact,
-          padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 8))),
-      selected: {_mode},
+            selected: {_mode},
       onSelectionChanged: (s) => setState(() => _mode = s.first),
     );
 
@@ -197,10 +194,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          children: [
+        ChipGroup(children: [
             for (final (i, p) in points.indexed)
               ChoiceChip(
                 label: Text(p.label),
@@ -573,10 +567,7 @@ class _RecentTile extends StatelessWidget {
         children: [
           Divider(height: 1, color: scheme.outlineVariant),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
+          ChipGroup(children: [
               Chip(
                 visualDensity: VisualDensity.compact,
                 label: Text('Tổng {0} lần'.trf([work.shifts.length])),

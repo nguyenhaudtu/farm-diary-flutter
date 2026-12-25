@@ -962,6 +962,8 @@ const Map<String, String> enR2 = {
   'Dùng vật tư còn lại của ca trước': 'Use leftover supplies from the previous shift',
   'Dùng phân thuốc, vật tư còn lại của ca trước':
       'Use leftover agrochemicals and supplies from the previous shift',
+  'Xem thêm {0} loại': 'Show {0} more',
+  'Tồn {0} {1}': 'In stock: {0} {1}',
   'Biểu đồ tròn': 'Pie chart',
   'Danh sách': 'List',
 };

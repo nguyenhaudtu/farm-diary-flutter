@@ -7,6 +7,18 @@ import 'package:farm_diary/state/diary_range.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('RecentWork: 6 loại gần nhất, bỏ loại đã ẩn, thiếu thì bù theo danh sách', () {
+    DateTime d(int n) => DateTime(2026, 12, n);
+    expect(
+        RecentWork.codes([
+          (d(1), ['a']),
+          (d(9), ['c', 'an']),
+          (d(5), ['b', 'c']),
+        ], ['a', 'b', 'c', 'd', 'e', 'f', 'g']),
+        ['c', 'b', 'a', 'd', 'e', 'f']);
+    expect(RecentWork.codes(const [], ['a', 'b']), ['a', 'b']);
+  });
+
   group('StageSuggest', () {
     final start = DateTime(2026, 1, 1);
     GrowthStage? at(DateTime d, {DateTime? poll}) => StageSuggest.suggest(

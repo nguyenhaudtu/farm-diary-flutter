@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_theme.dart';
 import 'glass.dart';
+import 'choice.dart';
 
 /// Thanh chọn dạng viên thuốc (cao 46px) với viên nền trượt mượt.
 /// Dùng cho tab con: Tuần/Tháng/Ca làm, Phân thuốc/Vật tư, Công/Chi phí/…
@@ -30,6 +31,7 @@ class PillSegmented extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final st = ChoiceStyle.of(context);
     final n = labels.length;
     return GlassPill(
       blur: blur,
@@ -46,9 +48,9 @@ class PillSegmented extends StatelessWidget {
               widthFactor: 1 / n,
               heightFactor: 1,
               child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: scheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(AppTheme.pillHeight / 2),
+                decoration: ShapeDecoration(
+                  color: st.fill(true),
+                  shape: st.border(round: true),
                 ),
               ),
             ),
@@ -75,7 +77,7 @@ class PillSegmented extends StatelessWidget {
                                 icons![i],
                                 size: 18,
                                 color: i == index
-                                    ? scheme.onPrimaryContainer
+                                    ? st.ink(true)
                                     : scheme.onSurfaceVariant,
                               ),
                               const SizedBox(width: 6),
@@ -89,7 +91,7 @@ class PillSegmented extends StatelessWidget {
                                       ? FontWeight.w700
                                       : FontWeight.w500,
                                   color: i == index
-                                      ? scheme.onPrimaryContainer
+                                      ? st.ink(true)
                                       : scheme.onSurfaceVariant,
                                 ),
                                 child: Text(

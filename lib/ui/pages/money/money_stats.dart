@@ -21,6 +21,7 @@ import '../../widgets/dash_grid.dart';
 import '../../widgets/share_pie.dart';
 import '../today/today_tiny_tiles.dart' show TinyCard;
 import '../../../core/i18n/i18n.dart';
+import '../../widgets/choice.dart';
 
 const moneyStatsLayout = DashPageSpec('stats', [
   TileConf('total', 2, 2),
@@ -88,12 +89,8 @@ class _CostBasisToggle extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: 8),
-          SegmentedButton<bool>(
-            showSelectedIcon: false,
-            style: const ButtonStyle(
-              visualDensity: VisualDensity.compact,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
+          ChoiceBar<bool>(
+            compact: true,
             segments: [
               ButtonSegment(value: true, label: segLabel('Đã mua'.tr)),
               ButtonSegment(value: false, label: segLabel('Đã dùng'.tr)),
@@ -516,12 +513,8 @@ class _CostChartTileState extends State<_CostChartTile> {
                       style: theme.textTheme.titleSmall
                           ?.copyWith(fontWeight: FontWeight.w700)),
                 ),
-                SegmentedButton<bool>(
-                  showSelectedIcon: false,
-                  style: const ButtonStyle(
-                    visualDensity: VisualDensity.compact,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
+                ChoiceBar<bool>(
+                  compact: true,
                   segments: [
                     ButtonSegment(value: false, label: segLabel('Cột'.tr)),
                     ButtonSegment(value: true, label: segLabel('Tròn'.tr)),

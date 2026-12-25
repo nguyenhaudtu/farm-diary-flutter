@@ -11,6 +11,7 @@ import '../../../core/layout/breakpoints.dart';
 import '../../../core/i18n/i18n.dart';
 import '../../widgets/app_popups.dart';
 import '../../widgets/app_date_picker.dart';
+import '../../widgets/choice.dart';
 
 /// Các nút kỳ: Thống kê có thêm Ngày; Nhật ký › Ca làm chỉ Tuần / Tháng / Vụ.
 List<MoneyPeriodKind> _kindsOf(bool shifts) =>
@@ -60,10 +61,9 @@ class PeriodBar extends ConsumerWidget {
     }
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-      child: Row(
+      child: ChoiceTray(bar: true, child: Row(
         children: [
           for (final (i, k) in kinds.indexed) ...[
-            if (i > 0) const SizedBox(width: 6),
             Expanded(
               child: Tooltip(
                 message: tips[i],
@@ -98,7 +98,7 @@ class PeriodBar extends ConsumerWidget {
             ),
           ],
         ],
-      ),
+      )),
     );
   }
 }

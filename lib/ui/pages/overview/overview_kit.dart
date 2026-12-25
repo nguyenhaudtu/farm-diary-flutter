@@ -8,6 +8,7 @@ import '../../widgets/glass.dart';
 import '../../../core/i18n/i18n.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../state/layout/overview_layout.dart';
+import '../../widgets/choice.dart';
 
 /// Bảng màu chuỗi số liệu theo giao diện (sáng/tối đều rõ).
 List<Color> ovSeries(ColorScheme s) => [
@@ -209,35 +210,26 @@ class OvPills extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     Widget pill(OvPeriod p) {
       final on = cur == p;
-      return GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      return ChoicePlate(
+        selected: on,
+        bare: true,
+        round: true,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
         onTap: () => ref.read(ovPeriodsProvider.notifier).select(id, p),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          decoration: BoxDecoration(
-            color: scheme.primary.withValues(alpha: on ? 1 : 0),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Text(p.label,
-              style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: on ? scheme.onPrimary : scheme.onSurfaceVariant)),
-        ),
+        child: Text(p.label, style: const TextStyle(fontSize: 11)),
       );
     }
 
     // Năm nút liền trong một khung, nút đang chọn sáng lên.
-    return Container(
-      padding: const EdgeInsets.all(2),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(20),
+    return Material(
+      color: scheme.onSurface.withValues(alpha: 0.07),
+      borderRadius: BorderRadius.circular(20),
+      child: Padding(
+        padding: const EdgeInsets.all(2),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          for (final p in OvPeriod.values) pill(p),
+        ]),
       ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        for (final p in OvPeriod.values) pill(p),
-      ]),
     );
   }
 }
