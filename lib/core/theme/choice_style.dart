@@ -56,6 +56,33 @@ class ChoiceStyle {
   ChoiceBorder border({bool round = false}) => ChoiceBorder(
       radius: glass || round ? 99 : 11, glass: glass, dark: _dark);
 
+  /// Thẻ một dòng (ô ca làm): cùng chất liệu với nút chọn nhưng bo góc vừa.
+  static const double tileRadiusGlass = 22, tileRadiusFlat = 14;
+  double get tileRadius => glass ? tileRadiusGlass : tileRadiusFlat;
+
+  ShapeDecoration tile(bool selected) => glass
+      ? ShapeDecoration(
+          color: selected
+              ? fill(true)
+              : Colors.white.withValues(alpha: _dark ? 0.13 : 0.8),
+          shape: ChoiceBorder(radius: tileRadius, glass: true, dark: _dark),
+        )
+      : ShapeDecoration(
+          color: selected ? fill(true) : tray,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(tileRadius),
+            side: selected
+                ? BorderSide(color: scheme.primary, width: 1.2)
+                : BorderSide.none,
+          ),
+        );
+
+  /// Nhãn trạng thái: viên nhỏ nhuộm màu [c].
+  ShapeDecoration badge(Color c) => ShapeDecoration(
+        color: c.withValues(alpha: glass ? (_dark ? 0.30 : 0.24) : 0.14),
+        shape: glass ? border() : const StadiumBorder(),
+      );
+
   WidgetStateProperty<Color?> chipColor({bool bare = false}) =>
       WidgetStateProperty.resolveWith((s) {
         final c = fill(s.contains(WidgetState.selected), bare: bare);

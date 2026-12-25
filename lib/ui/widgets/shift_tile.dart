@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/format/vn_format.dart';
+import '../../core/theme/choice_style.dart';
 import '../../data/repositories/stock_repository.dart';
 import '../../domain/models/shift.dart';
 import '../../domain/services/day.dart';
@@ -43,102 +44,105 @@ class ShiftTile extends ConsumerWidget {
     final theme = Theme.of(context);
     final statusColor = shift.status.color(context);
     final dateText = VnFormat.relativeDay(shift.date);
-    final selected =
-        isDetailSelected(context, ref, DetailRef.shift(shift.id));
+    final selected = isDetailSelected(context, ref, DetailRef.shift(shift.id));
     final future = Day.before(Day.of(DateTime.now()), shift.date);
     final pending = shift.status.isPending;
     final today = Day.of(DateTime.now());
-    final overdue = shift.status == ShiftStatus.planned &&
-            Day.before(shift.date, today)
-        ? Day.diff(shift.date, today)
-        : 0;
+    final overdue =
+        shift.status == ShiftStatus.planned && Day.before(shift.date, today)
+            ? Day.diff(shift.date, today)
+            : 0;
     final swipeOn = ref.watch(appSettingsProvider.select((s) => s.swipeTile));
 
-    final card = Card(
-      shape: selectedCardShape(context, selected),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => showShiftActions(context, ref, shift),
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(12, compact ? 5 : 10, 12, compact ? 5 : 10),
-          child: Row(
-            children: [
-              Container(
-                width: 4,
-                height: compact ? 34 : 40,
-                decoration: BoxDecoration(
-                  color: statusColor,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            shift.displayName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleSmall
-                                ?.copyWith(fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                        if (shift.rainTag != null) ...[
-                          const SizedBox(width: 6),
-                          ShiftRainTag(shift),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      [
-                        if (showDate) dateText,
-                        shift.workType,
-                        VnFormat.moneyCompact(shift.totalCost),
-                      ].join(' · '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              if (overdue > 0)
-                // Ca lỡ không còn tự dời: nhãn Quá hạn, chạm để dời sang hôm nay.
-                Tooltip(
-                  message: 'Chạm để dời sang hôm nay'.tr,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(20),
-                    onTap: () => _runSwipe(
-                        ScaffoldMessenger.of(context),
-                        () => ref
-                            .read(shiftRepositoryProvider)
-                            .moveToToday(shift.id),
-                        'Đã dời sang hôm nay'.tr),
-                    child: StatusChip(
-                        label: 'Quá hạn {0} ngày'.trf([overdue]),
-                        color: theme.colorScheme.error),
+    final st = ChoiceStyle.of(context);
+    final radius = BorderRadius.circular(st.tileRadius);
+    final card = DecoratedBox(
+      decoration: st.tile(selected),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: () => showShiftActions(context, ref, shift),
+          child: Padding(
+            padding:
+                EdgeInsets.fromLTRB(12, compact ? 5 : 10, 12, compact ? 5 : 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 4,
+                  height: compact ? 34 : 40,
+                  decoration: BoxDecoration(
+                    color: statusColor,
+                    borderRadius: BorderRadius.circular(2),
                   ),
-                )
-              else
-                StatusChip(label: shift.status.label, color: statusColor),
-            ],
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    // Chiếm hết khung cao cố định, chữ nằm giữa.
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              shift.displayName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleSmall
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          if (shift.rainTag != null) ...[
+                            const SizedBox(width: 6),
+                            ShiftRainTag(shift),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        [
+                          if (showDate) dateText,
+                          shift.workType,
+                          VnFormat.moneyCompact(shift.totalCost),
+                        ].join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                if (overdue > 0)
+                  // Ca lỡ không còn tự dời: nhãn Quá hạn, chạm để dời sang hôm nay.
+                  Tooltip(
+                    message: 'Chạm để dời sang hôm nay'.tr,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () => _runSwipe(
+                          ScaffoldMessenger.of(context),
+                          () => ref
+                              .read(shiftRepositoryProvider)
+                              .moveToToday(shift.id),
+                          'Đã dời sang hôm nay'.tr),
+                      child: StatusChip(
+                          label: 'Quá hạn {0} ngày'.trf([overdue]),
+                          color: theme.colorScheme.error),
+                    ),
+                  )
+                else
+                  StatusChip(label: shift.status.label, color: statusColor),
+              ],
+            ),
           ),
         ),
       ),
     );
 
-    final shape = theme.cardTheme.shape;
-    final radius = shape is RoundedRectangleBorder
-        ? shape.borderRadius.resolve(Directionality.of(context))
-        : BorderRadius.circular(16);
     final toggleLabel = pending ? 'Xong' : 'Chưa làm'.tr;
     final toggleColor = pending
         ? ShiftStatus.done.color(context)
@@ -198,14 +202,15 @@ class ShiftTile extends ConsumerWidget {
               ),
             );
             if (ok != true) return false;
-            _runSwipe(messenger,
+            _runSwipe(
+                messenger,
                 () => repo.duplicate(shift.id, Day.of(DateTime.now())),
                 'Đã nhân bản sang hôm nay'.tr);
           } else {
             _runSwipe(
                 messenger,
-                () => repo.setStatus(shift.id,
-                    pending ? ShiftStatus.done : ShiftStatus.planned),
+                () => repo.setStatus(
+                    shift.id, pending ? ShiftStatus.done : ShiftStatus.planned),
                 pending ? 'Đã đánh dấu Xong'.tr : 'Đã chuyển về Chưa làm'.tr);
           }
           // Ô luôn bật về chỗ cũ: danh sách tự cập nhật theo dữ liệu.

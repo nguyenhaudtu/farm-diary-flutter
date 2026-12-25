@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/choice_style.dart';
 import '../../domain/models/shift.dart';
 import '../../domain/models/stock_item.dart';
 import '../../core/i18n/i18n.dart';
@@ -51,10 +52,7 @@ class StatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(99),
-      ),
+      decoration: ChoiceStyle.of(context).badge(color),
       child: Text(
         label,
         maxLines: 1,

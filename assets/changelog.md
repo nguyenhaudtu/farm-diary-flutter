@@ -1,3 +1,7 @@
+## 2.30.1 (79)
+- Ô ca làm và nhãn trạng thái cùng kiểu với nút bấm mới, theo Kính / Phẳng, ở Tổng quan, Nhật ký, Lịch sử, Thống kê và chi tiết.
+- Nhật ký: ô chọn ngày đầu trang Tuần, Tháng cùng kiểu với các nút.
+- Widget Ca dự kiến: chữ trong ô ca nằm giữa, không còn lệch lên trên.
 ## 2.30.0 (78)
 - Nút chọn làm lại toàn app cho nhẹ hơn: giao diện Kính là viên kính trong, giao diện Phẳng là các nút nằm chung một rãnh.
 - Thêm ca làm: có nút Thêm lô ngay trong form; Loại công việc chỉ hiện 6 loại dùng gần đây, bấm Xem thêm để mở hết.

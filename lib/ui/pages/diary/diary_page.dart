@@ -490,7 +490,6 @@ class _WeekHeader extends ConsumerWidget {
     final wk = ref.watch(diaryWeekProvider);
     final ctrl = ref.read(diaryWeekProvider.notifier);
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final week = wk.start;
     final end = DateTime(week.year, week.month, week.day + 6);
     final isThisWeek = week == VnFormat.startOfWeek(DateTime.now());
@@ -520,11 +519,9 @@ class _WeekHeader extends ConsumerWidget {
         children: [
           // Khoảng ngày + số ca; bấm để chọn ngày đầu (xem 7 ngày).
           Expanded(
-            child: Material(
-              color: scheme.primaryContainer,
-              borderRadius: BorderRadius.circular(14),
-              child: InkWell(
-              borderRadius: BorderRadius.circular(14),
+            child: ChoiceTray(
+              child: ChoicePlate(
+              selected: true,
               onTap: () async {
                 final d = await pickPeriodStart(
                     context, MoneyPeriodKind.week, week);
@@ -540,10 +537,8 @@ class _WeekHeader extends ConsumerWidget {
                       child: Text(
                         '${VnFormat.dayMonth(week)}–${VnFormat.dayMonth(end)}',
                         maxLines: 1,
-                        style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 16,
-                            color: scheme.onPrimaryContainer),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w700, fontSize: 16),
                       ),
                     ),
                     FittedBox(
@@ -554,7 +549,7 @@ class _WeekHeader extends ConsumerWidget {
                             : 'Đã làm {0} / {1} ca'.trf([doneCount, weekShifts.length]),
                         maxLines: 1,
                         style: theme.textTheme.bodySmall
-                            ?.copyWith(color: scheme.onPrimaryContainer),
+                            ?.copyWith(color: ChoiceStyle.of(context).ink(true)),
                       ),
                     ),
                   ],
@@ -794,7 +789,6 @@ class _MonthHeader extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final from = ref.watch(diaryMonthProvider);
     final ctrl = ref.read(diaryMonthProvider.notifier);
-    final scheme = Theme.of(context).colorScheme;
     final now = DateTime.now();
     final isThisMonth =
         from.day == 1 && from.year == now.year && from.month == now.month;
@@ -805,18 +799,16 @@ class _MonthHeader extends ConsumerWidget {
       child: Row(
         children: [
           Expanded(
-            child: Material(
-              color: scheme.primaryContainer,
-              borderRadius: BorderRadius.circular(14),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(14),
+            child: ChoiceTray(
+              child: ChoicePlate(
+                selected: true,
                 onTap: () async {
                   final d = await pickPeriodStart(
                       context, MoneyPeriodKind.month, from);
                   if (d != null) ctrl.pick(d);
                 },
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  padding: const EdgeInsets.symmetric(vertical: 6),
                   child: Center(
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
@@ -825,10 +817,8 @@ class _MonthHeader extends ConsumerWidget {
                             ? VnFormat.monthYear(from)
                             : '${VnFormat.dayMonth(from)} – ${VnFormat.dateShort(to)}',
                         maxLines: 1,
-                        style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 16,
-                            color: scheme.onPrimaryContainer),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w700, fontSize: 16),
                       ),
                     ),
                   ),
