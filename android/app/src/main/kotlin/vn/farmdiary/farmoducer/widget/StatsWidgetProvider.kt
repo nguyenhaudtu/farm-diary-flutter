@@ -18,6 +18,7 @@ class StatsWidgetProvider : HomeWidgetProvider() {
         val d = widgetData
         appWidgetIds.forEach { id ->
             val v = RemoteViews(context.packageName, R.layout.widget_stats).apply {
+                WidgetKit.style(this, d, intArrayOf(R.id.tile_0, R.id.tile_1, R.id.tile_2, R.id.tile_3))
                 setTextViewText(
                     R.id.stat_title,
                     WidgetKit.str(d, "w.statTitle", context.getString(R.string.w_this_month)),
@@ -31,11 +32,11 @@ class StatsWidgetProvider : HomeWidgetProvider() {
                 setTextViewText(R.id.val_labor, WidgetKit.str(d, "w.labor", "–"))
                 setTextViewText(R.id.val_owed, WidgetKit.str(d, "w.owed", "–"))
                 setTextViewText(R.id.val_done, WidgetKit.str(d, "w.done", "–"))
-                setTextColor(
+                WidgetKit.textColor(
+                    this,
+                    context,
                     R.id.val_owed,
-                    context.getColor(
-                        if (WidgetKit.bool(d, "w.owedPos")) R.color.w_money_out else R.color.w_on_surface,
-                    ),
+                    if (WidgetKit.bool(d, "w.owedPos")) R.color.w_money_out else R.color.w_on_surface,
                 )
                 setOnClickPendingIntent(R.id.w_root, WidgetKit.open(context, "stats"))
             }

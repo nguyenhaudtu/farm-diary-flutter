@@ -29,6 +29,7 @@ Từ 2.18.0 bỏ nút chuyển Tiền chi / Tổng kết mùa; Tổng kết mùa
 ### 3.1 Tiền chi
 - **Đã mua / Đã dùng (2.16.0):** nút chuyển đầu tab Thống kê (`costByPurchaseProvider`, nhớ ở `ui.view.stats.basis`, mặc định **Đã mua**). Đã mua: phân thuốc & vật tư = tổng phiếu nhập kho (`stock_moves.nhap`, `qty × unitCost`) theo ngày phiếu, gồm cả hàng chưa dùng (`FarmQueries.watchPurchaseFacts`). Đã dùng: theo ca (như cũ). Không cộng cả hai; công luôn theo ca. Áp dụng cho Chi phí gộp, biểu đồ 12 tháng, bình quân/cây, so cùng kỳ, Tổng kết mùa, bảng chi tiết theo cụm (Đã mua: dòng = lần nhập, chạm mở mặt hàng) và ô chi phí ở Hôm nay (`statsCostFactsProvider`). *Bình quân / ca* vẫn theo tiền ca.
 - **Biểu đồ chi phí 12 tháng gần nhất:** Chuyển đổi giữa biểu đồ **Cột** và **Tròn** (`fl_chart`), chia 3 nhóm màu: *Phân thuốc*, *Vật tư*, *Công*.
+- **Nút biểu đồ tròn từng ô (2.29.0):** góc phải ô có nút đổi danh sách ↔ biểu đồ tròn tỉ trọng (`PieToggle`, `SharePie` trong `ui/widgets/share_pie.dart`), nhớ từng ô ở `ui.view.stats.pie`. Có ở: Việc (Trạng thái ca, Theo loại việc), Tổng chi (Chi phí gộp, Công theo việc, Chi phí khác theo loại), Tổng kết (Việc đã làm, Phân thuốc & vật tư, Chi phí, Công, Theo hạng của vụ). Quá 6 phần gộp vào "Khác". Ô chỉ có một con số thì không có nút.
 - **Tổng hợp chỉ số trong kỳ:**
   - Chi phí phân thuốc & vật tư (tính từ các ca `Đã làm` và `Đang làm`, không tính ca `Chưa làm`);
   - Công làm (tổng công ngày & tổng tiền, chi tiết theo từng loại việc);

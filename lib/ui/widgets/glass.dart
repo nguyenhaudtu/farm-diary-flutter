@@ -113,8 +113,9 @@ class GlassPill extends StatelessWidget {
           dark: scheme.brightness == Brightness.dark,
           accent: scheme.primary,
           light: g.light,
-          depth: halo ? 1 : 0.45,
-          halo: halo ? 0.40 * g.light : 0,
+          // Đổ bóng theo Cài đặt, như thẻ; tắt bóng thì tắt luôn quầng sáng.
+          depth: (halo ? 1 : 0.45) * g.depth,
+          halo: halo ? 0.40 * g.light * math.min(1, g.depth) : 0,
         )),
         child: body,
       );

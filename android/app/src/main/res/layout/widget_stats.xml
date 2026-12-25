@@ -1,10 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Widget Thống kê tháng này: 4 ô Chi phí / Tiền công / Còn nợ / Ca đã làm. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/w_root"
     android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <!-- Nền: Phẳng đặc màu, Kính giảm độ đậm (setImageAlpha). -->
+    <ImageView
+        android:id="@+id/w_back"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_bg" />
+
+    <ImageView
+        android:id="@+id/w_edge"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_glass_edge"
+        android:visibility="gone" />
+
+<LinearLayout
+    android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_bg"
     android:orientation="vertical"
     android:padding="12dp">
 
@@ -52,6 +73,7 @@
         android:orientation="horizontal">
 
         <LinearLayout
+            android:id="@+id/tile_0"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_marginEnd="4dp"
@@ -85,6 +107,7 @@
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/tile_1"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_marginStart="4dp"
@@ -125,6 +148,7 @@
         android:orientation="horizontal">
 
         <LinearLayout
+            android:id="@+id/tile_2"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_marginEnd="4dp"
@@ -158,6 +182,7 @@
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/tile_3"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_marginStart="4dp"
@@ -191,3 +216,4 @@
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>
+</FrameLayout>

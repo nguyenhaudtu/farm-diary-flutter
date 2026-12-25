@@ -1,10 +1,14 @@
 import 'package:farm_diary/core/theme/app_palette.dart';
 import 'package:farm_diary/core/theme/app_theme.dart';
 import 'package:farm_diary/core/theme/glass_style.dart';
+import 'package:farm_diary/state/settings/app_settings.dart';
+import 'package:farm_diary/ui/shell/quick_add.dart';
 import 'package:farm_diary/ui/widgets/app_date_picker.dart';
 import 'package:farm_diary/ui/widgets/glass.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   final roles = AppPalette.byId(null);
@@ -108,4 +112,41 @@ void main() {
     expect(g == const GlassStyle(on: true), isFalse);
     expect(const GlassPanel(child: SizedBox()).lamp, isFalse);
   });
+
+  for (final on in [true, false]) {
+    testWidgets('Nút + và đổ bóng thanh nổi (kính: $on)', (t) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      Future<GlassBorder?> border(double shadow) async {
+        await t.pumpWidget(ProviderScope(
+          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+          child: MaterialApp(
+            theme: AppTheme.light(roles.light,
+                glass: GlassStyle(on: on, shadow: shadow)),
+            home: const Center(child: QuickAddButton()),
+          ),
+        ));
+        await t.pumpAndSettle();
+        expect(find.byIcon(Icons.add_rounded), findsOneWidget);
+        expect(t.getSize(find.byType(QuickAddButton)), const Size(52, 52));
+        final pill = find.byType(GlassPill);
+        expect(pill, on ? findsOneWidget : findsNothing);
+        if (!on) return null;
+        final paint = t.widget<CustomPaint>(find
+            .descendant(of: pill, matching: find.byType(CustomPaint))
+            .first);
+        return (paint.foregroundPainter as dynamic).border as GlassBorder;
+      }
+
+      final off = await border(0);
+      final mid = await border(0.5);
+      final full = await border(1);
+      if (!on) return;
+      expect(off!.depth, 0);
+      expect(off.halo, 0);
+      expect(mid!.depth, 1);
+      expect(mid.halo, greaterThan(0));
+      expect(full!.depth, greaterThan(mid.depth));
+    });
+  }
 }

@@ -20,6 +20,13 @@ void main() {
   final now = DateTime(2026, 12, 12, 9, 5);
 
   group('HomeWidgetRules', () {
+    test('kiểu nền: Phẳng đặc, Kính trong dần nhưng không dưới 40%', () {
+      expect(HomeWidgetRules.look(glass: false, clear: 1),
+          {'w.glass': false, 'w.glassAlpha': 255});
+      expect(HomeWidgetRules.look(glass: true, clear: 0)['w.glassAlpha'], 255);
+      expect(HomeWidgetRules.look(glass: true, clear: 1)['w.glassAlpha'], 102);
+    });
+
     test('thống kê tháng này: chi phí, công, nợ, ca đã làm', () {
       final d = HomeWidgetRules.build(
         now: now,

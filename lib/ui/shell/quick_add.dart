@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/layout/breakpoints.dart';
+import '../../core/theme/glass_style.dart';
 import '../../state/navigation/app_tab.dart';
 import '../../state/navigation/detail_state.dart';
 import '../../state/navigation/nav_controller.dart';
@@ -18,6 +19,7 @@ import '../forms/recipe_actions.dart';
 import '../forms/shift_actions.dart';
 import '../../core/i18n/i18n.dart';
 import '../widgets/app_popups.dart';
+import '../widgets/glass.dart';
 
 /// Các mục trong menu nút + (thứ tự giữ như bản PWA).
 enum QuickAddAction {
@@ -350,10 +352,60 @@ class QuickAddButton extends ConsumerWidget {
       showQuickAddMenu(context, ref, asPopup: context.isWide, includeCsv: csv);
     }
 
+    final g = GlassStyle.of(context);
+    final ink = InkWell(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      // Chuột phải trên màn rộng cũng mở menu.
+      onSecondaryTap: onLongPress,
+      child: SizedBox(
+        height: extended ? 48 : size,
+        width: extended ? double.infinity : size,
+        child: extended
+            ? Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.add_rounded, color: scheme.onPrimary),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Thêm'.tr,
+                    style: TextStyle(
+                      color: scheme.onPrimary,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                    ),
+                  ),
+                ],
+              )
+            : Icon(Icons.add_rounded,
+                color: scheme.onPrimary, size: size * 0.5),
+      ),
+    );
+
     return Tooltip(
       message: 'Chạm: thêm nhanh · Giữ: mở menu'.tr,
       waitDuration: const Duration(milliseconds: 800),
-      child: DecoratedBox(
+      child: g.on
+          // Kính: mặt kính nhuộm màu nhấn, nửa trên bắt sáng; viền, độ mờ và
+          // bóng đổ như thanh điều hướng.
+          ? GlassPill(
+              color: scheme.primary.withValues(alpha: 1 - g.clear * 0.35),
+              child: Ink(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.white.withValues(alpha: 0.12 + 0.2 * g.light),
+                      Colors.white.withValues(alpha: 0),
+                    ],
+                    stops: const [0, 0.6],
+                  ),
+                ),
+                child: ink,
+              ),
+            )
+          : DecoratedBox(
         decoration: extended
             ? const BoxDecoration()
             : BoxDecoration(
@@ -373,34 +425,7 @@ class QuickAddButton extends ConsumerWidget {
             : const CircleBorder(),
         elevation: 0,
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          onLongPress: onLongPress,
-          // Chuột phải trên màn rộng cũng mở menu.
-          onSecondaryTap: onLongPress,
-          child: SizedBox(
-            height: extended ? 48 : size,
-            width: extended ? double.infinity : size,
-            child: extended
-                ? Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.add_rounded, color: scheme.onPrimary),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Thêm'.tr,
-                        style: TextStyle(
-                          color: scheme.onPrimary,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 15,
-                        ),
-                      ),
-                    ],
-                  )
-                : Icon(Icons.add_rounded,
-                    color: scheme.onPrimary, size: size * 0.5),
-          ),
-        ),
+        child: ink,
       ),
       ),
     );

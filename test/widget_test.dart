@@ -1,4 +1,5 @@
 import 'package:farm_diary/ui/widgets/float_button.dart';
+import 'package:farm_diary/ui/widgets/share_pie.dart';
 import 'package:farm_diary/state/inventory/stock_view.dart';
 import 'package:farm_diary/ui/details/shift_detail.dart';
 import 'package:farm_diary/ui/details/shift_cost.dart';
@@ -902,6 +903,19 @@ void main() {
         expect(find.text('Xong'), findsOneWidget);
       }
 
+      testWidgets('khung hình đầu bề rộng 0 rồi mới có cỡ thật: không lỗi',
+          (tester) async {
+        await sized(tester, Size.zero);
+        await pumpApp(tester);
+        while (tester.takeException() != null) {}
+        tester.view.physicalSize =
+            const Size(412, 915) * tester.view.devicePixelRatio;
+        await settle(tester);
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(const ValueKey('cost')), findsOneWidget);
+        await teardown(tester);
+      });
+
       testWidgets('giữ widget vào chế độ chỉnh; đổi cỡ; ẩn; Xong lưu, thoát khác thì trả lại',
           (tester) async {
         await sized(tester, const Size(412, 915));
@@ -918,7 +932,7 @@ void main() {
         await enterEdit(tester);
         // Đổi cỡ bằng nút Lớn ở đáy widget.
         await tester.tap(find.descendant(
-            of: find.byKey(const ValueKey('cost')), matching: find.text('Lớn')));
+            of: find.byKey(const ValueKey('cost')), matching: find.byTooltip('Lớn')));
         await settle(tester);
         expect(cost().size, OvSize.l);
         // Xong → lưu.
@@ -1470,6 +1484,16 @@ void main() {
         await tester.tap(find.text('Tròn'));
         await settle(tester);
         expect(find.byType(PieChart), findsOneWidget);
+        // Nút biểu đồ tròn từng ô: bật, nhớ lại, tắt.
+        expect(find.byType(SharePie), findsNothing);
+        await tester.tap(find.byKey(const ValueKey('pie.cost.total')));
+        await settle(tester);
+        expect(find.byType(SharePie), findsOneWidget);
+        expect((await SharedPreferences.getInstance()).getString(PieTilesNotifier.kKey),
+            'cost.total');
+        await tester.tap(find.byKey(const ValueKey('pie.cost.total')));
+        await settle(tester);
+        expect(find.byType(SharePie), findsNothing);
 
         // Xuất CSV nằm trong menu giữ nút + (chỉ ở Thống kê › Tổng chi).
         await tester.longPress(find.byType(QuickAddButton).first);
@@ -1529,12 +1553,29 @@ void main() {
         expect(find.text('Việc đã làm'), findsOneWidget);
         expect(find.text('Tỉa cành'), findsOneWidget);
         expect(tester.takeException(), isNull);
+        await tester.tap(find.byKey(const ValueKey('pie.recap.work')));
+        await settle(tester);
+        expect(find.byType(SharePie), findsOneWidget);
+        expect(tester.takeException(), isNull);
         await subTab(tester, 'Việc');
         expect(tester.takeException(), isNull);
         nav.goTo(AppTab.stats);
         await settle(tester);
         await subTab(tester, 'Tiền');
         await subTab(tester, 'Công');
+        expect(tester.takeException(), isNull);
+        // Để cuối: cuộn trang làm thanh tab tự ẩn.
+        nav.goTo(AppTab.stats);
+        await settle(tester);
+        await subTab(tester, 'Việc');
+        for (final id in ['work.status', 'work.byType']) {
+          final b = find.byKey(ValueKey('pie.$id'));
+          await tester.ensureVisible(b);
+          await settle(tester);
+          await tester.tap(b);
+          await settle(tester);
+        }
+        expect(find.byType(SharePie), findsNWidgets(2));
         expect(tester.takeException(), isNull);
         await teardown(tester);
       });
@@ -2418,6 +2459,70 @@ void main() {
         await tester.tap(find.text('Sửa').last);
         await settle(tester);
         expect(find.byTooltip('Đóng (không lưu)'), findsNothing);
+        await teardown(tester);
+      });
+
+      testWidgets('nút Dư thuốc / Dư vật tư theo loại có trong ca; cả hai thì hai nút',
+          (tester) async {
+        await sized(tester, const Size(1280, 800));
+        await pumpApp(tester, initialPrefs: {'ui.view.tab': 1});
+        final c = cont(tester);
+        Future<String> item(StockKind k, String name) => drive(
+            tester,
+            c.read(stockRepositoryProvider).createItem(
+                kind: k,
+                name: name,
+                unit: 'cái',
+                initialQty: 50,
+                initialPrice: 1000));
+        final drug = await item(StockKind.pesticide, 'Thuốc X');
+        final bag = await item(StockKind.supply, 'Bao Y');
+        Future<String> shift(List<String> ids) => drive(
+            tester,
+            c.read(shiftRepositoryProvider).create(ShiftInput(
+                  workTypes: const [WorkType.phunLa],
+                  date: DateTime.now(),
+                  status: ShiftStatus.done,
+                  materials: [
+                    for (final i in ids) MaterialInput(itemId: i, qty: 2)
+                  ],
+                )));
+        final a = await shift([drug]);
+        final b = await shift([bag]);
+        final both = await shift([drug, bag]);
+        await goTab(tester, 'Nhật ký');
+        Future<void> expectLeft(String id, List<String> labels) async {
+          c.read(openDetailsProvider.notifier).open(AppTab.diary, DetailRef.shift(id));
+          await settle(tester);
+          for (final l in ['Dư thuốc', 'Dư phân thuốc', 'Dư vật tư']) {
+            expect(find.widgetWithText(OutlinedButton, l),
+                labels.contains(l) ? findsOneWidget : findsNothing,
+                reason: '$l / $labels');
+          }
+        }
+
+        await expectLeft(a, ['Dư thuốc']);
+        await expectLeft(b, ['Dư vật tư']);
+        await expectLeft(both, ['Dư phân thuốc', 'Dư vật tư']);
+        // Đã mang phân thuốc sang ca sau → chỉ còn nút Dư vật tư, bấm là thêm
+        // vào chính ca đó.
+        final next = await drive(
+            tester,
+            c
+                .read(shiftRepositoryProvider)
+                .continueLeftover(both, kind: StockKind.pesticide));
+        await settle(tester);
+        await expectLeft(both, ['Dư vật tư']);
+        await tester.tap(find.widgetWithText(OutlinedButton, 'Dư vật tư'));
+        await settle(tester);
+        expect(
+            (await drive(tester, c.read(shiftRepositoryProvider).materials(next)))
+                .length,
+            2);
+        await expectLeft(both, []);
+        await expectLeft(next, ['Dư phân thuốc', 'Dư vật tư']);
+        expect(find.text('Dùng phân thuốc, vật tư còn lại của ca trước'), findsWidgets);
+        expect(tester.takeException(), isNull);
         await teardown(tester);
       });
 

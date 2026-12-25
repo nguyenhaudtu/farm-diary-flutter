@@ -1,10 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Widget Hôm nay: thời tiết + các ca làm trong ngày (tối đa 6 dòng). -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/w_root"
     android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <!-- Nền: Phẳng đặc màu, Kính giảm độ đậm (setImageAlpha). -->
+    <ImageView
+        android:id="@+id/w_back"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_bg" />
+
+    <ImageView
+        android:id="@+id/w_edge"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_glass_edge"
+        android:visibility="gone" />
+
+<LinearLayout
+    android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_bg"
     android:orientation="vertical"
     android:padding="12dp">
 
@@ -434,3 +455,4 @@
             android:visibility="gone" />
     </LinearLayout>
 </LinearLayout>
+</FrameLayout>

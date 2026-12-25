@@ -372,6 +372,7 @@ class FarmQueries {
                 qty: r.readTable(db.shiftItems).qty,
                 unit: r.readTable(db.items).unit,
                 amount: r.readTable(db.shiftItems).amount,
+                kind: r.readTable(db.items).kind,
               ),
           ];
           hasM = true;

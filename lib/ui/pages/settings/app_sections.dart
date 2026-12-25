@@ -178,7 +178,7 @@ class _GlassSectionState extends ConsumerState<_GlassSection> {
             onChangeEnd: (_) => _commit(),
           ),
           _LabeledSlider(
-            label: 'Đổ bóng widget'.tr,
+            label: 'Đổ bóng'.tr,
             value: shadow,
             min: 0,
             max: 1,

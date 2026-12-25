@@ -1,4 +1,5 @@
 import 'farm_enums.dart';
+import 'stock_item.dart';
 
 /// Một dòng phân thuốc/vật tư trong ca (khung chi tiết ca).
 class ShiftMaterialLine {
@@ -8,9 +9,11 @@ class ShiftMaterialLine {
     required this.qty,
     required this.unit,
     required this.amount,
+    this.kind = StockKind.pesticide,
   });
 
   final String itemId;
+  final StockKind kind;
   final String itemName;
   final double qty;
   final String unit;

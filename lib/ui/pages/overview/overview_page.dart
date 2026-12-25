@@ -497,6 +497,8 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
     if (_page >= count) _page = count - 1;
 
     final master = LayoutBuilder(builder: (context, c) {
+      // Khung hình đầu lúc mở app trên Android có bề rộng 0: chưa dựng lưới.
+      if (c.maxWidth <= 32) return const SizedBox.shrink();
       _cols = _merged ? ovColumns(c.maxWidth) : 1;
       _w = _cols > 1 ? c.maxWidth - 32 : math.min(c.maxWidth - 32, 720.0);
       return Column(
@@ -750,7 +752,9 @@ class _Tile extends ConsumerWidget {
                                 child: Padding(
                                   padding:
                                       const EdgeInsets.symmetric(horizontal: 2),
-                                  child: GestureDetector(
+                                  child: Tooltip(
+                                    message: s.label,
+                                    child: GestureDetector(
                                     behavior: HitTestBehavior.opaque,
                                     onTap: () => n.resize(item.id, s),
                                     child: AnimatedContainer(
@@ -765,15 +769,14 @@ class _Tile extends ConsumerWidget {
                                             : scheme.surfaceContainerHighest,
                                         borderRadius: BorderRadius.circular(14),
                                       ),
-                                      child: Text(s.label,
-                                          maxLines: 1,
-                                          style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w700,
-                                              color: item.size == s
-                                                  ? scheme.onPrimary
-                                                  : scheme.onSurfaceVariant)),
+                                      child: _SizeGlyph(
+                                        s,
+                                        color: item.size == s
+                                            ? scheme.onPrimary
+                                            : scheme.onSurfaceVariant,
+                                      ),
                                     ),
+                                  ),
                                   ),
                                 ),
                               ),
@@ -786,6 +789,38 @@ class _Tile extends ConsumerWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Biểu tượng cỡ widget, vẽ đúng tỉ lệ ô: Nhỏ (vuông nhỏ), Vừa (ngang, thấp),
+/// Lớn (ngang, cao).
+class _SizeGlyph extends StatelessWidget {
+  const _SizeGlyph(this.size, {required this.color});
+
+  final OvSize size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final (w, h) = switch (size) {
+      OvSize.s => (11.0, 11.0),
+      OvSize.m => (22.0, 11.0),
+      OvSize.l => (22.0, 18.0),
+    };
+    return SizedBox(
+      height: 18,
+      child: Center(
+        widthFactor: 1,
+        child: Container(
+          width: w,
+          height: h,
+          decoration: BoxDecoration(
+            border: Border.all(color: color, width: 1.8),
+            borderRadius: BorderRadius.circular(3),
+          ),
         ),
       ),
     );

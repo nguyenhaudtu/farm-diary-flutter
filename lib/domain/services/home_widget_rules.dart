@@ -24,6 +24,14 @@ abstract final class HomeWidgetRules {
   /// Số dòng ca tối đa ghi cho widget Hôm nay.
   static const maxShifts = 6;
 
+  /// Kiểu nền theo Cài đặt › Giao diện. Android không làm mờ được hình nền phía
+  /// sau widget nên Kính giữ độ đậm tối thiểu 40% cho chữ còn đọc được.
+  static Map<String, Object> look({required bool glass, required double clear}) => {
+        'w.glass': glass,
+        'w.glassAlpha':
+            glass ? (255 * (1 - clear.clamp(0.0, 1.0) * 0.6)).round() : 255,
+      };
+
   static Map<String, Object> build({
     required DateTime now,
     required List<Shift> shifts,

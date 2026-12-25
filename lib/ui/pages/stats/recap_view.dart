@@ -11,6 +11,7 @@ import '../../../state/navigation/app_tab.dart';
 import '../../../state/navigation/sub_tab_request.dart';
 import '../../../state/recap_state.dart';
 import '../../widgets/common.dart';
+import '../../widgets/share_pie.dart';
 import '../../../domain/models/shift.dart';
 import '../../../state/data_providers.dart';
 import '../money/cost_breakdown_sheet.dart';
@@ -33,6 +34,16 @@ class RecapView extends ConsumerWidget {
     final seasonKind =
         ref.watch(moneyPeriodProvider).kind == MoneyPeriodKind.season;
     final theme = Theme.of(context);
+    final pies = ref.watch(pieTilesProvider);
+    bool pie(RecapSection s) => pies.contains('recap.${s.name}');
+    // Mục có số liệu chia phần → có nút biểu đồ tròn.
+    bool canPie(RecapSection s) => switch (s) {
+          RecapSection.work => r.topWork.isNotEmpty,
+          RecapSection.materials => r.materials.any((m) => m.amount > 0),
+          RecapSection.cost => r.total > 0,
+          RecapSection.labor => r.workers.any((w) => w.amount > 0),
+          _ => false,
+        };
     final worked = [
       for (final s in ref.watch(shiftsProvider))
         if (s.status != ShiftStatus.planned && r.span.contains(s.date)) s,
@@ -42,10 +53,10 @@ class RecapView extends ConsumerWidget {
 
     Widget card(RecapSection s) => switch (s) {
           RecapSection.overview => _overview(context, r),
-          RecapSection.work => _work(context, r, worked),
-          RecapSection.materials => _materials(context, r),
-          RecapSection.cost => _cost(context, r, purchase),
-          RecapSection.labor => _labor(context, r),
+          RecapSection.work => _work(context, r, worked, pie(s)),
+          RecapSection.materials => _materials(context, r, pie(s)),
+          RecapSection.cost => _cost(context, r, purchase, pie(s)),
+          RecapSection.labor => _labor(context, r, pie(s)),
           RecapSection.weather => _weather(context, r),
           RecapSection.harvest => seasonKind
               ? SeasonHarvestSection(seasonId: season?.id, compact: true)
@@ -70,7 +81,11 @@ class RecapView extends ConsumerWidget {
     final cards = [
       for (final s in RecapSection.values)
         if (!hidden.contains(s))
-          _RecapCard(section: s, onTap: tap(s), child: card(s)),
+          _RecapCard(
+              section: s,
+              onTap: tap(s),
+              action: canPie(s) ? PieToggle('recap.${s.name}') : null,
+              child: card(s)),
     ];
 
     final header = Padding(
@@ -151,10 +166,20 @@ class RecapView extends ConsumerWidget {
     ]);
   }
 
-  Widget _work(BuildContext context, Recap r, List<Shift> worked) {
+  Widget _work(BuildContext context, Recap r, List<Shift> worked, bool pie) {
     if (r.topWork.isEmpty) return _Empty('Chưa có ca nào đã làm.'.tr);
     final max = r.topWork.first.count;
     return Column(children: [
+      if (pie)
+        SharePie([
+          for (final l in r.topWork)
+            PieSlice(l.label, l.count, '{0} ca'.trf([l.count]),
+                onTap: () => showShiftListSheet(context, l.label, [
+                      for (final s in worked)
+                        if (s.workCodes.contains(l.key)) s,
+                    ])),
+        ], formatRest: (v) => '{0} ca'.trf([v]))
+      else
       for (final l in r.topWork.take(8))
         _BarRow(
           label: l.label,
@@ -170,9 +195,15 @@ class RecapView extends ConsumerWidget {
     ]);
   }
 
-  Widget _materials(BuildContext context, Recap r) {
+  Widget _materials(BuildContext context, Recap r, bool pie) {
     if (r.materials.isEmpty) return _Empty('Chưa dùng phân thuốc / vật tư.'.tr);
     final max = r.materials.first.amount;
+    if (pie && max > 0) {
+      return SharePie([
+        for (final m in r.materials)
+          PieSlice(m.label, m.amount, VnFormat.moneyCompact(m.amount)),
+      ], formatRest: (v) => VnFormat.moneyCompact(v.toInt()));
+    }
     return Column(children: [
       for (final m in r.materials.take(8))
         _BarRow(
@@ -186,7 +217,7 @@ class RecapView extends ConsumerWidget {
     ]);
   }
 
-  Widget _cost(BuildContext context, Recap r, bool purchase) {
+  Widget _cost(BuildContext context, Recap r, bool purchase, bool pie) {
     if (r.total == 0 && r.prevTotal == 0) return _Empty('Chưa có khoản chi.'.tr);
     final total = r.total;
     final rows = [
@@ -196,7 +227,21 @@ class RecapView extends ConsumerWidget {
       ('Chi phí khác'.tr, r.other),
     ];
     final pct = r.changePct;
+    final scheme = Theme.of(context).colorScheme;
+    // Cùng màu 4 nhóm với Thống kê › Tổng chi.
+    final colors = [
+      scheme.primary,
+      scheme.secondary,
+      scheme.tertiary,
+      scheme.outline,
+    ];
     return Column(children: [
+      if (pie && total > 0)
+        SharePie([
+          for (final (i, (l, v)) in rows.indexed)
+            PieSlice(l, v, VnFormat.moneyCompact(v), color: colors[i]),
+        ])
+      else
       for (final (l, v) in rows)
         if (v > 0)
           _BarRow(
@@ -222,13 +267,22 @@ class RecapView extends ConsumerWidget {
     ]);
   }
 
-  Widget _labor(BuildContext context, Recap r) {
+  Widget _labor(BuildContext context, Recap r, bool pie) {
     if (r.workers.isEmpty) return _Empty('Chưa có công làm.'.tr);
     final max = r.workers.first.amount;
     return Column(children: [
       _Line('{0} người · {1} công'.trf([r.workers.length, VnFormat.number(r.laborUnits)]),
           VnFormat.moneyCompact(r.labor),
           bold: true),
+      if (pie && max > 0)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: SharePie([
+            for (final w in r.workers)
+              PieSlice(w.label, w.amount, VnFormat.moneyCompact(w.amount)),
+          ], formatRest: (v) => VnFormat.moneyCompact(v.toInt())),
+        )
+      else
       for (final w in r.workers.take(6))
         _BarRow(
           label: w.label,
@@ -326,8 +380,10 @@ class RecapView extends ConsumerWidget {
 // ---------------------------------------------------------------- khối nhỏ
 
 class _RecapCard extends StatelessWidget {
-  const _RecapCard({required this.section, required this.child, this.onTap});
+  const _RecapCard({required this.section, required this.child, this.onTap, this.action});
 
+  /// Nút đổi biểu đồ tròn.
+  final Widget? action;
   final RecapSection section;
   final Widget child;
 
@@ -367,6 +423,7 @@ class _RecapCard extends StatelessWidget {
                     style: theme.textTheme.titleSmall
                         ?.copyWith(fontWeight: FontWeight.w800)),
               ),
+              if (action != null) action!,
               if (onTap != null)
                 Icon(Icons.chevron_right_rounded,
                     size: 20, color: theme.colorScheme.onSurfaceVariant),

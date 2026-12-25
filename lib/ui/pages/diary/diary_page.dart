@@ -24,6 +24,7 @@ import '../../widgets/remembered_sub_tab.dart';
 import '../../widgets/animated_indexed_stack.dart';
 import '../../../state/navigation/detail_state.dart';
 import '../../widgets/dash_grid.dart';
+import '../../widgets/share_pie.dart';
 import '../today/today_tiny_tiles.dart' show TinyCard;
 import '../../widgets/common.dart';
 import '../../widgets/auto_hide_bar.dart';
@@ -1362,6 +1363,7 @@ class WorkStatsView extends ConsumerWidget {
     final maxCount = entries.isEmpty ? 1 : entries.first.value;
     final scheme = Theme.of(context).colorScheme;
     final theme = Theme.of(context);
+    final pies = ref.watch(pieTilesProvider);
 
     return DashGrid(
       page: diaryStatsLayout,
@@ -1410,7 +1412,19 @@ class WorkStatsView extends ConsumerWidget {
                 )
               : DashCard(
             title: 'Trạng thái ca · {0}'.trf([span.label]),
-            child: Row(
+            action: month.isEmpty ? null : const PieToggle('work.status'),
+            child: month.isNotEmpty && pies.contains('work.status')
+                ? SharePie([
+                    for (final st in ShiftStatus.values)
+                      PieSlice(st.label, byStatus[st] ?? 0,
+                          '${byStatus[st] ?? 0}',
+                          color: st.color(context),
+                          onTap: () => list(st.label, [
+                                for (final s in month)
+                                  if (s.status == st) s,
+                              ])),
+                  ])
+                : Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 for (final st in ShiftStatus.values)
@@ -1474,8 +1488,22 @@ class WorkStatsView extends ConsumerWidget {
                 )
               : DashCard(
             title: 'Số lần làm theo loại việc · {0}'.trf([span.label]),
+            action: entries.isEmpty ? null : const PieToggle('work.byType'),
             child: entries.isEmpty
                 ? Text('Chưa có ca đã làm.'.tr)
+                : pies.contains('work.byType')
+                ? SharePie([
+                    for (final e in entries)
+                      PieSlice(WorkType.labelOf(e.key), e.value, '${e.value}',
+                          onTap: () => _openType(
+                                context,
+                                WorkType.labelOf(e.key),
+                                [
+                                  for (final s in done)
+                                    if (s.workCodes.contains(e.key)) s,
+                                ],
+                              )),
+                  ], formatRest: (v) => '$v')
                 : DashFitList(
                     itemExtent: 26,
                     gap: 4,

@@ -18,6 +18,7 @@ import '../../forms/money_forms.dart';
 import 'cost_breakdown_sheet.dart';
 import '../stats/stat_lists.dart';
 import '../../widgets/dash_grid.dart';
+import '../../widgets/share_pie.dart';
 import '../today/today_tiny_tiles.dart' show TinyCard;
 import '../../../core/i18n/i18n.dart';
 
@@ -122,6 +123,7 @@ class _CostSection extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final theme = Theme.of(context);
     final colors = _CostColors(scheme);
+    final pies = ref.watch(pieTilesProvider);
 
     final cost = CostStats.of(facts: facts, expenses: expenses, span: span);
     final before =
@@ -176,6 +178,7 @@ class _CostSection extends ConsumerWidget {
                     )
                   : _Tap(onTap: all, child: DashCard(
                 title: 'Chi phí gộp · {0}'.trf([span.label]),
+                action: total <= 0 ? null : const PieToggle('cost.total'),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -190,6 +193,16 @@ class _CostSection extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(height: 8),
+                    if (total > 0 && pies.contains('cost.total'))
+                      Expanded(
+                        child: SharePie([
+                          for (final (label, value, color) in parts)
+                            PieSlice(
+                                label, value, VnFormat.moneyCompact(value),
+                                color: color),
+                        ]),
+                      )
+                    else ...[
                     ClipRRect(
                       borderRadius: BorderRadius.circular(6),
                       child: SizedBox(
@@ -232,6 +245,7 @@ class _CostSection extends ConsumerWidget {
                         ],
                       ),
                     ),
+                    ],
                   ],
                 ),
               )),
@@ -362,8 +376,15 @@ class _CostSection extends ConsumerWidget {
                   title: 'Công làm theo việc'.tr,
                   trailing:
                       '{0} công · {1}'.trf([VnFormat.number(cost.laborUnits), VnFormat.moneyCompact(cost.labor)]),
+                  action: tasks.isEmpty ? null : const PieToggle('cost.labor'),
                   child: tasks.isEmpty
                       ? Text('Chưa có công làm trong kỳ.'.tr)
+                      : pies.contains('cost.labor')
+                      ? SharePie([
+                          for (final t in tasks)
+                            PieSlice(t.key, t.value.$1,
+                                VnFormat.moneyCompact(t.value.$1)),
+                        ], formatRest: (v) => VnFormat.moneyCompact(v.toInt()))
                       : DashFitList(
                           itemExtent: 22,
                           gap: 4,
@@ -413,8 +434,15 @@ class _CostSection extends ConsumerWidget {
                   child: DashCard(
                   title: 'Chi phí khác theo loại'.tr,
                   trailing: VnFormat.moneyCompact(cost.other),
+                  action: cats.isEmpty ? null : const PieToggle('cost.other'),
                   child: cats.isEmpty
                       ? Text('Chưa có chi phí khác trong kỳ.'.tr)
+                      : pies.contains('cost.other')
+                      ? SharePie([
+                          for (final c in cats)
+                            PieSlice(c.key, c.value,
+                                VnFormat.moneyCompact(c.value)),
+                        ], formatRest: (v) => VnFormat.moneyCompact(v.toInt()))
                       : DashFitList(
                           itemExtent: 22,
                           gap: 4,
@@ -697,10 +725,26 @@ class SeasonHarvestSection extends ConsumerWidget {
         ),
         Padding(
           padding: EdgeInsets.symmetric(horizontal: pad),
-          child: DetailHeader('Theo hạng'.tr,
-              trailing: '{0} đợt'.trf([batches.length])),
+          child: Row(children: [
+            Expanded(
+              child: DetailHeader('Theo hạng'.tr,
+                  trailing: '{0} đợt'.trf([batches.length])),
+            ),
+            if (sum.totalKg > 0) const PieToggle('harvest.grade'),
+          ]),
         ),
-        for (final g in HarvestGrade.values)
+        if (sum.totalKg > 0 &&
+            ref.watch(pieTilesProvider).contains('harvest.grade'))
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: pad, vertical: 8),
+            child: SharePie([
+              for (final g in HarvestGrade.values)
+                PieSlice(g.label, sum.kgByGrade[g] ?? 0,
+                    '${VnFormat.number(sum.kgByGrade[g] ?? 0)} kg'),
+            ]),
+          )
+        else
+          for (final g in HarvestGrade.values)
           Padding(
             padding: EdgeInsets.symmetric(horizontal: pad),
             child: DetailRow(

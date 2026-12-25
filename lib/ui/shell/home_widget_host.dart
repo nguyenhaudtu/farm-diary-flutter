@@ -97,6 +97,9 @@ class _HomeWidgetHostState extends ConsumerState<HomeWidgetHost>
         weatherControllerProvider.select((w) => w.snapshot?.fetchedAt),
         (a, b) => _schedule());
     ref.listenManual(effectiveLanguageProvider, on);
+    // Đổi Kính / Phẳng hay độ trong suốt → widget đổi theo.
+    ref.listenManual(
+        appSettingsProvider.select((s) => (s.glass, s.glassClear)), on);
     _schedule();
     _clicks = HomeWidget.widgetClicked.listen(_open);
     WidgetsBinding.instance.addPostFrameCallback((_) async {

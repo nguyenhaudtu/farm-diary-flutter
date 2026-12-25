@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/theme/glass_style.dart';
 import '../../domain/models/money_entry.dart';
 import '../../domain/services/day.dart';
 import '../../domain/services/home_widget_rules.dart';
@@ -27,6 +28,10 @@ abstract final class HomeWidgetSync {
   /// Khóa chọn cách tính chi phí ở Thống kê (0 = Đã mua, 1 = Đã dùng).
   static const _basisKey = 'ui.view.stats.basis';
 
+  /// Kiểu Kính / Phẳng và độ trong suốt của app (khớp `AppSettings`).
+  static const _glassKey = 'ui.glass';
+  static const _clearKey = 'ui.glass.clear';
+
   /// Đọc DB + cache thời tiết → bộ khóa `w.*`.
   static Future<Map<String, Object>> load(
     AppDatabase db, {
@@ -48,7 +53,13 @@ abstract final class HomeWidgetSync {
             ...await q.watchPurchaseFacts().first,
           ]
         : facts;
-    return HomeWidgetRules.build(
+    final look = HomeWidgetRules.look(
+      glass: prefs?.getBool(_glassKey) ?? true,
+      clear: prefs?.getDouble(_clearKey) ?? GlassStyle.defaultClear,
+    );
+    return {
+      ...look,
+      ...HomeWidgetRules.build(
       now: clock,
       shifts: shifts,
       labor: labor,
@@ -56,7 +67,7 @@ abstract final class HomeWidgetSync {
       costFacts: costFacts,
       expenses: expenses,
       weather: await _weather(db, clock),
-    );
+    )};
   }
 
   /// Thời tiết hôm nay: cache Open-Meteo, thiếu thì bảng `weather_daily`.

@@ -12,4 +12,10 @@
     <color name="w_doing">#8A5100</color>
     <color name="w_sun">#C77700</color>
     <color name="w_rain">#2F6A9E</color>
+    <!-- Giao diện Kính. -->
+    <color name="w_glass_edge">#99FFFFFF</color>
+    <color name="w_glass_sheen">#59FFFFFF</color>
+    <color name="w_glass_tile">#73FFFFFF</color>
+    <color name="w_glass_tile_edge">#80FFFFFF</color>
+    <color name="w_glass_btn">#B3CDE8C4</color>
 </resources>

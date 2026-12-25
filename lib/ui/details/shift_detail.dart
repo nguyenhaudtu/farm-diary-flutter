@@ -9,6 +9,7 @@ import '../../data/repositories/shift_repository.dart';
 import '../../data/repositories/stock_repository.dart';
 import '../../domain/models/details.dart';
 import '../../domain/models/shift.dart';
+import '../../domain/models/stock_item.dart';
 import '../../domain/services/day.dart';
 import '../../domain/services/shift_rules.dart';
 import '../../state/data_providers.dart';
@@ -64,6 +65,9 @@ class _ShiftDetailState extends ConsumerState<ShiftDetail> {
   // ---- ảnh chụp dữ liệu hiện tại (cho nút nổi)
   Shift? _shift;
   ShiftLines? _lines;
+
+  /// Loại đã có trong ca làm tiếp ngay sau (xem [_watchNextKinds]).
+  Set<StockKind>? _nextKinds;
 
   OverlayEntry? _bar;
   bool _menuOpen = false;
@@ -280,8 +284,8 @@ class _ShiftDetailState extends ConsumerState<ShiftDetail> {
     }
     final menuItems = <(String, IconData, String, Color?)>[
       ('recipe', Icons.science_outlined, 'Công thức'.tr, null),
-      if (_canContinue)
-        ('continue', Icons.redo_rounded, 'Dư thuốc'.tr, null),
+      for (final k in _leftKinds)
+        ('left_${k.code}', Icons.redo_rounded, _leftLabel(k), null),
       ('copy', Icons.content_copy_rounded, 'Nhân bản'.tr, null),
       ('template', Icons.bookmark_outline_rounded, 'Lưu mẫu'.tr, null),
       ('edit', Icons.edit_outlined, 'Sửa'.tr, null),
@@ -437,8 +441,10 @@ class _ShiftDetailState extends ConsumerState<ShiftDetail> {
         } else {
           await saveShiftAsRecipe(context, ref, shift.id);
         }
-      case 'continue':
-        await _continueLeftover();
+      case 'left_phan_thuoc':
+        await _continueLeftover(StockKind.pesticide);
+      case 'left_vat_tu':
+        await _continueLeftover(StockKind.supply);
       case 'copy':
         await duplicateShiftForm(context, ref, shift.id);
       case 'template':
@@ -483,20 +489,49 @@ class _ShiftDetailState extends ConsumerState<ShiftDetail> {
     }
   }
 
-  /// Ca 1 ngày hoặc ca cuối của chuỗi, có phân thuốc / vật tư.
-  bool get _canContinue {
+  /// Các loại (phân thuốc, vật tư) có trong ca.
+  Set<StockKind> get _kinds =>
+      {for (final m in _lines?.materials ?? const <ShiftMaterialLine>[]) m.kind};
+
+  /// Loại còn mang phần dư sang ca sau được: ca 1 ngày / ca cuối của chuỗi thì
+  /// mọi loại trong ca; đã có ca làm tiếp (Chưa làm) thì loại ca đó chưa có.
+  List<StockKind> get _leftKinds {
     final ser = _shift?.series;
-    final mats = _lines?.materials ?? const [];
-    return mats.isNotEmpty && (ser == null || ser.isLast);
+    final last = ser == null || ser.isLast;
+    final next = _nextKinds;
+    if (!last && next == null) return const [];
+    return [
+      for (final k in StockKind.values)
+        if (_kinds.contains(k) && (last || !next!.contains(k))) k,
+    ];
   }
 
-  /// Còn thuốc dư: chọn ngày → thêm ca làm tiếp (dùng phần còn lại, không
-  /// trừ kho thêm). Muốn pha thêm thì mở ca mới bật "Pha thêm".
-  Future<void> _continueLeftover() async {
+  /// Ca chỉ có phân thuốc: "Dư thuốc"; có cả hai loại thì gọi đủ tên.
+  String _leftLabel(StockKind k) => switch (k) {
+        StockKind.supply => 'Dư vật tư'.tr,
+        StockKind.pesticide =>
+          _kinds.length > 1 ? 'Dư phân thuốc'.tr : 'Dư thuốc'.tr,
+      };
+
+  /// Còn dư [kind]: chọn ngày → thêm ca làm tiếp (dùng phần còn lại, không
+  /// trừ kho thêm). Đã có ca làm tiếp cho loại kia thì thêm vào chính ca đó.
+  /// Muốn pha thêm thì mở ca mới bật "Pha thêm".
+  Future<void> _continueLeftover(StockKind kind) async {
     final shift = _shift;
     if (shift == null) return;
     final messenger = ScaffoldMessenger.of(context);
     final repo = ref.read(shiftRepositoryProvider);
+    final label = _leftLabel(kind);
+    if (_nextKinds != null) {
+      try {
+        final d = await repo.addLeftover(shift.id, kind);
+        showToast(messenger,
+            'Đã thêm vào ca làm tiếp {0}: {1}'.trf([VnFormat.date(d), label]));
+      } on ShiftRuleException catch (e) {
+        showToast(messenger, e.message.tr);
+      }
+      return;
+    }
     final from = Day.add(Day.of(shift.date), 1);
     final picked = await showAppDatePicker(
       context: context,
@@ -507,11 +542,31 @@ class _ShiftDetailState extends ConsumerState<ShiftDetail> {
     );
     if (picked == null) return;
     try {
-      await repo.continueLeftover(shift.id, date: picked);
-      showToast(messenger, 'Đã thêm ca làm tiếp {0} (dùng thuốc dư)'.trf([VnFormat.date(picked)]));
+      await repo.continueLeftover(shift.id, date: picked, kind: kind);
+      showToast(messenger,
+          'Đã thêm ca làm tiếp {0}: {1}'.trf([VnFormat.date(picked), label]));
     } on ShiftRuleException catch (e) {
       showToast(messenger, e.message.tr);
     }
+  }
+
+  /// Loại đã có trong ca làm tiếp ngay sau (ca Chưa làm, chỉ dùng phần còn lại);
+  /// null = không có ca như vậy.
+  Set<StockKind>? _watchNextKinds(Shift shift) {
+    final ser = shift.series;
+    if (ser == null || ser.isLast) return null;
+    final later = [
+      for (final s in ref.watch(shiftsProvider))
+        if (s.series case final x? when x.id == ser.id && x.i > ser.i) s,
+    ]..sort((a, b) => a.series!.i.compareTo(b.series!.i));
+    final next = later.firstOrNull;
+    if (next == null ||
+        next.status != ShiftStatus.planned ||
+        next.series!.deductsStock) {
+      return null;
+    }
+    final lines = ref.watch(shiftLinesProvider(next.id)).value;
+    return lines == null ? null : {for (final m in lines.materials) m.kind};
   }
 
   // ------------------------------------------------------------- giao diện
@@ -529,6 +584,7 @@ class _ShiftDetailState extends ConsumerState<ShiftDetail> {
     final lines = ref.watch(shiftLinesProvider(widget.shiftId)).value;
     _shift = shift;
     _lines = lines;
+    _nextKinds = _watchNextKinds(shift);
     WidgetsBinding.instance.addPostFrameCallback((_) => _syncBar());
 
     final theme = Theme.of(context);
@@ -547,6 +603,14 @@ class _ShiftDetailState extends ConsumerState<ShiftDetail> {
     // Pha thêm: sửa được số lượng; dùng phần còn lại thì ẩn cả danh sách.
     final editQty = inChainLater && useLeft && more;
     final showMaterials = !(inChainLater && useLeft && !more);
+    final useLeftText = switch ((
+      _kinds.contains(StockKind.pesticide),
+      _kinds.contains(StockKind.supply)
+    )) {
+      (true, true) => 'Dùng phân thuốc, vật tư còn lại của ca trước'.tr,
+      (false, true) => 'Dùng vật tư còn lại của ca trước'.tr,
+      _ => 'Dùng phân thuốc còn lại của ca trước'.tr,
+    };
 
     Widget statusButton(ShiftStatus st, {required bool enabled}) {
       final selected = status == st && !_slip || (_slip && st == ShiftStatus.planned);
@@ -647,7 +711,7 @@ class _ShiftDetailState extends ConsumerState<ShiftDetail> {
           SwitchListTile(
             dense: true,
             contentPadding: EdgeInsets.zero,
-            title: Text('Dùng phân thuốc còn lại của ca trước'.tr),
+            title: Text(useLeftText),
             value: useLeft,
             onChanged: (v) => _touch(() {
               _useLeft = v;
@@ -667,7 +731,7 @@ class _ShiftDetailState extends ConsumerState<ShiftDetail> {
               onChanged: (v) => _touch(() => _more = v),
             ),
           if (useLeft && !more)
-            DetailNote('Dùng phân thuốc còn lại của ca trước'.tr),
+            DetailNote(useLeftText),
         ] else if (lines != null && lines.materials.isNotEmpty)
           DetailHeader('Phân thuốc / vật tư'.tr),
         if (showMaterials && lines != null && lines.materials.isNotEmpty)
@@ -684,19 +748,22 @@ class _ShiftDetailState extends ConsumerState<ShiftDetail> {
                     subtitle: '${VnFormat.number(m.qty)} ${m.unit}',
                     trailing: VnFormat.moneyCompact(m.amount),
                   ),
-        if (_canContinue && !_dirty)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Tooltip(
-              message: 'Còn thuốc dư: làm tiếp ngày sau, không trừ kho thêm'.tr,
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                    visualDensity: VisualDensity.compact),
-                onPressed: _continueLeftover,
-                icon: const Icon(Icons.redo_rounded, size: 18),
-                label: Text('Dư thuốc'.tr),
-              ),
-            ),
+        if (_leftKinds.isNotEmpty && !_dirty)
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final k in _leftKinds)
+                Tooltip(
+                  message: 'Còn dư: làm tiếp ngày sau, không trừ kho thêm'.tr,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                        visualDensity: VisualDensity.compact),
+                    onPressed: () => _continueLeftover(k),
+                    icon: const Icon(Icons.redo_rounded, size: 18),
+                    label: Text(_leftLabel(k)),
+                  ),
+                ),
+            ],
           ),
         if (inChainLater && useLeft && more)
           DetailNote(ser.deductsStock

@@ -897,7 +897,11 @@ class DashCard extends StatelessWidget {
     this.onTrailingTap,
     this.color,
     this.dense = false,
+    this.action,
   });
+
+  /// Nút nhỏ ở góc trên phải (đổi biểu đồ…).
+  final Widget? action;
 
   /// Ô thấp (1 hàng): lề và khoảng cách tiêu đề gọn hơn.
   final bool dense;
@@ -912,9 +916,7 @@ class DashCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Card(
-      color: color,
-      child: Padding(
+    final body = Padding(
         padding: dense
             ? const EdgeInsets.fromLTRB(12, 8, 12, 8)
             : const EdgeInsets.fromLTRB(14, 12, 14, 12),
@@ -952,13 +954,22 @@ class DashCard extends StatelessWidget {
                       ),
                     ),
                   ),
+                if (action != null) const SizedBox(width: 32),
               ],
             ),
             SizedBox(height: dense ? 2 : 8),
             Expanded(child: child),
           ],
         ),
-      ),
+      );
+    return Card(
+      color: color,
+      child: action == null
+          ? body
+          : Stack(fit: StackFit.expand, children: [
+              body,
+              Positioned(top: 3, right: 4, child: action!),
+            ]),
     );
   }
 }

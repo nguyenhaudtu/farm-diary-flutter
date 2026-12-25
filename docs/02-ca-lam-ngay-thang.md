@@ -34,6 +34,7 @@
   - Có 2 công tắc: *"Dùng phân thuốc còn lại của ca trước"* (`useLeft`) và *"Pha thêm (như ca trước)"* (`more`).
 - **Thời tiết Nắng / Trời trong (2.18.0):** lựa chọn đầu danh sách thời tiết của ca; chọn tay thì thay nhãn *Mưa* tự động theo Open-Meteo (mưa >= 1 mm) khi thực tế không mưa. Chữ cũ có *nắng / trời trong / quang* cũng đọc thành Nắng.
 - **Làm tiếp khi còn thuốc dư (2.17.0):** Ca 1 ngày (hoặc ca cuối của chuỗi) có phân thuốc / vật tư → chi tiết ca có nút gọn *Dư thuốc* (2.18.0; và mục *Dư thuốc* trong menu). Chọn ngày (mặc định hôm sau) → `ShiftRepository.continueLeftover`: ca đó thành chuỗi (`ser.id` = id ca đầu, mọi ca cập nhật `n`), ca mới chép lô / việc / công / phân thuốc, bật sẵn `useLeft = true, more = false` → không trừ kho, không tính trùng chi phí. Muốn pha thêm thì bật *Pha thêm* ở ca mới. Còn dư tiếp thì bấm lại trên ca mới; chỉ ca cuối chuỗi mới làm tiếp được.
+  - **Dư theo loại (2.29.0):** ca chỉ có phân thuốc → nút *Dư thuốc*; chỉ có vật tư → *Dư vật tư*; có cả hai → hai nút *Dư phân thuốc* và *Dư vật tư* (cả trong menu). Mỗi nút chỉ mang loại đó sang ca sau (`continueLeftover(kind:)`), cùng cơ chế ở trên. Đã mang một loại sang rồi thì nút của loại kia thêm thẳng vào chính ca làm tiếp đó (`addLeftover`, chỉ khi ca đó còn Chưa làm và chưa bật Pha thêm).
   - Nếu chỉ dùng phần còn lại mà không pha thêm (`dedOn = false`) → **không trừ kho**.
 - **Sửa 1 ca trong chuỗi:** Hỏi người dùng có áp dụng thay đổi cho các ca `Chưa làm` phía sau trong chuỗi không (không tự ghi đè số lượng thuốc đã chỉnh riêng).
 

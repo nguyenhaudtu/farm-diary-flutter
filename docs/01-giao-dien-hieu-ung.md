@@ -74,12 +74,15 @@
   - Lưới ảnh 3 cột bo góc đều nhau, có dải nhãn tên mặt hàng/ca ở cạnh dưới ảnh.
   - Khung xem ảnh gốc toàn màn hình mượt mà, tự tải trước ảnh trước/sau, cho phép tải ảnh về máy hoặc xóa bộ nhớ đệm ảnh đã lưu trên Drive.
 
+- **Tổng quan, chế độ chỉnh (2.29.0):** ba nút cỡ Nhỏ / Vừa / Lớn là biểu tượng khung theo tỉ lệ ô (`_SizeGlyph`), giữ để xem tên.
+
 ## 6. Widget màn hình chính (Android, từ 2.20.0)
 - Thêm bằng cách giữ tay trên màn hình chính › Tiện ích › Farm Diary. Vẽ bằng giao diện gốc Android (RemoteViews), màu theo Sáng / Tối của máy (`values` / `values-night/widget_colors.xml`), bo góc 24 dp, icon nét mảnh dạng vector (`ic_w_*`), không emoji. Chưa có bản iPadOS/iOS (cần WidgetKit trên Mac).
 - **Thống kê tháng** (4×2, kéo giãn được): tiêu đề "Tháng m/yyyy" + giờ cập nhật; 4 ô Chi phí, Tiền công, Còn nợ (đỏ khi còn nợ), Ca đã làm trong tháng này. Chi phí theo cách tính đang chọn ở Thống kê (Đã mua / Đã dùng). Bấm mở trang Thống kê.
 - **Thêm nhanh** (4×1): 3 nút Thêm ca / Phân thuốc / Vật tư, mở thẳng form tương ứng (giống nút +).
 - **Hôm nay** (4×3, kéo cao được): icon thời tiết (nắng / mây / mưa), thứ và ngày, mưa (mm, %) và nhiệt độ; dòng "n ca · còn k chưa xong"; tối đa 6 ca trong ngày (Đang làm → Chưa làm → Đã làm), mỗi ca hiện tên, loại việc · lô và trạng thái màu; quá 6 ca hiện "+n ca khác". Bấm một ca mở chi tiết ca, bấm phần còn lại mở Hôm nay.
 - Bấm widget mở app theo đường dẫn `farmdiary://widget/...` (`add/shift|drug|supply`, `stats`, `today`, `shift?id=`); app đóng các bảng đang mở rồi thực hiện lệnh.
+- **Kính / Phẳng (2.29.0):** nền widget theo Cài đặt › Giao diện của app (`HomeWidgetRules.look` → khóa `w.glass`, `w.glassAlpha`; `WidgetKit.style`). Phẳng: nền đặc như cũ. Kính: nền trong suốt theo thanh Độ trong suốt (đậm tối thiểu 40%), viền và ô bắt sáng. Android không cho widget làm mờ hình nền phía sau.
 
 ## 7. Ủng hộ tác giả (từ 2.21.0)
 - Lần mở app đầu tiên mỗi ngày (kể cả quay lại app sang ngày mới) mở bảng **Ủng hộ Farm Diary**: lời cảm ơn, ảnh mã QR, ngân hàng · chủ tài khoản, nút **Lưu mã QR** (bảng chia sẻ / lưu ảnh), **Để sau** và **Tôi đã ủng hộ**. Bấm Tôi đã ủng hộ → không nhắc nữa (`ui.donate.done`, chỉ lưu trên máy; không kiểm tra được giao dịch). Các lần mở sau trong ngày không nhắc (`ui.donate.day`).
@@ -101,7 +104,7 @@
 - Bố cục lưu ở khóa cục bộ `ui.overview.layout` (không đồng bộ).
 
 ## 7. Kính / Phẳng và lịch chọn ngày
-- **Cài đặt › Giao diện › Kiểu giao diện:** Kính (mặc định) hoặc Phẳng (như bản 2.24). Kính có 4 thanh chỉnh: Độ trong suốt, Độ mờ nền, Ánh sáng nền, Đổ bóng widget (0–100%, 0 = không bóng); dùng chung cho thẻ, thanh điều hướng, popup. Kéo chỉ đổi hình minh họa, thả tay mới áp dụng cả app. Khóa cục bộ `ui.glass*`; bản web mặc định độ mờ 0 (blur khi cuộn gây giật).
+- **Cài đặt › Giao diện › Kiểu giao diện:** Kính (mặc định) hoặc Phẳng (như bản 2.24). Kính có 4 thanh chỉnh: Độ trong suốt, Độ mờ nền, Ánh sáng nền, Đổ bóng (0–100%, 0 = không bóng; áp cho widget, thẻ và mọi `GlassPill`: thanh điều hướng, chức năng, công cụ, nút +; popup giữ bóng riêng); dùng chung cho thẻ, thanh điều hướng, popup. Nút + ở kiểu Kính là `GlassPill` nhuộm màu nhấn, kiểu Phẳng là khối màu nhấn đặc (2.29.0). Kéo chỉ đổi hình minh họa, thả tay mới áp dụng cả app. Khóa cục bộ `ui.glass*`; bản web mặc định độ mờ 0 (blur khi cuộn gây giật).
 - **Thông số đi theo theme:** `GlassStyle.of(context)` (`lib/core/theme/glass_style.dart`). Viền và bóng nổi khối: `GlassBorder`. Khối nổi: `GlassPanel` (`lamp: true` = vạch sáng cạnh trên, chỉ dùng cho lịch); mọi thanh nổi, thanh công cụ và nút chức năng: `GlassPill` (`lib/ui/widgets/glass.dart`). Màu luôn lấy từ bảng màu giao diện.
 - **Popup:** dùng `showAppDialog` / `showAppSheet` (`app_popups.dart`), không gọi thẳng `showDialog` / `showModalBottomSheet` (sẽ mất lớp mờ phía sau).
 - **Thẻ cần cắt góc:** dùng `ClippedCard`, không đặt `clipBehavior` trên `Card` (cắt mất bóng đổ).

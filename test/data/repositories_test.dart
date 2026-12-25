@@ -452,6 +452,47 @@ void main() {
           throwsA(isA<ShiftRuleException>()));
     });
 
+    test('Dư từng loại: chỉ mang loại đó sang; loại kia thêm vào cùng ca, không trừ kho',
+        () async {
+      final bag = await stock.createItem(
+          kind: StockKind.supply,
+          name: 'Bao trái',
+          unit: 'cái',
+          initialQty: 100,
+          initialPrice: 1000,
+          initialDate: day(-10));
+      final first = await shifts.create(ShiftInput(
+        workTypes: const [WorkType.boPhan],
+        date: day(0),
+        status: ShiftStatus.done,
+        materials: [
+          MaterialInput(itemId: itemId, qty: 2),
+          MaterialInput(itemId: bag, qty: 30),
+        ],
+      ));
+      Future<Set<String>> itemsOf(String id) async =>
+          {for (final m in await shifts.materials(id)) m.itemId};
+
+      final second =
+          await shifts.continueLeftover(first, kind: StockKind.supply);
+      expect(await itemsOf(second), {bag});
+      expect(await shifts.addLeftover(first, StockKind.pesticide), day(1));
+      expect((await chainOf(first)).length, 2);
+      expect(await itemsOf(second), {bag, itemId});
+      // Gọi lại không nhân đôi dòng.
+      await shifts.addLeftover(first, StockKind.pesticide);
+      expect((await shifts.materials(second)).length, 2);
+
+      now = DateTime(2026, 11, 27, 8);
+      await shifts.setStatus(second, ShiftStatus.done);
+      expect(await movesOf(second), isEmpty);
+      expect((await item()).qtyOnHand, 8);
+      expect((await stock.item(bag)).qtyOnHand, 70);
+      // Ca làm tiếp đã làm xong thì không thêm vào nữa.
+      await expectLater(shifts.addLeftover(first, StockKind.supply),
+          throwsA(isA<ShiftRuleException>()));
+    });
+
     test('Kết thúc sớm: đã trừ kho, bỏ các ca Chưa làm phía sau', () async {
       final first = await shifts.create(
           input(day(0), days: 4, status: ShiftStatus.inProgress, qty: 1));

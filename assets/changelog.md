@@ -1,3 +1,11 @@
+## 2.29.0 (77)
+- Nút + theo kiểu Kính / Phẳng trong Cài đặt.
+- Thanh chỉnh Đổ bóng áp dụng cho cả thanh điều hướng, chức năng, công cụ và nút +.
+- Chi tiết ca: nút Dư thuốc, Dư vật tư theo đúng loại có trong ca; ca có cả hai thì hiện hai nút.
+- Thống kê: nút xem biểu đồ tròn thể hiện tỉ trọng.
+- Widget màn hình chính theo kiểu Kính / Phẳng của app; sửa màu chữ khi máy chuyển Sáng / Tối.
+- Tổng quan: nút đổi cỡ widget là biểu tượng.
+- Bản web trên iPhone: sửa thanh điều hướng bị lẹm.
 ## 2.28.0 (76)
 - Màn hình lớn: bỏ tiêu đề trang; nút đồng bộ nằm trên cùng thanh điều hướng, nút chức năng của trang nằm trong thanh điều hướng và có tên, không còn khoảng trống ở giữa.
 - Màn hình lớn đặt ngang: tìm kiếm, kiểu xem, kỳ, lọc của Kho, Thư viện, Nhật ký, Thống kê thành nút nổi ở góc dưới. Màn đặt dọc và điện thoại vẫn dùng thanh chức năng.

@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 
 import '../../domain/models/farm_enums.dart';
 import '../../domain/models/shift.dart';
+import '../../domain/models/stock_item.dart';
 import '../../domain/services/day.dart';
 import '../../domain/services/shift_form_rules.dart';
 import '../../domain/services/shift_naming.dart';
@@ -104,7 +105,9 @@ class ShiftInput {
   final List<LaborInput> labor;
 
   /// Bản chép sang ngày [date] (Nhân bản): ca dự kiến, không chép ảnh / mẫu.
-  ShiftInput asCopy(DateTime date, {int days = 1}) => ShiftInput(
+  ShiftInput asCopy(DateTime date,
+          {int days = 1, List<MaterialInput>? materials}) =>
+      ShiftInput(
         workTypes: workTypes,
         extraWorkCodes: extraWorkCodes,
         date: date,
@@ -118,7 +121,7 @@ class ShiftInput {
         recipeId: recipeId,
         remind: remind,
         note: note,
-        materials: materials,
+        materials: materials ?? this.materials,
         labor: labor,
       );
 }
@@ -462,12 +465,57 @@ class ShiftRepository {
     });
   }
 
+  /// Các dòng thuộc loại [kind] (null = mọi loại).
+  Future<List<MaterialInput>> _ofKind(
+          List<MaterialInput> rows, StockKind? kind) async =>
+      [
+        for (final m in rows)
+          if (kind == null || (await stock.item(m.itemId)).kind == kind) m,
+      ];
+
+  /// Ca [id] còn dư [kind] mà ca kế tiếp trong chuỗi đã là ca Chưa làm dùng phần
+  /// còn lại (loại kia) → thêm loại này vào chính ca đó, không trừ kho.
+  /// Trả về ngày của ca được thêm.
+  Future<DateTime> addLeftover(String id, StockKind kind) async {
+    final ser = seriesOf(await _live(id));
+    final next = ser == null
+        ? null
+        : (await members(ser.id))
+            .where((m) => (seriesOf(m)?.i ?? 1) > ser.i)
+            .firstOrNull;
+    if (next == null ||
+        next.status != ShiftStatus.planned ||
+        seriesOf(next)!.deductsStock) {
+      throw const ShiftRuleException('Chỉ làm tiếp từ ca cuối của chuỗi.');
+    }
+    final now = (await inputOf(next.id)).materials;
+    final have = {for (final m in now) m.itemId};
+    final add = await _ofKind((await inputOf(id)).materials, kind);
+    await writes.run((w) async {
+      await _writeLines(
+          w,
+          next.id,
+          [
+            ...now,
+            for (final m in add)
+              if (!have.contains(m.itemId)) m,
+          ],
+          keepOld: true);
+      await w.patch(db.shifts, next.id,
+          ShiftsCompanion(updatedAt: Value(DateTime.now())));
+      await _afterChange(w, next.id);
+    });
+    return next.date;
+  }
+
   /// Còn thuốc dư → làm tiếp vào ngày [date] (mặc định hôm sau ngày ca).
   /// Ca 1 ngày thành chuỗi 2 ngày; ca cuối của chuỗi thì nối thêm 1 ca.
   /// Ca mới chép lô, việc, công, phân thuốc; bật "Dùng phân thuốc còn lại"
   /// và tắt "Pha thêm" → không trừ kho, không tính trùng chi phí.
+  /// [kind]: chỉ mang phần dư của loại này (phân thuốc hoặc vật tư) sang.
   /// Trả về id ca mới.
-  Future<String> continueLeftover(String id, {DateTime? date}) async {
+  Future<String> continueLeftover(String id,
+      {DateTime? date, StockKind? kind}) async {
     final row = await _live(id);
     final ser = seriesOf(row);
     final mem = ser == null ? [row] : await members(ser.id);
@@ -481,7 +529,9 @@ class ShiftRepository {
     }
     final sid = ser?.id ?? row.id;
     final n = i + 1;
-    final input = (await inputOf(id)).asCopy(day);
+    final src = await inputOf(id);
+    final input =
+        src.asCopy(day, materials: await _ofKind(src.materials, kind));
     return writes.run((w) async {
       for (final m in mem) {
         final s = seriesOf(m) ?? ShiftSeries(id: sid, i: 1, n: 1);

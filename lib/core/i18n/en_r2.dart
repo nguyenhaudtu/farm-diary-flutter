@@ -929,7 +929,7 @@ const Map<String, String> enR2 = {
   'Chọn ngày đầu · xem 1 tháng (28–31 ngày)':
       'Pick the first day · shows 1 month (28–31 days)',
   'Làm tiếp vào ngày': 'Continue on',
-  'Đổ bóng widget': 'Widget shadow',
+  'Đổ bóng': 'Shadow',
   'Chọn loại kỳ': 'Choose period type',
   'Mặt hàng ({0})': 'Items ({0})',
   'Người làm ({0})': 'Workers ({0})',
@@ -952,4 +952,16 @@ const Map<String, String> enR2 = {
   'Đang lọc: {0}': 'Filtering: {0}',
   'Nhãn, bộ nhớ ảnh': 'Photo tags, storage',
   'Nhãn ảnh': 'Photo tags',
+  'Dư thuốc': 'Chem. left',
+  'Dư phân thuốc': 'Chem. left',
+  'Dư vật tư': 'Supplies left',
+  'Còn dư: làm tiếp ngày sau, không trừ kho thêm':
+      'Leftovers: continue on a later day, no extra stock deduction',
+  'Đã thêm ca làm tiếp {0}: {1}': 'Added follow-up shift {0}: {1}',
+  'Đã thêm vào ca làm tiếp {0}: {1}': 'Added to follow-up shift {0}: {1}',
+  'Dùng vật tư còn lại của ca trước': 'Use leftover supplies from the previous shift',
+  'Dùng phân thuốc, vật tư còn lại của ca trước':
+      'Use leftover agrochemicals and supplies from the previous shift',
+  'Biểu đồ tròn': 'Pie chart',
+  'Danh sách': 'List',
 };

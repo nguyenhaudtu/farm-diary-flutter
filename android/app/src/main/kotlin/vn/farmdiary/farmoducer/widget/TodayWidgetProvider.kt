@@ -27,6 +27,7 @@ class TodayWidgetProvider : HomeWidgetProvider() {
         val count = WidgetKit.int(d, "w.shiftCount").coerceIn(0, rows.size)
         appWidgetIds.forEach { id ->
             val v = RemoteViews(context.packageName, R.layout.widget_today).apply {
+                WidgetKit.style(this, d, rows)
                 setImageViewResource(
                     R.id.wx_icon,
                     when (WidgetKit.str(d, "w.wxIcon")) {
@@ -57,15 +58,15 @@ class TodayWidgetProvider : HomeWidgetProvider() {
                     setTextViewText(subs[i], sub)
                     setViewVisibility(subs[i], if (sub.isEmpty()) View.GONE else View.VISIBLE)
                     setTextViewText(statuses[i], WidgetKit.str(d, "w.s$i.status"))
-                    setTextColor(
+                    WidgetKit.textColor(
+                        this,
+                        context,
                         statuses[i],
-                        context.getColor(
-                            when (WidgetKit.str(d, "w.s$i.code")) {
-                                "inProgress" -> R.color.w_doing
-                                "done" -> R.color.w_primary
-                                else -> R.color.w_on_variant
-                            },
-                        ),
+                        when (WidgetKit.str(d, "w.s$i.code")) {
+                            "inProgress" -> R.color.w_doing
+                            "done" -> R.color.w_primary
+                            else -> R.color.w_on_variant
+                        },
                     )
                     val sid = Uri.encode(WidgetKit.str(d, "w.s$i.id"))
                     setOnClickPendingIntent(rows[i], WidgetKit.open(context, "shift?id=$sid"))

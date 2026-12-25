@@ -18,6 +18,7 @@ class QuickAddWidgetProvider : HomeWidgetProvider() {
         val d = widgetData
         appWidgetIds.forEach { id ->
             val v = RemoteViews(context.packageName, R.layout.widget_quick_add).apply {
+                WidgetKit.style(this, d, intArrayOf(R.id.btn_shift, R.id.btn_drug, R.id.btn_supply), buttons = true)
                 setTextViewText(R.id.lbl_shift, WidgetKit.str(d, "w.aShift", context.getString(R.string.w_add_shift)))
                 setTextViewText(R.id.lbl_drug, WidgetKit.str(d, "w.aDrug", context.getString(R.string.w_add_drug)))
                 setTextViewText(R.id.lbl_supply, WidgetKit.str(d, "w.aSupply", context.getString(R.string.w_add_supply)))
