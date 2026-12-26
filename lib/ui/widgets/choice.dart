@@ -98,7 +98,11 @@ class ChoicePlate extends StatelessWidget {
     this.round = false,
     this.tint,
     this.constraints,
+    this.action = false,
   });
+
+  /// Nút bấm (không phải ô chọn): Phẳng là miếng nổi trên rãnh.
+  final bool action;
 
   final bool selected;
   final VoidCallback? onTap;
@@ -115,11 +119,12 @@ class ChoicePlate extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final st = ChoiceStyle.of(context);
-    final ink = tint ?? st.ink(selected);
+    final on = selected || (action && !st.glass);
+    final ink = tint ?? st.ink(on);
     final shape = st.border(round: round);
     return Semantics(
       button: true,
-      selected: selected,
+      selected: action ? null : selected,
       child: InkWell(
         customBorder: shape,
         onTap: onTap,
@@ -129,13 +134,13 @@ class ChoicePlate extends StatelessWidget {
           constraints: constraints,
           padding: padding,
           decoration: ShapeDecoration(
-              shape: shape, color: st.fill(selected, bare: bare, tint: tint)),
+              shape: shape, color: st.fill(on, bare: bare, tint: tint)),
           child: IconTheme.merge(
             data: IconThemeData(color: ink, size: 18),
             child: DefaultTextStyle.merge(
               style: TextStyle(
                   color: ink,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500),
+                  fontWeight: on ? FontWeight.w600 : FontWeight.w500),
               child: child,
             ),
           ),
@@ -143,6 +148,46 @@ class ChoicePlate extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Hàng nút bấm bằng nhau (Nhập / Xuất / Kiểm kê), cùng kiểu với nút chọn.
+class ActionRow extends StatelessWidget {
+  const ActionRow({super.key, required this.actions});
+
+  final List<({IconData icon, String label, VoidCallback onTap})> actions;
+
+  @override
+  Widget build(BuildContext context) => ChoiceTray(
+        child: Material(
+          type: MaterialType.transparency,
+          child: Row(
+            spacing: ChoiceStyle.of(context).glass ? 8 : 3,
+            children: [
+              for (final a in actions)
+                Expanded(
+                  child: ChoicePlate(
+                    selected: false,
+                    action: true,
+                    height: 44,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    onTap: a.onTap,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(a.icon),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(a.label,
+                              maxLines: 1, overflow: TextOverflow.ellipsis),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
 }
 
 /// Chọn một trong vài mục trên một hàng, các ô bằng nhau (thay SegmentedButton).

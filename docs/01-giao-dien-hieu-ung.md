@@ -109,6 +109,8 @@
 - **Thông số đi theo theme:** `GlassStyle.of(context)` (`lib/core/theme/glass_style.dart`). Viền và bóng nổi khối: `GlassBorder`. Khối nổi: `GlassPanel` (`lamp: true` = vạch sáng cạnh trên, chỉ dùng cho lịch); mọi thanh nổi, thanh công cụ và nút chức năng: `GlassPill` (`lib/ui/widgets/glass.dart`). Màu luôn lấy từ bảng màu giao diện.
 - **Nút chọn (2.30.0):** mọi nút chọn dùng chung `ChoiceStyle` (`lib/core/theme/choice_style.dart`). Kính = viên kính trong, mép trên bắt sáng, không bóng, ô chọn nhuộm màu nhấn; Phẳng = các nút nằm chung một rãnh chìm, ô chọn là miếng sáng chữ màu nhấn. Chip đặt trong `ChipGroup` (tự xuống hàng) hoặc `ChoiceTray` (một hàng; `bar: true` khi nằm đè lên nội dung cuộn); chọn một trong vài mục dùng `ChoiceBar`, không dùng `SegmentedButton`; ô tự vẽ dùng `ChoicePlate`.
 - **Ô ca làm (2.30.1):** `ShiftTile` dùng `ChoiceStyle.tile`, nhãn trạng thái (`StatusChip`) dùng `ChoiceStyle.badge`, đầu trang Tuần / Tháng dùng `ChoicePlate`, cùng chất liệu với nút chọn.
+- **Hàng nút bấm (2.31.0):** `ActionRow` (Nhập / Xuất / Kiểm kê ở chi tiết kho) cùng chất liệu với nút chọn; Phẳng là các miếng nổi trên rãnh.
+- **Góc widget màn hình chính (2.31.0):** bo 28dp (`w_radius`, mức tối đa Android cho phép) và báo `clipToOutline` để One UI không cắt mất viền ở góc.
 - **Popup:** dùng `showAppDialog` / `showAppSheet` (`app_popups.dart`), không gọi thẳng `showDialog` / `showModalBottomSheet` (sẽ mất lớp mờ phía sau).
 - **Thẻ cần cắt góc:** dùng `ClippedCard`, không đặt `clipBehavior` trên `Card` (cắt mất bóng đổ).
 - **Trang mở bằng `MaterialPageRoute`:** bọc `AppBackdrop`, vì Scaffold trong suốt ở giao diện Kính.

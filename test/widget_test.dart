@@ -2363,6 +2363,53 @@ void main() {
         await teardown(tester);
       });
 
+      testWidgets('form ca: bấm giữ dòng phân thuốc rồi kéo để đổi thứ tự pha',
+          (tester) async {
+        await sized(tester, const Size(390, 800));
+        await pumpApp(tester, initialPrefs: {'ui.view.tab': 1});
+        final c = cont(tester);
+        final ids = <String>[];
+        for (final n in ['Thuốc Một', 'Thuốc Hai', 'Thuốc Ba']) {
+          ids.add(await drive(
+              tester,
+              c.read(stockRepositoryProvider).createItem(
+                  kind: StockKind.pesticide,
+                  name: n,
+                  unit: 'chai',
+                  initialQty: 12,
+                  initialPrice: 1000)));
+        }
+        final id = await drive(
+            tester,
+            c.read(shiftRepositoryProvider).create(ShiftInput(
+                workTypes: const [WorkType.tuoi],
+                date: DateTime.now(),
+                status: ShiftStatus.planned,
+                materials: [
+                  for (final i in ids) MaterialInput(itemId: i, qty: 1)
+                ])));
+        await settle(tester);
+        showShiftForm(tester.element(find.byType(DiaryPage)), shiftId: id);
+        await settle(tester);
+        final last = find.text('Thuốc Ba').last;
+        await tester.ensureVisible(last);
+        await settle(tester);
+        double y(String t) => tester.getCenter(find.text(t).last).dy;
+        expect(y('Thuốc Một') < y('Thuốc Hai'), isTrue);
+        final g = await tester.startGesture(tester.getCenter(last));
+        await tester.pump(const Duration(milliseconds: 700));
+        for (var i = 0; i < 6; i++) {
+          await g.moveBy(const Offset(0, -22));
+          await tester.pump(const Duration(milliseconds: 60));
+        }
+        await g.up();
+        await settle(tester);
+        expect(y('Thuốc Ba') < y('Thuốc Một'), isTrue);
+        expect(find.widgetWithText(TextField, 'Số lượng'), findsNothing);
+        expect(tester.takeException(), isNull);
+        await teardown(tester);
+      });
+
       testWidgets('loại việc tự thêm hiện trong form; chọn Mưa → nhãn cạnh tên ca',
           (tester) async {
         await sized(tester, const Size(1280, 800));

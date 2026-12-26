@@ -1,9 +1,11 @@
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:farm_diary/data/local/app_database.dart';
+import 'package:farm_diary/data/repositories/farm_queries.dart';
 import 'package:farm_diary/data/repositories/shift_repository.dart';
 import 'package:farm_diary/data/repositories/stock_repository.dart';
 import 'package:farm_diary/data/repositories/db_writes.dart';
+import 'package:farm_diary/data/sync/sync_codec.dart';
 import 'package:farm_diary/domain/models/farm_enums.dart';
 import 'package:farm_diary/domain/models/shift.dart';
 import 'package:farm_diary/domain/models/stock_item.dart';
@@ -32,6 +34,34 @@ void main() {
         initialQty: 50, initialPrice: 2000);
   });
   tearDown(() => db.close());
+
+  test('Thứ tự pha: sửa thứ tự, nhân bản và máy khác tải về vẫn giữ', () async {
+    ShiftInput input(List<String> ids) => ShiftInput(
+          workTypes: const [WorkType.phunLa],
+          date: day,
+          materials: [for (final i in ids) MaterialInput(itemId: i, qty: 1)],
+        );
+    Future<List<String>> order(String id) async =>
+        [for (final m in (await shifts.inputOf(id)).materials) m.itemId];
+
+    final id = await shifts.create(input([a, b]));
+    expect(await order(id), [a, b]);
+    await shifts.update(id, input([b, a]));
+    expect(await order(id), [b, a]);
+    expect(await order(await shifts.duplicate(id, day)), [b, a]);
+
+    // Máy khác: createdAt là giờ tải về, không theo thứ tự pha.
+    final rows = await shifts.materials(id);
+    for (final (i, m) in rows.indexed) {
+      await (db.update(db.shiftItems)..where((x) => x.id.equals(m.id))).write(
+          ShiftItemsCompanion(createdAt: Value(DateTime(2026, 1, 9 - i))));
+    }
+    expect(await order(id), [b, a]);
+    final lines = await FarmQueries(db).watchShiftLines(id).first;
+    expect([for (final m in lines.materials) m.itemId], [b, a]);
+    final sent = await SyncCodec(db).read('shifts', id);
+    expect((sent!['mix']! as Map)['ord'], [for (final m in rows) m.id]);
+  });
 
   test('inputOf nạp đủ nội dung; asCopy bỏ ảnh / mẫu, thành ca dự kiến', () async {
     final id = await shifts.create(ShiftInput(

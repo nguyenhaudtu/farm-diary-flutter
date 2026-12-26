@@ -1,3 +1,7 @@
+## 2.31.0 (80)
+- Form ca làm: bấm giữ một dòng phân thuốc, vật tư rồi kéo để xếp thứ tự pha. Thứ tự được nhớ theo ca, dùng cho chi tiết ca, nhân bản, ca mẫu, công thức và đồng bộ sang máy khác.
+- Chi tiết kho: nút Nhập, Xuất, Kiểm kê cùng kiểu với các nút khác theo Kính / Phẳng.
+- Widget màn hình chính: bo góc lớn hơn, không còn bị lẹm viền ở bốn góc trên One UI.
 ## 2.30.1 (79)
 - Ô ca làm và nhãn trạng thái cùng kiểu với nút bấm mới, theo Kính / Phẳng, ở Tổng quan, Nhật ký, Lịch sử, Thống kê và chi tiết.
 - Nhật ký: ô chọn ngày đầu trang Tuần, Tháng cùng kiểu với các nút.

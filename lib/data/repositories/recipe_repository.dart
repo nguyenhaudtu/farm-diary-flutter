@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../domain/services/mix_order.dart';
 import '../../domain/models/farm_enums.dart';
 import '../../domain/services/recipe_suggest.dart';
 export '../../domain/services/recipe_suggest.dart' show RecipeSuggestion;
@@ -93,9 +94,18 @@ class RecipeRepository {
     final names = {
       for (final i in await db.select(db.items).get()) i.id: i.name,
     };
+    final rowsOf = <String, List<ShiftItemRow>>{};
     final byShift = <String, List<ShiftMix>>{};
     for (final l in lines) {
-      (byShift[l.shiftId] ??= []).add(ShiftMix(itemId: l.itemId, qty: l.qty));
+      (rowsOf[l.shiftId] ??= []).add(l);
+    }
+    for (final s in shifts) {
+      final rows = rowsOf[s.id];
+      if (rows == null) continue;
+      byShift[s.id] = [
+        for (final l in MixOrder.sort(rows, s.mix, (m) => m.id))
+          ShiftMix(itemId: l.itemId, qty: l.qty),
+      ];
     }
     final recipes = await (db.select(db.recipes)
           ..where((r) => r.deleted.equals(false)))
@@ -121,13 +131,18 @@ class RecipeRepository {
     );
   }
 
-  /// Phân thuốc của một ca theo thứ tự đã thêm (nguồn "Lưu thành công thức").
+  /// Phân thuốc của một ca theo thứ tự pha (nguồn "Lưu thành công thức").
   Future<List<RecipeLine>> linesOfShift(String shiftId) async {
     final rows = await (db.select(db.shiftItems)
           ..where((m) => m.shiftId.equals(shiftId) & m.deleted.equals(false))
           ..orderBy([(m) => OrderingTerm.asc(m.createdAt)]))
         .get();
-    return [for (final r in rows) RecipeLine(itemId: r.itemId, qty: r.qty)];
+    final s = await (db.select(db.shifts)..where((x) => x.id.equals(shiftId)))
+        .getSingleOrNull();
+    return [
+      for (final r in MixOrder.sort(rows, s?.mix, (m) => m.id))
+        RecipeLine(itemId: r.itemId, qty: r.qty),
+    ];
   }
 
   /// Công thức nháp từ một ca (nút "Lưu thành công thức" ở chi tiết ca).

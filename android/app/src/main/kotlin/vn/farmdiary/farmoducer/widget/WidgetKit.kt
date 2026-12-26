@@ -28,7 +28,7 @@ internal object WidgetKit {
     fun style(v: RemoteViews, data: SharedPreferences, tiles: IntArray, buttons: Boolean = false) {
         val glass = bool(data, "w.glass")
         val alpha = if (glass) int(data, "w.glassAlpha").coerceIn(90, 255) else 255
-        v.setInt(R.id.w_back, "setImageAlpha", alpha)
+        v.setInt(android.R.id.background, "setImageAlpha", alpha)
         v.setViewVisibility(R.id.w_edge, if (glass) View.VISIBLE else View.GONE)
         val back = when {
             buttons -> if (glass) R.drawable.widget_glass_btn else R.drawable.widget_btn_bg

@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
+import '../../domain/services/mix_order.dart';
 import '../../domain/models/details.dart';
 import '../../domain/models/farm_enums.dart';
 import '../../domain/models/item_image.dart';
@@ -344,9 +345,12 @@ class FarmQueries {
   Stream<ShiftLines> watchShiftLines(String shiftId) {
     final mats = (db.select(db.shiftItems).join([
       innerJoin(db.items, db.items.id.equalsExp(db.shiftItems.itemId)),
+      // Cột `mix` của ca giữ thứ tự pha.
+      leftOuterJoin(db.shifts, db.shifts.id.equalsExp(db.shiftItems.shiftId)),
     ])
           ..where(db.shiftItems.shiftId.equals(shiftId) &
-              db.shiftItems.deleted.equals(false)))
+              db.shiftItems.deleted.equals(false))
+          ..orderBy([OrderingTerm.asc(db.shiftItems.createdAt)]))
         .watch();
     final labor = (db.select(db.labor)
           ..where((l) => l.shiftId.equals(shiftId) & l.deleted.equals(false)))
@@ -363,7 +367,11 @@ class FarmQueries {
 
     controller
       ..onListen = () {
-        a = mats.listen((rows) {
+        a = mats.listen((found) {
+          final rows = MixOrder.sort(
+              found,
+              found.firstOrNull?.readTableOrNull(db.shifts)?.mix,
+              (r) => r.readTable(db.shiftItems).id);
           m = [
             for (final r in rows)
               ShiftMaterialLine(

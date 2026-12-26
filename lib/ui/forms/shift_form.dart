@@ -665,19 +665,51 @@ class _ShiftFormState extends ConsumerState<ShiftForm> {
             onTimes: (v) => setState(() => _recipes[i].times = v),
             onRemove: () => setState(() => _recipes.removeAt(i)),
           ),
-        for (var i = 0; i < _mats.length; i++)
-          _MatTile(
-            key: ObjectKey(_mats[i]),
-            row: _mats[i],
-            item: items[_mats[i].itemId],
-            onChanged: () => setState(() {}),
-            onRemove: () {
-              final row = _mats[i];
-              setState(() => _mats.removeAt(i));
-              // Hủy ô nhập sau khi dòng đã gỡ khỏi cây.
-              WidgetsBinding.instance
-                  .addPostFrameCallback((_) => row.qty.dispose());
-            },
+        // Bấm giữ một dòng để kéo: thứ tự dòng là thứ tự pha.
+        if (_mats.isNotEmpty)
+          ReorderableListView(
+            shrinkWrap: true,
+            primary: false,
+            physics: const NeverScrollableScrollPhysics(),
+            buildDefaultDragHandles: false,
+            onReorderStart: (_) => HapticFeedback.mediumImpact(),
+            onReorderItem: (o, n) =>
+                setState(() => _mats.insert(n, _mats.removeAt(o))),
+            proxyDecorator: (child, index, animation) => Material(
+              color: scheme.surfaceContainerHighest,
+              elevation: 6,
+              borderRadius: BorderRadius.circular(12),
+              child: child,
+            ),
+            children: [
+              for (var i = 0; i < _mats.length; i++)
+                ReorderableDelayedDragStartListener(
+                  key: ObjectKey(_mats[i]),
+                  index: i,
+                  enabled: _mats.length > 1 && !_mats[i].open,
+                  child: _MatTile(
+                    row: _mats[i],
+                    item: items[_mats[i].itemId],
+                    onChanged: () => setState(() {}),
+                    onRemove: () {
+                      final row = _mats[i];
+                      setState(() => _mats.removeAt(i));
+                      // Hủy ô nhập sau khi dòng đã gỡ khỏi cây.
+                      WidgetsBinding.instance
+                          .addPostFrameCallback((_) => row.qty.dispose());
+                    },
+                  ),
+                ),
+            ],
+          ),
+        if (_mats.length > 1)
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 8),
+            child: Text('Giữ một dòng và kéo để xếp thứ tự pha'.tr,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall
+                    ?.copyWith(color: scheme.onSurfaceVariant)),
           ),
         Row(
           children: [
@@ -879,7 +911,6 @@ class _RecipeUseTile extends StatelessWidget {
 /// dòng, chạm vào dòng để sửa.
 class _MatTile extends StatefulWidget {
   const _MatTile({
-    super.key,
     required this.row,
     required this.item,
     required this.onChanged,

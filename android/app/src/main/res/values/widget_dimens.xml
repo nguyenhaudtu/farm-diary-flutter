@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android giới hạn góc bo của màn hình chính tối đa 28dp (One UI khoảng 26dp).
+     Widget tự bo bằng mức tối đa nên màn hình chính không cắt mất viền ở góc. -->
+<resources>
+    <dimen name="w_radius">28dp</dimen>
+    <dimen name="w_btn_radius">20dp</dimen>
+</resources>

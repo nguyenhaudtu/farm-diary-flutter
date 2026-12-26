@@ -1,12 +1,14 @@
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 
 import '../../domain/models/farm_enums.dart';
 import '../../domain/models/shift.dart';
 import '../../domain/models/stock_item.dart';
 import '../../domain/services/day.dart';
 import '../../domain/services/shift_form_rules.dart';
+import '../../domain/services/mix_order.dart';
 import '../../domain/services/shift_naming.dart';
 import '../../domain/services/shift_rules.dart';
 import '../local/app_database.dart';
@@ -178,11 +180,16 @@ class ShiftRepository {
     return row;
   }
 
-  Future<List<ShiftItemRow>> materials(String shiftId) =>
-      (db.select(db.shiftItems)
-            ..where((m) => m.shiftId.equals(shiftId) & m.deleted.equals(false))
-            ..orderBy([(m) => OrderingTerm.asc(m.createdAt)]))
-          .get();
+  /// Phân thuốc / vật tư của ca theo thứ tự pha.
+  Future<List<ShiftItemRow>> materials(String shiftId) async {
+    final rows = await (db.select(db.shiftItems)
+          ..where((m) => m.shiftId.equals(shiftId) & m.deleted.equals(false))
+          ..orderBy([(m) => OrderingTerm.asc(m.createdAt)]))
+        .get();
+    final s = await (db.select(db.shifts)..where((x) => x.id.equals(shiftId)))
+        .getSingleOrNull();
+    return MixOrder.sort(rows, s?.mix, (m) => m.id);
+  }
 
   Future<List<LaborRow>> labor(String shiftId) => (db.select(db.labor)
         ..where((l) => l.shiftId.equals(shiftId) & l.deleted.equals(false)))
@@ -635,6 +642,7 @@ class ShiftRepository {
   }) async {
     final old = keepOld ? await materials(shiftId) : const <ShiftItemRow>[];
     final unused = [...old];
+    final ids = <String>[];
     var order = 0;
     for (final m in rows) {
       final reuse = unused.where((o) => o.itemId == m.itemId).firstOrNull;
@@ -642,6 +650,7 @@ class ShiftRepository {
       final at = DateTime.now().add(Duration(microseconds: order++));
       if (reuse != null) {
         unused.remove(reuse);
+        ids.add(reuse.id);
         final snap = reuse.unitCostSnap ?? (await stock.item(m.itemId)).avgCost;
         await w.patch(db.shiftItems, reuse.id, ShiftItemsCompanion(
           qty: Value(m.qty),
@@ -653,6 +662,7 @@ class ShiftRepository {
         continue;
       }
       final mid = _newId();
+      ids.add(mid);
       final snap = (await stock.item(m.itemId)).avgCost;
       await w.upsert(
         db.shiftItems,
@@ -671,6 +681,13 @@ class ShiftRepository {
     for (final o in unused) {
       await w.patch(db.shiftItems, o.id, ShiftItemsCompanion(
         deleted: const Value(true),
+        updatedAt: Value(DateTime.now()),
+      ));
+    }
+    final mix = (await shift(shiftId)).mix;
+    if (!listEquals(MixOrder.read(mix), ids.length > 1 ? ids : const [])) {
+      await w.patch(db.shifts, shiftId, ShiftsCompanion(
+        mix: Value(MixOrder.write(mix, ids)),
         updatedAt: Value(DateTime.now()),
       ));
     }

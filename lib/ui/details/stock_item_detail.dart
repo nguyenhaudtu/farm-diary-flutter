@@ -10,6 +10,7 @@ import '../../state/db_providers.dart';
 import '../../state/navigation/detail_state.dart';
 import '../forms/form_kit.dart';
 import '../forms/stock_actions.dart';
+import '../widgets/choice.dart';
 import '../widgets/common.dart';
 import 'detail_parts.dart';
 import 'item_images.dart';
@@ -102,27 +103,14 @@ class StockItemDetail extends ConsumerWidget {
             style: theme.textTheme.bodyMedium
                 ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
         const SizedBox(height: 12),
-        Row(
-          children: [
-            for (final a in const [
-              StockAction.stockIn,
-              StockAction.stockOut,
-              StockAction.audit,
-            ]) ...[
-              if (a != StockAction.stockIn) const SizedBox(width: 8),
-              Expanded(
-                child: FilledButton.tonalIcon(
-                  onPressed: () => run(a),
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                  ),
-                  icon: Icon(a.icon, size: 18),
-                  label: Text(a.label, maxLines: 1),
-                ),
-              ),
-            ],
-          ],
-        ),
+        ActionRow(actions: [
+          for (final a in const [
+            StockAction.stockIn,
+            StockAction.stockOut,
+            StockAction.audit,
+          ])
+            (icon: a.icon, label: a.label, onTap: () => run(a)),
+        ]),
         const SizedBox(height: 12),
         DetailStats([
           ('Tồn'.tr, qty(item.quantity), levelColor),

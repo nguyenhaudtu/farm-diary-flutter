@@ -215,6 +215,7 @@ const Map<String, String> enR2 = {
   'Giá trị': 'Value',
   'Giá vốn': 'Cost',
   'Giông bão': 'Thunderstorm',
+  'Giữ một dòng và kéo để xếp thứ tự pha': 'Hold a row and drag to set the mixing order',
   'Giữ tay nắm để kéo': 'Hold the handle to drag',
   'Giữ và kéo để đổi thứ tự': 'Hold and drag to reorder',
   'Gần giống': 'Similar',

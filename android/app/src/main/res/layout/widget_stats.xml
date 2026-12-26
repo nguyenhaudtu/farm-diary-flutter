@@ -5,9 +5,11 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <!-- Nền: Phẳng đặc màu, Kính giảm độ đậm (setImageAlpha). -->
+    <!-- Nền: Phẳng đặc màu, Kính giảm độ đậm (setImageAlpha).
+         id background + clipToOutline: báo màn hình chính (Android 12+) là widget đã tự bo góc. -->
     <ImageView
-        android:id="@+id/w_back"
+        android:id="@android:id/background"
+        android:clipToOutline="true"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:importantForAccessibility="no"
