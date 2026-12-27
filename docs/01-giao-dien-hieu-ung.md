@@ -50,6 +50,7 @@
      - Tự động sắp xếp kín và căn đều đáy (`packAll`), lưu cấu hình riêng cho từng trang vào máy (`ui.layout.*`).
 
 ## 4. Cử chỉ, Nút Back & Form chuẩn
+- **Bấm nhãn trạng thái trên ô ca (2.32.0):** mỗi lần bấm chuyển Chưa làm → Đang làm → Đã làm → Chưa làm (`ShiftStatus.next`), lưu ngay, kho trừ / hoàn theo. Ca tương lai không đổi được (báo lý do); nhãn *Quá hạn* vẫn là dời sang hôm nay. Trong 1 giây sau khi đổi chỉ nhận bấm tiếp trên chính ca đó (tránh bấm nhầm ca vừa trượt vào chỗ cũ).
 - **Vuốt ô ca:** Vuốt sang **trái** = Nhân bản ca; vuốt sang **phải** = Đổi trạng thái Xong / Chưa làm.
 - **Vuốt trên lịch Tháng/Tuần:** Chỉ khối lịch trượt ngang sang tháng/tuần kế bên, không kéo theo cả trang.
 - **Thứ tự ưu tiên nút Back:**
@@ -83,6 +84,10 @@
 - **Hôm nay** (4×3, kéo cao được): icon thời tiết (nắng / mây / mưa), thứ và ngày, mưa (mm, %) và nhiệt độ; dòng "n ca · còn k chưa xong"; tối đa 6 ca trong ngày (Đang làm → Chưa làm → Đã làm), mỗi ca hiện tên, loại việc · lô và trạng thái màu; quá 6 ca hiện "+n ca khác". Bấm một ca mở chi tiết ca, bấm phần còn lại mở Hôm nay.
 - Bấm widget mở app theo đường dẫn `farmdiary://widget/...` (`add/shift|drug|supply`, `stats`, `today`, `shift?id=`); app đóng các bảng đang mở rồi thực hiện lệnh.
 - **Kính / Phẳng (2.29.0):** nền widget theo Cài đặt › Giao diện của app (`HomeWidgetRules.look` → khóa `w.glass`, `w.glassAlpha`; `WidgetKit.style`). Phẳng: nền đặc như cũ. Kính: nền trong suốt theo thanh Độ trong suốt (đậm tối thiểu 40%), viền và ô bắt sáng. Android không cho widget làm mờ hình nền phía sau.
+- **Co giãn theo cỡ (2.32.0):** kéo widget to / nhỏ là vẽ lại với cỡ chữ, khung và mức chi tiết vừa chỗ (`FitWidgetProvider` vẽ riêng từng cỡ, `Box` tính tỉ lệ; tỉ lệ 1 ứng với rộng 300dp, tối đa 1.7). Cỡ chữ gốc lớn hơn trước (14–24).
+  - Hôm nay: ưu tiên hiện đủ ca → thêm chi tiết → chữ to. Mức 1 tên + trạng thái, mức 2 thêm loại việc · lô, mức 3 thêm phân thuốc, vật tư theo thứ tự pha. Luôn có tiết khí đang diễn ra; đủ chỗ thì thêm âm lịch và tiết kế tiếp. Tối đa 8 ca, thiếu chỗ thì gom "+n ca khác".
+  - Thống kê: thấp nhất chỉ Chi phí, Tiền công; cao hơn đủ 4 ô, rồi dòng phụ (tháng trước, số công, số người, ca chưa xong), rồi cơ cấu chi phí có thanh tỉ trọng.
+  - Thêm nhanh: biểu tượng và chữ lớn theo nút.
 
 ## 7. Ủng hộ tác giả (từ 2.21.0)
 - Lần mở app đầu tiên mỗi ngày (kể cả quay lại app sang ngày mới) mở bảng **Ủng hộ Farm Diary**: lời cảm ơn, ảnh mã QR, ngân hàng · chủ tài khoản, nút **Lưu mã QR** (bảng chia sẻ / lưu ảnh), **Để sau** và **Tôi đã ủng hộ**. Bấm Tôi đã ủng hộ → không nhắc nữa (`ui.donate.done`, chỉ lưu trên máy; không kiểm tra được giao dịch). Các lần mở sau trong ngày không nhắc (`ui.donate.day`).

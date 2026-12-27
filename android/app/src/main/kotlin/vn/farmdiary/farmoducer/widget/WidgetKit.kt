@@ -37,6 +37,13 @@ internal object WidgetKit {
         tiles.forEach { v.setInt(it, "setBackgroundResource", back) }
     }
 
+    /** Nền ô (dòng ca) theo Kính / Phẳng. */
+    fun tile(v: RemoteViews, data: SharedPreferences, id: Int) = v.setInt(
+        id,
+        "setBackgroundResource",
+        if (bool(data, "w.glass")) R.drawable.widget_glass_tile else R.drawable.widget_tile_bg,
+    )
+
     /**
      * Màu chữ theo tài nguyên. Android 12+ để màn hình chính tự lấy màu, nên đổi
      * Sáng / Tối là chữ đổi theo ngay, không chờ app cập nhật widget.

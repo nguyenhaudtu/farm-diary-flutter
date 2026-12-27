@@ -6,6 +6,7 @@ import 'package:workmanager/workmanager.dart';
 
 import '../../core/i18n/i18n.dart';
 import '../../domain/models/shift.dart';
+import '../../domain/services/app_link.dart';
 import '../../domain/services/day.dart';
 import '../../domain/services/day_reminder.dart';
 import '../../domain/services/shift_rules.dart';
@@ -43,7 +44,8 @@ Future<void> runDailyCloseJob(
       now: clock, pendingToday: today, minutes: remindMinutes);
   final pending = await pendingShiftsOn(db, at);
   await port.scheduleReminder(
-      at, 'Nhật ký nông nghiệp', DayReminder.notificationBody(pending));
+      at, 'Nhật ký nông nghiệp', DayReminder.notificationBody(pending),
+      link: AppLink.remind);
 }
 
 const kDailyCloseTask = 'dailyClose';
@@ -135,6 +137,8 @@ abstract final class BackgroundTasks {
         'farm-diary-widget',
         kWidgetTask,
         frequency: const Duration(hours: 1),
+        // Không chạy ngay lúc mở app lần đầu (app đang tạo CSDL).
+        initialDelay: const Duration(minutes: 15),
         constraints: Constraints(networkType: NetworkType.notRequired),
         existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
       );

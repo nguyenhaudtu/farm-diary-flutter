@@ -1,3 +1,9 @@
+## 2.32.0 (81)
+- Ô ca làm: bấm nhãn trạng thái để chuyển lần lượt Chưa làm, Đang làm, Đã làm và lưu ngay, không cần mở chi tiết.
+- Thông báo: bấm vào mở đúng trang. Nhắc hằng ngày mở bảng Cập nhật ca hôm nay, nhắc từng ca mở chi tiết ca đó.
+- Widget màn hình chính: chữ to hơn; kéo to hay nhỏ thì chữ, khung và mức chi tiết co giãn theo.
+- Widget Hôm nay hiện tiết khí, cỡ lớn có thêm loại việc và phân thuốc theo thứ tự pha. Widget Thống kê cỡ lớn có thêm tỉ trọng từng loại chi phí.
+- Sửa lỗi có thể làm hỏng dữ liệu ngay lần mở đầu trên máy mới cài app.
 ## 2.31.0 (80)
 - Form ca làm: bấm giữ một dòng phân thuốc, vật tư rồi kéo để xếp thứ tự pha. Thứ tự được nhớ theo ca, dùng cho chi tiết ca, nhân bản, ca mẫu, công thức và đồng bộ sang máy khác.
 - Chi tiết kho: nút Nhập, Xuất, Kiểm kê cùng kiểu với các nút khác theo Kính / Phẳng.

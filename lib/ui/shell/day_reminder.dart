@@ -103,8 +103,35 @@ class _DayReminderHostState extends ConsumerState<DayReminderHost>
   Widget build(BuildContext context) => widget.child;
 }
 
+/// Bảng đang mở: bấm thông báo và nhắc tự động không mở chồng hai bảng.
+bool get dayReminderOpen => _sheetOpen;
+bool _sheetOpen = false;
+
+/// Mở bảng từ thông báo; đã tới giờ nhắc thì hôm nay không tự nhắc thêm lần nữa.
+Future<void> openDayReminderFromNotice(
+    BuildContext context, WidgetRef ref) async {
+  final now = DateTime.now();
+  if (now.hour * 60 + now.minute >=
+      ref.read(appSettingsProvider).dayRemindMinutes) {
+    unawaited(ref
+        .read(sharedPreferencesProvider)
+        .setString(_shownKey, DayReminder.dayKey(now)));
+  }
+  await showDayReminder(context);
+}
+
 /// Bảng cập nhật nhanh trạng thái các ca trong ngày hôm nay.
-Future<void> showDayReminder(BuildContext context) =>
+Future<void> showDayReminder(BuildContext context) async {
+  if (_sheetOpen) return;
+  _sheetOpen = true;
+  try {
+    await _showSheet(context);
+  } finally {
+    _sheetOpen = false;
+  }
+}
+
+Future<void> _showSheet(BuildContext context) =>
     showAppSheet<void>(
       context: context,
       isScrollControlled: true,

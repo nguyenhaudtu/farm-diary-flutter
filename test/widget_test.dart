@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:farm_diary/ui/widgets/float_button.dart';
 import 'package:farm_diary/ui/widgets/share_pie.dart';
 import 'package:farm_diary/state/inventory/stock_view.dart';
 import 'package:farm_diary/ui/details/shift_detail.dart';
 import 'package:farm_diary/ui/details/shift_cost.dart';
 import 'package:farm_diary/ui/details/detail_parts.dart';
+import 'package:farm_diary/domain/services/app_link.dart';
 import 'package:farm_diary/domain/services/day.dart';
 import 'package:farm_diary/ui/widgets/sync_dot.dart';
 import 'package:farm_diary/ui/widgets/function_strip.dart';
@@ -78,6 +81,7 @@ import 'package:farm_diary/ui/shell/pill_nav_bar.dart';
 import 'package:farm_diary/ui/shell/quick_add.dart';
 import 'package:farm_diary/ui/shell/side_rail.dart';
 import 'package:farm_diary/ui/shell/today_icon.dart';
+import 'package:farm_diary/ui/widgets/common.dart';
 import 'package:farm_diary/ui/widgets/shift_tile.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -122,6 +126,7 @@ void main() {
     Future<void> pumpApp(WidgetTester tester,
         {Map<String, Object> initialPrefs = const {},
         bool onboarding = false,
+        bool notifications = false,
         List<Override> extraOverrides = const []}) async {
       driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
       db = AppDatabase(DatabaseConnection(
@@ -138,7 +143,7 @@ void main() {
           homeWidgetEnabledProvider.overrideWithValue(false),
           donatePromptEnabledProvider.overrideWithValue(false),
           keyboardGuardEnabledProvider.overrideWithValue(false),
-          systemNotificationsEnabledProvider.overrideWithValue(false),
+          systemNotificationsEnabledProvider.overrideWithValue(notifications),
           otaAutoCheckProvider.overrideWithValue(false),
           onboardingAutoProvider.overrideWithValue(onboarding),
           systemLanguageProvider.overrideWithValue('vi'),
@@ -2777,6 +2782,134 @@ void main() {
         await teardown(tester);
       });
 
+      testWidgets('Bấm thông báo: nhắc hằng ngày mở bảng cập nhật, nhắc ca mở chi tiết ca',
+          (tester) async {
+        final port = _FakePort();
+        await sized(tester, const Size(412, 915));
+        await pumpApp(tester, notifications: true, extraOverrides: [
+          notificationPortProvider.overrideWithValue(port),
+        ]);
+        final c = cont(tester);
+        final id = await drive(
+            tester,
+            c.read(shiftRepositoryProvider).create(ShiftInput(
+                workTypes: const [WorkType.tuoi],
+                date: DateTime.now().add(const Duration(days: 1)),
+                status: ShiftStatus.planned)));
+        await settle(tester);
+        // Thông báo của ca mang đường dẫn tới đúng ca đó.
+        expect(port.links.values, contains(AppLink.shift(id)));
+
+        port.tapped.add(AppLink.remind);
+        await settle(tester);
+        expect(find.byType(DayReminderSheet), findsOneWidget);
+        // Bấm lại khi bảng đang mở: không chồng thêm bảng.
+        port.tapped.add(AppLink.remind);
+        await settle(tester);
+        expect(find.byType(DayReminderSheet), findsOneWidget);
+
+        // Bấm thông báo của ca: đóng bảng, mở chi tiết ca.
+        port.tapped.add(AppLink.shift(id));
+        await settle(tester);
+        expect(find.byType(DayReminderSheet), findsNothing);
+        expect(find.byType(ShiftDetail), findsOneWidget);
+        await teardown(tester);
+      });
+
+      testWidgets('Bấm nhãn trạng thái trên ô ca: chuyển lần lượt, không mở chi tiết',
+          (tester) async {
+        await sized(tester, const Size(360, 780));
+        await pumpApp(tester);
+        final c = cont(tester);
+        final repo = c.read(shiftRepositoryProvider);
+        final id = await drive(
+            tester,
+            repo.create(ShiftInput(
+                workTypes: const [WorkType.tuoi],
+                date: DateTime.now(),
+                status: ShiftStatus.planned)));
+        await drive(
+            tester,
+            repo.create(ShiftInput(
+                workTypes: const [WorkType.danhCo],
+                date: DateTime.now().add(const Duration(days: 1)),
+                status: ShiftStatus.planned)));
+        c.read(navControllerProvider).goTo(AppTab.diary);
+        await settle(tester);
+        Finder chip(String shiftId) => find.descendant(
+            of: find.byWidgetPredicate(
+                (w) => w is ShiftTile && w.shift.id == shiftId),
+            matching: find.byType(StatusChip));
+        ShiftStatus now() =>
+            c.read(shiftsProvider).firstWhere((s) => s.id == id).status;
+
+        for (final want in [
+          ShiftStatus.inProgress,
+          ShiftStatus.done,
+          ShiftStatus.planned,
+        ]) {
+          await tester.ensureVisible(chip(id).first);
+          await settle(tester);
+          await tester.tap(chip(id).hitTestable().first);
+          await settle(tester);
+          expect(now(), want);
+          expect(find.byType(ShiftDetail), findsNothing);
+        }
+
+        // Bấm ngay sang ca khác (ô vừa trượt vào chỗ cũ): bỏ qua.
+        final other = await drive(
+            tester,
+            repo.create(ShiftInput(
+                workTypes: const [WorkType.tiaCanh],
+                date: DateTime.now(),
+                status: ShiftStatus.planned)));
+        await settle(tester);
+        ShiftStatus otherNow() =>
+            c.read(shiftsProvider).firstWhere((s) => s.id == other).status;
+        void press(String shiftId) => tester
+            .widget<InkWell>(find
+                .ancestor(of: chip(shiftId).first, matching: find.byType(InkWell))
+                .first)
+            .onTap!();
+        press(id);
+        press(other);
+        await settle(tester);
+        expect(now(), ShiftStatus.inProgress);
+        expect(otherNow(), ShiftStatus.planned);
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 1100)));
+        press(other);
+        await settle(tester);
+        expect(otherNow(), ShiftStatus.inProgress);
+
+        // Ca ngày mai: giữ Chưa làm.
+        final tomorrow =
+            c.read(shiftsProvider).firstWhere((s) => s.id != id && s.id != other).id;
+        if (chip(tomorrow).evaluate().isNotEmpty) {
+          await tester.ensureVisible(chip(tomorrow).first);
+          await settle(tester);
+          await tester.tap(chip(tomorrow).hitTestable().first);
+          await settle(tester);
+        }
+        expect(c.read(shiftsProvider).firstWhere((s) => s.id == tomorrow).status,
+            ShiftStatus.planned);
+        await teardown(tester);
+      });
+
+      testWidgets('Mở app bằng thông báo khi app đang tắt', (tester) async {
+        final port = _FakePort()..launchedBy = AppLink.remind;
+        await sized(tester, const Size(412, 915));
+        await pumpApp(tester, notifications: true, extraOverrides: [
+          notificationPortProvider.overrideWithValue(port),
+        ]);
+        await settle(tester);
+        expect(find.byType(DayReminderSheet), findsOneWidget);
+        await tester.tap(find.text('Xong'));
+        await settle(tester);
+        expect(find.byType(DayReminderSheet), findsNothing);
+        await teardown(tester);
+      });
+
       testWidgets('Nhắc lại: chọn ca cũ + ngày → ca Chưa làm mới và thông báo hẹn',
           (tester) async {
         final port = _FakePort();
@@ -3242,20 +3375,32 @@ class _FakePort implements NotificationPort {
   @override
   Future<bool> requestPermission() async => true;
   @override
-  Future<void> scheduleReminder(DateTime at, String title, String body) async {}
+  Future<void> scheduleReminder(DateTime at, String title, String body,
+      {String? link}) async {}
   @override
   Future<void> cancelReminder() async {}
   final once = <int, DateTime>{};
+  final links = <int, String>{};
   @override
-  Future<void> scheduleOnce(int id, DateTime at, String title, String body) async {
+  Future<void> scheduleOnce(int id, DateTime at, String title, String body,
+      {String? link}) async {
     once[id] = at;
+    if (link != null) links[id] = link;
   }
   @override
   Future<void> cancelOnce(int id) async {
     once.remove(id);
   }
   @override
-  Future<void> showNow(String title, String body) async => shown.add(body);
+  Future<void> showNow(String title, String body, {String? link}) async =>
+      shown.add(body);
+
+  final tapped = StreamController<String>.broadcast();
+  String? launchedBy;
+  @override
+  Stream<String> get taps => tapped.stream;
+  @override
+  Future<String?> launchLink() async => launchedBy;
 }
 
 

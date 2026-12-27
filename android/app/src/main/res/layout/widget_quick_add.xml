@@ -45,8 +45,9 @@
         android:padding="4dp">
 
         <ImageView
-            android:layout_width="22dp"
-            android:layout_height="22dp"
+            android:id="@+id/ico_shift"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
             android:importantForAccessibility="no"
             android:src="@drawable/ic_w_add_shift" />
 
@@ -59,7 +60,7 @@
             android:singleLine="true"
             android:text="@string/w_add_shift"
             android:textColor="@color/w_on_btn"
-            android:textSize="12sp"
+            android:textSize="14sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -77,8 +78,9 @@
         android:padding="4dp">
 
         <ImageView
-            android:layout_width="22dp"
-            android:layout_height="22dp"
+            android:id="@+id/ico_drug"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
             android:importantForAccessibility="no"
             android:src="@drawable/ic_w_drug" />
 
@@ -91,7 +93,7 @@
             android:singleLine="true"
             android:text="@string/w_add_drug"
             android:textColor="@color/w_on_btn"
-            android:textSize="12sp"
+            android:textSize="14sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -108,8 +110,9 @@
         android:padding="4dp">
 
         <ImageView
-            android:layout_width="22dp"
-            android:layout_height="22dp"
+            android:id="@+id/ico_supply"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
             android:importantForAccessibility="no"
             android:src="@drawable/ic_w_supply" />
 
@@ -122,7 +125,7 @@
             android:singleLine="true"
             android:text="@string/w_add_supply"
             android:textColor="@color/w_on_btn"
-            android:textSize="12sp"
+            android:textSize="14sp"
             android:textStyle="bold" />
     </LinearLayout>
 </LinearLayout>

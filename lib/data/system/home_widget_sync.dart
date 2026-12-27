@@ -2,8 +2,10 @@ import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/format/vn_format.dart';
 import '../../core/theme/glass_style.dart';
 import '../../domain/models/money_entry.dart';
+import '../../domain/models/shift.dart';
 import '../../domain/services/day.dart';
 import '../../domain/services/home_widget_rules.dart';
 import '../local/app_database.dart';
@@ -60,14 +62,30 @@ abstract final class HomeWidgetSync {
     return {
       ...look,
       ...HomeWidgetRules.build(
-      now: clock,
-      shifts: shifts,
-      labor: labor,
-      payments: payments,
-      costFacts: costFacts,
-      expenses: expenses,
-      weather: await _weather(db, clock),
-    )};
+        now: clock,
+        shifts: shifts,
+        labor: labor,
+        payments: payments,
+        costFacts: costFacts,
+        expenses: expenses,
+        weather: await _weather(db, clock),
+        materials: await _materials(q, HomeWidgetRules.todayShifts(shifts, clock)),
+      ),
+    };
+  }
+
+  /// Phân thuốc, vật tư của các ca hôm nay theo thứ tự pha.
+  static Future<Map<String, String>> _materials(
+      FarmQueries q, List<Shift> todays) async {
+    final out = <String, String>{};
+    for (final s in todays.take(HomeWidgetRules.maxShifts)) {
+      final lines = await q.watchShiftLines(s.id).first;
+      out[s.id] = [
+        for (final m in lines.materials)
+          '${m.itemName} ${VnFormat.number(m.qty)} ${m.unit}'.trim(),
+      ].join(' · ');
+    }
+    return out;
   }
 
   /// Thời tiết hôm nay: cache Open-Meteo, thiếu thì bảng `weather_daily`.

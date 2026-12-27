@@ -5,6 +5,7 @@ import '../../core/format/vn_format.dart';
 import '../../data/repositories/shift_repository.dart';
 import '../../data/system/notification_port.dart';
 import '../../state/day_reminder_scheduler.dart';
+import '../../domain/services/app_link.dart';
 import '../../domain/services/shift_rules.dart';
 import '../../state/db_providers.dart';
 import '../../state/settings/app_settings.dart';
@@ -111,6 +112,7 @@ Future<String?> scheduleRemind(
               at,
               'Nhắc lại ca làm'.tr,
               'Hôm nay cần làm: {0}'.trf([name]),
+              link: AppLink.shift(id),
             );
       } on Object {
         // Không có quyền thông báo: ca vẫn nằm trong lịch.

@@ -3,6 +3,7 @@ import '../../core/i18n/i18n.dart';
 import '../models/money_entry.dart';
 import '../models/shift.dart';
 import 'day.dart';
+import 'lunar.dart';
 import 'money_rules.dart';
 
 /// Thời tiết một ngày cho widget (lấy từ cache Open-Meteo hoặc `weather_daily`).
@@ -21,8 +22,17 @@ class WidgetWeather {
 /// Số liệu cho 3 widget màn hình chính (Android). Khóa dạng `w.*`, giá trị
 /// là chuỗi đã định dạng sẵn — phần Kotlin chỉ việc gán vào ô chữ.
 abstract final class HomeWidgetRules {
-  /// Số dòng ca tối đa ghi cho widget Hôm nay.
-  static const maxShifts = 6;
+  /// Số dòng ca tối đa ghi cho widget Hôm nay (hiện mấy dòng tùy cỡ widget).
+  static const maxShifts = 8;
+
+  /// Ca trong ngày của [now]: Đang làm → Chưa làm → Đã làm → Kết thúc sớm.
+  static List<Shift> todayShifts(List<Shift> shifts, DateTime now) => [
+        for (final s in shifts)
+          if (Day.same(s.date, now)) s,
+      ]..sort((a, b) {
+          final c = a.status.sortOrder.compareTo(b.status.sortOrder);
+          return c != 0 ? c : a.name.compareTo(b.name);
+        });
 
   /// Kiểu nền theo Cài đặt › Giao diện. Android không làm mờ được hình nền phía
   /// sau widget nên Kính giữ độ đậm tối thiểu 40% cho chữ còn đọc được.
@@ -40,6 +50,9 @@ abstract final class HomeWidgetRules {
     required List<CostFact> costFacts,
     required List<ExpenseEntry> expenses,
     WidgetWeather? weather,
+
+    /// Id ca → phân thuốc, vật tư theo thứ tự pha (hiện khi widget đủ lớn).
+    Map<String, String> materials = const {},
   }) {
     final span = MoneyPeriod.resolve(kind: MoneyPeriodKind.month, now: now);
     final cost = CostStats.of(facts: costFacts, expenses: expenses, span: span);
@@ -54,14 +67,28 @@ abstract final class HomeWidgetRules {
             span.contains(s.date))
         .length;
 
-    final today = Day.of(now);
-    final todays = [
-      for (final s in shifts)
-        if (Day.same(s.date, today)) s,
-    ]..sort((a, b) {
-        final c = a.status.sortOrder.compareTo(b.status.sortOrder);
-        return c != 0 ? c : a.name.compareTo(b.name);
-      });
+    final todo = shifts
+        .where((s) => s.status.isPending && span.contains(s.date))
+        .length;
+    final units = workers.fold<double>(
+        0, (s, w) => s + w.labor.fold<double>(0, (t, l) => t + l.units));
+    final debtors = workers.where((w) => w.owed > 0).length;
+    final before = CostStats.of(
+        facts: costFacts,
+        expenses: expenses,
+        span: MoneyPeriod.resolve(
+            kind: MoneyPeriodKind.month,
+            now: now,
+            from: DateTime(now.year, now.month - 1)));
+    final parts = [
+      (CostBucket.drug.label, cost.drug),
+      (CostBucket.supply.label, cost.supply),
+      (CostBucket.labor.label, cost.labor),
+      ('Khác'.tr, cost.other),
+    ].where((p) => p.$2 > 0).toList()
+      ..sort((a, b) => b.$2.compareTo(a.$2));
+
+    final todays = todayShifts(shifts, now);
     final pending = todays.where((s) => s.status.isPending).length;
 
     String two(int v) => v.toString().padLeft(2, '0');
@@ -74,6 +101,21 @@ abstract final class HomeWidgetRules {
       'w.owed': VnFormat.moneyCompact(owed),
       'w.owedPos': owed > 0,
       'w.done': '$done',
+      // Dòng phụ và cơ cấu chi phí: hiện khi widget đủ lớn.
+      'w.costSub':
+          'Tháng trước {0}'.trf([VnFormat.moneyCompact(before.total)]),
+      'w.laborSub': '{0} công'.trf([VnFormat.number(units)]),
+      'w.owedSub': debtors == 0 ? 'Đã trả hết'.tr : '{0} người'.trf([debtors]),
+      'w.doneSub': 'Còn {0} ca chưa xong'.trf([todo]),
+      'w.partCount': parts.length,
+      for (var i = 0; i < 4; i++) ...{
+        'w.p$i.name': i < parts.length ? parts[i].$1 : '',
+        'w.p$i.val':
+            i < parts.length ? VnFormat.moneyCompact(parts[i].$2) : '',
+        'w.p$i.pct': i < parts.length && cost.total > 0
+            ? (parts[i].$2 * 100 / cost.total).round()
+            : 0,
+      },
       'w.lCost': 'Chi phí'.tr,
       'w.lLabor': 'Tiền công'.tr,
       'w.lOwed': 'Còn nợ'.tr,
@@ -90,10 +132,11 @@ abstract final class HomeWidgetRules {
               ? '{0} ca · đã xong'.trf([todays.length])
               : '{0} ca · còn {1} chưa xong'.trf([todays.length, pending]),
       ...weatherKeys(weather),
+      ...termKeys(now),
       'w.shiftCount': todays.length > maxShifts ? maxShifts : todays.length,
-      'w.shiftMore': todays.length > maxShifts
-          ? '+{0} ca khác'.trf([todays.length - maxShifts])
-          : '',
+      'w.shiftTotal': todays.length,
+      // Kotlin thay {0} bằng số ca không đủ chỗ hiện.
+      'w.moreTpl': '+{0} ca khác'.tr,
     };
     for (var i = 0; i < maxShifts; i++) {
       final s = i < todays.length ? todays[i] : null;
@@ -102,10 +145,24 @@ abstract final class HomeWidgetRules {
       data['w.s$i.sub'] = s == null
           ? ''
           : [s.workType, s.plot].where((x) => x.trim().isNotEmpty).join(' · ');
+      data['w.s$i.mat'] = s == null ? '' : materials[s.id] ?? '';
       data['w.s$i.status'] = s?.status.label ?? '';
       data['w.s$i.code'] = s?.status.name ?? '';
     }
     return data;
+  }
+
+  /// Tiết khí đang diễn ra, tiết kế tiếp và ngày âm lịch.
+  static Map<String, Object> termKeys(DateTime now) {
+    final (next, days) = SolarTerm.next(now);
+    final lunar = LunarDate.fromSolar(now);
+    return {
+      'w.term': 'Tiết {0}'.trf([SolarTerm.on(now).name]),
+      'w.termNext': [
+        'Âm lịch {0}/{1}'.trf([lunar.day, lunar.month]),
+        '{0} sau {1} ngày'.trf([next.name, days]),
+      ].join(' · '),
+    };
   }
 
   /// Biểu tượng thời tiết: `rain`, `sun`, `cloud` hoặc `none` (chưa có số liệu).

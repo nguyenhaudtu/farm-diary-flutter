@@ -1,5 +1,6 @@
 import 'package:farm_diary/domain/models/money_entry.dart';
 import 'package:farm_diary/domain/models/shift.dart';
+import 'package:farm_diary/domain/services/app_link.dart';
 import 'package:farm_diary/domain/services/home_widget_rules.dart';
 import 'package:farm_diary/ui/shell/home_widget_host.dart';
 import 'package:farm_diary/ui/shell/quick_add.dart';
@@ -63,11 +64,22 @@ void main() {
       expect(d['w.owedPos'], true);
       expect(d['w.done'], '2');
       expect(d['w.updated'], 'Cập nhật 09:05');
+      // Chi tiết thêm khi widget to.
+      expect(d['w.costSub'], 'Tháng trước 999k đ');
+      expect(d['w.laborSub'], '1 công');
+      expect(d['w.owedSub'], '1 người');
+      expect(d['w.doneSub'], 'Còn 1 ca chưa xong');
+      expect(d['w.partCount'], 2);
+      expect(d['w.p0.name'], 'Phân thuốc');
+      expect(d['w.p0.val'], '800k đ');
+      expect(d['w.p0.pct'], 67);
+      expect(d['w.p1.pct'], 33);
+      expect(d['w.p2.name'], '');
     });
 
-    test('ca hôm nay: Đang làm trước, giới hạn 6 dòng', () {
+    test('ca hôm nay: Đang làm trước, giới hạn 8 dòng', () {
       final shifts = [
-        for (var i = 0; i < 7; i++)
+        for (var i = 0; i < 10; i++)
           _shift('s$i', DateTime(2026, 12, 12),
               i == 3 ? ShiftStatus.inProgress : ShiftStatus.planned,
               name: 'Ca $i'),
@@ -80,13 +92,24 @@ void main() {
         payments: const [],
         costFacts: const [],
         expenses: const [],
+        materials: const {'s3': 'NPK 20 kg · Ridomil 2 gói'},
       );
-      expect(d['w.shiftCount'], 6);
+      expect(d['w.shiftCount'], 8);
+      expect(d['w.shiftTotal'], 10);
+      expect(d['w.s0.mat'], 'NPK 20 kg · Ridomil 2 gói');
+      expect(d['w.s1.mat'], '');
       expect(d['w.s0.id'], 's3');
       expect(d['w.s0.code'], 'inProgress');
       expect(d['w.s0.sub'], 'Phun · Lô A');
-      expect(d['w.shiftMore'], '+1 ca khác');
-      expect(d['w.daySub'], '7 ca · còn 7 chưa xong');
+      expect(d['w.moreTpl'], '+{0} ca khác');
+      expect(d['w.daySub'], '10 ca · còn 10 chưa xong');
+    });
+
+    test('tiết khí đang diễn ra, tiết kế tiếp và âm lịch', () {
+      final k = HomeWidgetRules.termKeys(now);
+      expect(k['w.term'], 'Tiết Đại tuyết');
+      expect(k['w.termNext'], contains('Đông chí sau 10 ngày'));
+      expect(k['w.termNext'], startsWith('Âm lịch '));
     });
 
     test('không có ca, không có thời tiết', () {
@@ -138,6 +161,12 @@ void main() {
           .tab, AppTab.stats);
       final s = WidgetLink.parse(Uri.parse('farmdiary://widget/shift?id=a%20b'));
       expect((s! as WidgetShift).id, 'a b');
+      // Đường dẫn trong thông báo.
+      expect(WidgetLink.parse(Uri.parse(AppLink.remind)), isA<WidgetRemind>());
+      expect(
+          (WidgetLink.parse(Uri.parse(AppLink.shift('a b&c')))! as WidgetShift)
+              .id,
+          'a b&c');
       expect(WidgetLink.parse(Uri.parse('https://x.vn/add/shift')), isNull);
       expect(WidgetLink.parse(null), isNull);
     });

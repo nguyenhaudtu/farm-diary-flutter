@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/layout/breakpoints.dart';
 import '../../data/system/home_widget_sync.dart';
 import '../../state/data_providers.dart';
+import '../../state/day_reminder_scheduler.dart';
 import '../../state/db_providers.dart';
 import '../../state/navigation/app_tab.dart';
 import '../../state/navigation/detail_state.dart';
@@ -16,9 +17,10 @@ import '../../core/i18n/i18n.dart';
 import '../../state/settings/app_settings.dart';
 import '../../state/weather_state.dart';
 import '../details/master_detail.dart';
+import 'day_reminder.dart';
 import 'quick_add.dart';
 
-/// Lệnh mở app từ widget màn hình chính (`farmdiary://widget/...`).
+/// Lệnh mở app từ widget màn hình chính hoặc thông báo (`farmdiary://widget/...`).
 sealed class WidgetLink {
   const WidgetLink();
 
@@ -41,6 +43,8 @@ sealed class WidgetLink {
       case 'shift':
         final id = uri.queryParameters['id'] ?? '';
         return id.isEmpty ? const WidgetTab(AppTab.today) : WidgetShift(id);
+      case 'remind':
+        return const WidgetRemind();
     }
     return null;
   }
@@ -61,12 +65,17 @@ class WidgetShift extends WidgetLink {
   final String id;
 }
 
+/// Bảng Cập nhật ca hôm nay (thông báo nhắc hằng ngày).
+class WidgetRemind extends WidgetLink {
+  const WidgetRemind();
+}
+
 /// Bật widget màn hình chính (chỉ Android; test tắt để không gọi kênh gốc).
 final homeWidgetEnabledProvider =
     Provider<bool>((ref) => HomeWidgetSync.supported);
 
 /// Bọc khung app: đẩy số liệu ra widget khi dữ liệu đổi (gom 2 giây) và xử lý
-/// lệnh bấm từ widget (lúc mở app và khi app đang chạy).
+/// lệnh bấm từ widget, thông báo (lúc mở app và khi app đang chạy).
 class HomeWidgetHost extends ConsumerStatefulWidget {
   const HomeWidgetHost({super.key, required this.child});
 
@@ -80,10 +89,12 @@ class _HomeWidgetHostState extends ConsumerState<HomeWidgetHost>
     with WidgetsBindingObserver {
   Timer? _debounce;
   StreamSubscription<Uri?>? _clicks;
+  StreamSubscription<String>? _taps;
 
   @override
   void initState() {
     super.initState();
+    _listenNotifications();
     if (!ref.read(homeWidgetEnabledProvider)) return;
     WidgetsBinding.instance.addObserver(this);
     void on(Object? a, Object? b) => _schedule();
@@ -111,10 +122,26 @@ class _HomeWidgetHostState extends ConsumerState<HomeWidgetHost>
     });
   }
 
+  /// Bấm thông báo → mở trang tương ứng.
+  void _listenNotifications() {
+    if (!ref.read(systemNotificationsEnabledProvider)) return;
+    final port = ref.read(notificationPortProvider);
+    _taps = port.taps.listen((link) => _open(Uri.tryParse(link)));
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        final link = await port.launchLink();
+        if (link != null) await _open(Uri.tryParse(link));
+      } on Object catch (e) {
+        debugPrint('Thông báo: $e');
+      }
+    });
+  }
+
   @override
   void dispose() {
     _debounce?.cancel();
     _clicks?.cancel();
+    _taps?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -140,6 +167,7 @@ class _HomeWidgetHostState extends ConsumerState<HomeWidgetHost>
   Future<void> _open(Uri? uri) async {
     final link = WidgetLink.parse(uri);
     if (link == null || !mounted) return;
+    if (link is WidgetRemind && dayReminderOpen) return;
     // Đóng bảng / form đang mở để lệnh mới hiện ngay trên khung app.
     Navigator.of(context, rootNavigator: true)
         .popUntil((r) => r.isFirst);
@@ -152,6 +180,9 @@ class _HomeWidgetHostState extends ConsumerState<HomeWidgetHost>
         tab == AppTab.stats
             ? goToSubTab(ref.read, AppTab.stats, StatsSub.cost)
             : nav.goTo(tab);
+      case WidgetRemind():
+        nav.goTo(AppTab.diary);
+        await openDayReminderFromNotice(context, ref);
       case WidgetShift(:final id):
         nav.goTo(AppTab.diary);
         final detail = DetailRef.shift(id);

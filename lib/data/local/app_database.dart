@@ -42,6 +42,10 @@ class AppDatabase extends _$AppDatabase {
   factory AppDatabase.open() => AppDatabase(
         driftDatabase(
           name: 'farm_diary',
+          // Tác vụ nền đang ghi thì chờ, không báo lỗi khóa ngay.
+          native: DriftNativeOptions(
+            setup: (db) => db.execute('PRAGMA busy_timeout = 5000'),
+          ),
           web: DriftWebOptions(
             sqlite3Wasm: Uri.parse('sqlite3.wasm'),
             driftWorker: Uri.parse('drift_worker.js'),
@@ -79,7 +83,18 @@ class AppDatabase extends _$AppDatabase {
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onCreate: (m) => m.createAll(),
+        // App và tác vụ nền có thể cùng mở CSDL lần đầu: tạo trọn trong một
+        // giao dịch; chỉ mục còn sót từ lần tạo dở thì bỏ để tạo lại.
+        onCreate: (m) => transaction(() async {
+          final left = await customSelect(
+              "SELECT name FROM sqlite_master WHERE type = 'index' "
+              'AND sql IS NOT NULL').get();
+          for (final r in left) {
+            await customStatement(
+                'DROP INDEX IF EXISTS "${r.read<String>('name')}"');
+          }
+          await m.createAll();
+        }),
         onUpgrade: (m, from, to) async {
           if (from < 2) {
             // Bản thử nghiệm v1 (chưa phát hành): bỏ bảng cũ, tạo lại.

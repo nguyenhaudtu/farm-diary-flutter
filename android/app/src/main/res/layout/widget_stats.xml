@@ -26,12 +26,14 @@
         android:visibility="gone" />
 
 <LinearLayout
+    android:id="@+id/w_body"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:padding="12dp">
 
     <LinearLayout
+        android:id="@+id/w_head"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
@@ -40,8 +42,9 @@
         android:paddingEnd="4dp">
 
         <ImageView
-            android:layout_width="18dp"
-            android:layout_height="18dp"
+            android:id="@+id/stat_icon"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
             android:importantForAccessibility="no"
             android:src="@drawable/ic_w_stats" />
 
@@ -55,7 +58,7 @@
             android:singleLine="true"
             android:text="@string/w_this_month"
             android:textColor="@color/w_on_surface"
-            android:textSize="14sp"
+            android:textSize="16sp"
             android:textStyle="bold" />
 
         <TextView
@@ -64,13 +67,14 @@
             android:layout_height="wrap_content"
             android:singleLine="true"
             android:textColor="@color/w_on_variant"
-            android:textSize="11sp" />
+            android:textSize="13sp" />
     </LinearLayout>
 
     <LinearLayout
+        android:id="@+id/tiles_1"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="8dp"
+        android:paddingTop="8dp"
         android:layout_weight="1"
         android:orientation="horizontal">
 
@@ -94,7 +98,7 @@
                 android:singleLine="true"
                 android:text="@string/w_cost"
                 android:textColor="@color/w_on_variant"
-                android:textSize="12sp" />
+                android:textSize="14sp" />
 
             <TextView
                 android:id="@+id/val_cost"
@@ -104,8 +108,18 @@
                 android:singleLine="true"
                 android:text="–"
                 android:textColor="@color/w_on_surface"
-                android:textSize="20sp"
+                android:textSize="23sp"
                 android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/sub_cost"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:singleLine="true"
+                android:textColor="@color/w_on_variant"
+                android:textSize="13sp"
+                android:visibility="gone" />
         </LinearLayout>
 
         <LinearLayout
@@ -128,7 +142,7 @@
                 android:singleLine="true"
                 android:text="@string/w_labor"
                 android:textColor="@color/w_on_variant"
-                android:textSize="12sp" />
+                android:textSize="14sp" />
 
             <TextView
                 android:id="@+id/val_labor"
@@ -138,11 +152,22 @@
                 android:singleLine="true"
                 android:text="–"
                 android:textColor="@color/w_on_surface"
-                android:textSize="20sp"
+                android:textSize="23sp"
                 android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/sub_labor"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:singleLine="true"
+                android:textColor="@color/w_on_variant"
+                android:textSize="13sp"
+                android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
     <LinearLayout
+        android:id="@+id/tiles_2"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_marginTop="8dp"
@@ -169,7 +194,7 @@
                 android:singleLine="true"
                 android:text="@string/w_owed"
                 android:textColor="@color/w_on_variant"
-                android:textSize="12sp" />
+                android:textSize="14sp" />
 
             <TextView
                 android:id="@+id/val_owed"
@@ -179,8 +204,18 @@
                 android:singleLine="true"
                 android:text="–"
                 android:textColor="@color/w_on_surface"
-                android:textSize="20sp"
+                android:textSize="23sp"
                 android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/sub_owed"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:singleLine="true"
+                android:textColor="@color/w_on_variant"
+                android:textSize="13sp"
+                android:visibility="gone" />
         </LinearLayout>
 
         <LinearLayout
@@ -203,7 +238,7 @@
                 android:singleLine="true"
                 android:text="@string/w_done"
                 android:textColor="@color/w_on_variant"
-                android:textSize="12sp" />
+                android:textSize="14sp" />
 
             <TextView
                 android:id="@+id/val_done"
@@ -213,9 +248,26 @@
                 android:singleLine="true"
                 android:text="–"
                 android:textColor="@color/w_on_surface"
-                android:textSize="20sp"
+                android:textSize="23sp"
                 android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/sub_done"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:singleLine="true"
+                android:textColor="@color/w_on_variant"
+                android:textSize="13sp"
+                android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
+
+    <!-- Cơ cấu chi phí (widget_stats_row): thêm khi widget đủ cao. -->
+    <LinearLayout
+        android:id="@+id/parts"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical" />
 </LinearLayout>
 </FrameLayout>

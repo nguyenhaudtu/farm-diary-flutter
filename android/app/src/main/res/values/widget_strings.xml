@@ -5,7 +5,7 @@
     <string name="w_quick_name">Thêm nhanh</string>
     <string name="w_quick_desc">Nút thêm ca, thêm phân thuốc, thêm vật tư</string>
     <string name="w_today_name">Hôm nay</string>
-    <string name="w_today_desc">Thời tiết và các ca làm trong ngày</string>
+    <string name="w_today_desc">Thời tiết, tiết khí và các ca làm trong ngày</string>
     <string name="w_this_month">Tháng này</string>
     <string name="w_cost">Chi phí</string>
     <string name="w_labor">Tiền công</string>

@@ -6,7 +6,7 @@
     android:minHeight="110dp"
     android:minResizeWidth="180dp"
     android:minResizeHeight="40dp"
-    android:maxResizeHeight="400dp"
+    android:maxResizeHeight="700dp"
     android:previewLayout="@layout/widget_stats"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="4"

@@ -24,6 +24,14 @@ enum ShiftStatus {
   bool get isPending =>
       this == ShiftStatus.planned || this == ShiftStatus.inProgress;
 
+  /// Trạng thái kế tiếp khi bấm nhãn trên ô ca: Chưa làm → Đang làm → Đã làm
+  /// → Chưa làm. Kết thúc sớm coi như đã làm.
+  ShiftStatus get next => switch (this) {
+        ShiftStatus.planned => ShiftStatus.inProgress,
+        ShiftStatus.inProgress => ShiftStatus.done,
+        ShiftStatus.done || ShiftStatus.endedEarly => ShiftStatus.planned,
+      };
+
   /// Thứ tự hiển thị trong ngày: Đang làm → Chưa làm → Đã làm → Kết thúc sớm.
   int get sortOrder => switch (this) {
         ShiftStatus.inProgress => 0,

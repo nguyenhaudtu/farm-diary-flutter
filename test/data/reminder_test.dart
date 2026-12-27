@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:farm_diary/data/local/app_database.dart';
@@ -10,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 class FakePort implements NotificationPort {
   DateTime? at;
   String? body;
+  String? reminderLink;
   bool cancelled = false;
   final shown = <String>[];
 
@@ -18,9 +21,11 @@ class FakePort implements NotificationPort {
   @override
   Future<bool> requestPermission() async => true;
   @override
-  Future<void> scheduleReminder(DateTime at, String title, String body) async {
+  Future<void> scheduleReminder(DateTime at, String title, String body,
+      {String? link}) async {
     this.at = at;
     this.body = body;
+    reminderLink = link;
     cancelled = false;
   }
 
@@ -31,16 +36,27 @@ class FakePort implements NotificationPort {
   }
 
   final once = <int, DateTime>{};
+  final links = <int, String>{};
   @override
-  Future<void> scheduleOnce(int id, DateTime at, String title, String body) async {
+  Future<void> scheduleOnce(int id, DateTime at, String title, String body,
+      {String? link}) async {
     once[id] = at;
+    if (link != null) links[id] = link;
   }
   @override
   Future<void> cancelOnce(int id) async {
     once.remove(id);
   }
   @override
-  Future<void> showNow(String title, String body) async => shown.add(body);
+  Future<void> showNow(String title, String body, {String? link}) async =>
+      shown.add(body);
+
+  final tapped = StreamController<String>.broadcast();
+  String? launchedBy;
+  @override
+  Stream<String> get taps => tapped.stream;
+  @override
+  Future<String?> launchLink() async => launchedBy;
 }
 
 void main() {

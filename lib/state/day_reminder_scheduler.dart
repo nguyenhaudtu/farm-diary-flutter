@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/system/notification_port.dart';
 import '../domain/models/shift.dart';
+import '../domain/services/app_link.dart';
 import '../domain/services/day.dart';
 import '../domain/services/day_reminder.dart';
 import 'data_providers.dart';
@@ -90,6 +91,7 @@ class DayReminderScheduler with WidgetsBindingObserver {
         DateTime(d.year, d.month, d.day, 7),
         'Nhắc ca làm'.tr,
         'Hôm nay cần làm: {0}'.trf([e.value.name]),
+        link: AppLink.shift(e.value.id),
       );
     }
     await prefs.setString(_kShiftIds, want.keys.join(','));
@@ -119,6 +121,7 @@ class DayReminderScheduler with WidgetsBindingObserver {
         at,
         'Nhật ký nông nghiệp'.tr,
         DayReminder.notificationBody(atPending),
+        link: AppLink.remind,
       );
     } on Object catch (e) {
       debugPrint('DayReminderScheduler: $e');

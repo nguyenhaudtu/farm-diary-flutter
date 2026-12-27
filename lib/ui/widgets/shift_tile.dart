@@ -22,6 +22,9 @@ import '../widgets/app_popups.dart';
 /// - vuốt phải → **Xong** (ca Chưa làm/Đang làm) hoặc **Chưa làm** (ca đã
 ///   xong). Ca ở tương lai luôn Chưa làm nên chỉ vuốt trái được.
 /// Ô bật lại chỗ cũ, thao tác báo bằng thông báo ngắn.
+///
+/// Bấm nhãn trạng thái: Chưa làm → Đang làm → Đã làm → Chưa làm, không cần mở
+/// chi tiết. Ca quá hạn: bấm nhãn để dời sang hôm nay.
 class ShiftTile extends ConsumerWidget {
   const ShiftTile({
     super.key,
@@ -64,8 +67,9 @@ class ShiftTile extends ConsumerWidget {
           borderRadius: radius,
           onTap: () => showShiftActions(context, ref, shift),
           child: Padding(
-            padding:
-                EdgeInsets.fromLTRB(12, compact ? 5 : 10, 12, compact ? 5 : 10),
+            // Lề phải nằm trong vùng bấm của nhãn trạng thái.
+            padding: EdgeInsets.only(
+                left: 12, top: compact ? 5 : 10, bottom: compact ? 5 : 10),
             child: Row(
               children: [
                 Container(
@@ -116,26 +120,39 @@ class ShiftTile extends ConsumerWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
                 if (overdue > 0)
                   // Ca lỡ không còn tự dời: nhãn Quá hạn, chạm để dời sang hôm nay.
-                  Tooltip(
-                    message: 'Chạm để dời sang hôm nay'.tr,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(20),
-                      onTap: () => _runSwipe(
+                  _StatusButton(
+                    hint: 'Chạm để dời sang hôm nay'.tr,
+                    label: 'Quá hạn {0} ngày'.trf([overdue]),
+                    color: theme.colorScheme.error,
+                    onTap: () {
+                      if (!_StatusTaps.allow(shift.id, moveDay: true)) return;
+                      _runSwipe(
                           ScaffoldMessenger.of(context),
                           () => ref
                               .read(shiftRepositoryProvider)
                               .moveToToday(shift.id),
-                          'Đã dời sang hôm nay'.tr),
-                      child: StatusChip(
-                          label: 'Quá hạn {0} ngày'.trf([overdue]),
-                          color: theme.colorScheme.error),
-                    ),
+                          'Đã dời sang hôm nay'.tr);
+                    },
                   )
                 else
-                  StatusChip(label: shift.status.label, color: statusColor),
+                  _StatusButton(
+                    hint: 'Chạm để đổi trạng thái'.tr,
+                    label: shift.status.label,
+                    color: statusColor,
+                    onTap: () {
+                      if (!_StatusTaps.allow(shift.id)) return;
+                      HapticFeedback.selectionClick();
+                      final next = shift.status.next;
+                      _runSwipe(
+                          ScaffoldMessenger.of(context),
+                          () => ref
+                              .read(shiftRepositoryProvider)
+                              .setStatus(shift.id, next),
+                          '${shift.name}: ${next.label}');
+                    },
+                  ),
               ],
             ),
           ),
@@ -236,10 +253,58 @@ Future<void> _runSwipe(
     await action();
     toast(done);
   } on ShiftRuleException catch (e) {
-    toast(e.message);
+    toast(e.message.tr);
   } on InsufficientStockException catch (e) {
     toast(e.toString());
   }
+}
+
+/// Đổi trạng thái xong ô có thể nhảy chỗ (xếp theo trạng thái, rời Ca dự kiến)
+/// và ca khác trượt vào dưới ngón tay: trong 1 giây sau đó chỉ nhận bấm tiếp
+/// trên chính ca vừa đổi, và không nhận lệnh dời ngày.
+abstract final class _StatusTaps {
+  static String? _id;
+  static DateTime _at = DateTime(0);
+
+  static bool allow(String id, {bool moveDay = false}) {
+    final now = DateTime.now();
+    final recent = now.difference(_at).abs() < const Duration(seconds: 1);
+    if (recent && (moveDay || id != _id)) return false;
+    _id = id;
+    _at = now;
+    return true;
+  }
+}
+
+/// Nhãn trạng thái bấm được; vùng chạm rộng hơn nhãn để không bấm nhầm vào ô.
+class _StatusButton extends StatelessWidget {
+  const _StatusButton({
+    required this.hint,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  final String hint;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: hint,
+        child: Semantics(
+          button: true,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 9, 12, 9),
+              child: StatusChip(label: label, color: color),
+            ),
+          ),
+        ),
+      );
 }
 
 class _SwipeBg extends StatelessWidget {

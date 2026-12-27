@@ -15,6 +15,7 @@
   - Bật/tắt ẩn thanh khi cuộn, vuốt chuyển trang, vuốt ô ca.
   - **Ẩn tên trang & thanh công cụ khi cuộn** (điện thoại, `ui.hideHeader`, mặc định bật — 2.16.0): cuộn xuống thu luôn dòng tên trang + các nút công cụ trên cùng (`BarCollapse` cùng nhịp với thanh tab), cuộn lên / về đầu trang thì hiện lại.
 - **Nhắc ca làm hằng ngày:** Bật/tắt + chọn giờ nhắc (mặc định `22:00`), nút *"Xem ca hôm nay"* và *"Gửi thử thông báo"*.
+- **Bấm thông báo mở đúng trang (2.32.0):** thông báo mang đường dẫn `AppLink` (payload). Nhắc hằng ngày và thông báo thử mở bảng *Cập nhật ca hôm nay*; nhắc từng ca, nhắc lại mở chi tiết ca đó. Chạy cả khi app đang tắt (`NotificationPort.launchLink`) và đang mở (`taps`); `HomeWidgetHost` xử lý chung với lệnh từ widget.
 - **Kênh nhắc từng ca (Chưa làm / Đang làm):** `Thông báo app / Google Calendar / Cả hai` (khóa `settings.remindChannel`, đồng bộ lên Sheet). Thông báo app: 7h sáng ngày của ca, tự hủy khi ca xong / xóa / đổi ngày. Google Calendar: Apps Script (`syncReminderEvent_`) tạo sự kiện 6:30 cho nhắc `ke_hoach`; kênh `app` thì không tạo và xóa sự kiện cũ. Đổi kênh gọi action `resyncCalendar`.
 
 ### Tab 2: Kết nối

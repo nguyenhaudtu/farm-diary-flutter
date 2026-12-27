@@ -12,6 +12,7 @@ import '../../../core/theme/glass_style.dart';
 import '../../widgets/app_backdrop.dart';
 import '../../widgets/glass.dart';
 import '../../../domain/models/farm_enums.dart';
+import '../../../domain/services/app_link.dart';
 import '../../../domain/services/day_reminder.dart';
 import '../../../domain/services/work_type_config.dart';
 import '../../../state/work_type_config.dart';
@@ -511,7 +512,8 @@ class DayRemindSection extends ConsumerWidget {
               'Chưa được cấp quyền thông báo. Bật trong Cài đặt hệ thống của máy.'.tr);
           return;
         }
-        await port.showNow('Nhật ký nông nghiệp'.tr, 'Thông báo thử: nhắc ca làm hằng ngày hoạt động.'.tr);
+        await port.showNow('Nhật ký nông nghiệp'.tr, 'Thông báo thử: nhắc ca làm hằng ngày hoạt động.'.tr,
+            link: AppLink.remind);
         showToast(messenger, 'Đã gửi thông báo thử.'.tr);
       } on Object catch (e) {
         showToast(messenger, 'Không gửi được thông báo: {0}'.trf([e]));

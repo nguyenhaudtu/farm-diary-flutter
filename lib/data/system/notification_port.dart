@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
@@ -12,18 +14,27 @@ abstract class NotificationPort {
   Future<bool> requestPermission();
 
   /// Hẹn một thông báo duy nhất vào [at] (thay thế lần hẹn trước).
-  Future<void> scheduleReminder(DateTime at, String title, String body);
+  /// [link] (`AppLink`): trang mở ra khi bấm vào thông báo.
+  Future<void> scheduleReminder(DateTime at, String title, String body,
+      {String? link});
 
   Future<void> cancelReminder();
 
   /// Hẹn một thông báo riêng (mã [id]) vào [at]: dùng cho "Nhắc lại ca".
-  Future<void> scheduleOnce(int id, DateTime at, String title, String body);
+  Future<void> scheduleOnce(int id, DateTime at, String title, String body,
+      {String? link});
 
   /// Hủy thông báo riêng mã [id] (đã hẹn bằng [scheduleOnce]).
   Future<void> cancelOnce(int id);
 
   /// Hiện ngay (nút "Gửi thử thông báo").
-  Future<void> showNow(String title, String body);
+  Future<void> showNow(String title, String body, {String? link});
+
+  /// Đường dẫn của thông báo được bấm khi app đang chạy.
+  Stream<String> get taps;
+
+  /// Đường dẫn của thông báo đã mở app (app đang tắt); `null` nếu mở cách khác.
+  Future<String?> launchLink();
 }
 
 /// Mã thông báo ổn định theo id ca (không phụ thuộc lần chạy).
@@ -42,6 +53,7 @@ class LocalNotificationPort implements NotificationPort {
 
   final FlutterLocalNotificationsPlugin _plugin;
   bool _ready = false;
+  final _taps = StreamController<String>.broadcast();
 
   static const reminderId = 2200;
   static const channelId = 'day_reminder';
@@ -69,6 +81,10 @@ class LocalNotificationPort implements NotificationPort {
       settings: const InitializationSettings(
         android: AndroidInitializationSettings('@mipmap/ic_launcher'),
       ),
+      onDidReceiveNotificationResponse: (r) {
+        final link = r.payload;
+        if (link != null && link.isNotEmpty) _taps.add(link);
+      },
     );
     return _ready = true;
   }
@@ -82,7 +98,20 @@ class LocalNotificationPort implements NotificationPort {
   }
 
   @override
-  Future<void> scheduleReminder(DateTime at, String title, String body) async {
+  Stream<String> get taps => _taps.stream;
+
+  @override
+  Future<String?> launchLink() async {
+    if (!await init()) return null;
+    final d = await _plugin.getNotificationAppLaunchDetails();
+    return d != null && d.didNotificationLaunchApp
+        ? d.notificationResponse?.payload
+        : null;
+  }
+
+  @override
+  Future<void> scheduleReminder(DateTime at, String title, String body,
+      {String? link}) async {
     if (!await init()) return;
     await _plugin.zonedSchedule(
       id: reminderId,
@@ -92,12 +121,14 @@ class LocalNotificationPort implements NotificationPort {
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       title: title,
       body: body,
+      payload: link,
     );
   }
 
   @override
   Future<void> scheduleOnce(
-      int id, DateTime at, String title, String body) async {
+      int id, DateTime at, String title, String body,
+      {String? link}) async {
     if (!await init()) return;
     await _plugin.zonedSchedule(
       id: id,
@@ -106,6 +137,7 @@ class LocalNotificationPort implements NotificationPort {
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       title: title,
       body: body,
+      payload: link,
     );
   }
 
@@ -122,13 +154,14 @@ class LocalNotificationPort implements NotificationPort {
   }
 
   @override
-  Future<void> showNow(String title, String body) async {
+  Future<void> showNow(String title, String body, {String? link}) async {
     if (!await init()) return;
     await _plugin.show(
       id: reminderId + 1,
       title: title,
       body: body,
       notificationDetails: _details,
+      payload: link,
     );
   }
 }
