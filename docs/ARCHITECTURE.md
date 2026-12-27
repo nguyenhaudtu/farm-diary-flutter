@@ -163,7 +163,7 @@ lib/
 - **Tiền**: một hàng Tuần / Tháng / Vụ 3 nút bằng nhau (bấm lại nút đang chọn → chọn ngày đầu / vụ; không còn ◀ ▶, Tùy chỉnh, khung `RangeSetupDetail`); Thống kê dùng chung `PeriodBar` ở cả 3 tab, Nhật ký › Ca làm dùng `PeriodBar(shifts: true)` (Tổng kết mùa gộp vào Tổng kết khi kỳ Vụ); **Xuất CSV** nằm trong menu giữ nút + (chỉ ở Thống kê › Tổng chi).
 
 ## Bản 2.3.x – 2.4.0 (build 6–14)
-- **Thanh nổi & cuộn** (`app_shell.dart`, `auto_hide_bar.dart`): `_onScroll` ẩn thanh khi cuộn xuống (> 8 px, kể cả trang ngắn), hiện lại khi cuộn ngược ≥ 70 px hoặc về đỉnh; kéo quá cuối trang không làm gì. Đệm đáy chỉ đổi MỘT lần khi thanh ẩn/hiện (ẩn → sát đáy, chừa 12 px; không đổi theo từng khung hình để khỏi giật). `BarCollapse` bỏ cắt khi hiện đủ để không cắt quầng sáng.
+- **Thanh nổi & cuộn** (`app_shell.dart`, `auto_hide_bar.dart`): `_onScroll` ẩn thanh khi cuộn xuống (> 8 px, kể cả trang ngắn), hiện lại khi cuộn ngược ≥ 70 px hoặc về đỉnh; kéo quá cuối trang thì ẩn luôn. Đệm đáy chỉ đổi MỘT lần khi thanh ẩn/hiện (ẩn → sát đáy, chừa 12 px; không đổi theo từng khung hình để khỏi giật). `BarCollapse` bỏ cắt khi hiện đủ để không cắt quầng sáng.
 - **Nút lên đầu trang** (`ui.scrollTop`, Cài đặt › Cử chỉ): hiện ở cuối trang đủ dài. Điện thoại: sát đáy, chỉ khi thanh chức năng đã ẩn (Hôm nay luôn hiện). Màn rộng: góc dưới vùng nội dung. `scrollTopShownProvider` cho nút tìm kiếm Kho nằm cao hơn.
 - **NavPillSurface** (`glass.dart`): viên kính dùng chung (viền, quầng sáng, blur) cho thanh điều hướng, thanh tìm kiếm và nút Home của Cài đặt.
 - **Hôm nay**: `DashTileDef.trim` rút ngắn ô lời chào, thẻ canh giữa.

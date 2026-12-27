@@ -1289,6 +1289,126 @@ void main() {
         await teardown(tester);
       });
 
+      testWidgets('Bấm lại nút điều hướng: ẩn thanh công cụ + thanh chức năng, bấm nữa thì hiện',
+          (tester) async {
+        await sized(tester, phone);
+        await pumpApp(tester, initialPrefs: {'ui.view.tab': 1});
+        await seed(tester);
+        Finder nav(String t) => find.descendant(
+            of: find.byType(PillNavBar), matching: find.bySemanticsLabel(t));
+        final week = find.text('Tuần').hitTestable();
+        final gear = find.byIcon(Icons.settings_outlined).hitTestable();
+        expect(week, findsWidgets);
+        expect(gear, findsOneWidget);
+
+        await tester.tap(nav('Nhật ký'));
+        await settle(tester);
+        expect(week, findsNothing);
+        expect(gear, findsNothing);
+        expect(find.byType(PillNavBar).hitTestable(), findsOneWidget);
+        expect(tabIndex(tester), 1);
+
+        // Cuộn lên / xuống không làm hiện lại, bấm nút mới hiện.
+        final list = find
+            .descendant(
+                of: find.byType(DiaryPage), matching: find.byType(Scrollable))
+            .first;
+        await tester.drag(list, const Offset(0, -200));
+        await settle(tester);
+        await tester.drag(list, const Offset(0, 300));
+        await settle(tester);
+        expect(week, findsNothing);
+        await tester.tap(nav('Nhật ký'));
+        await settle(tester);
+        expect(week, findsWidgets);
+        expect(gear, findsOneWidget);
+
+        // Ẩn rồi sang trang khác: thanh hiện lại.
+        await tester.tap(nav('Nhật ký'));
+        await settle(tester);
+        await tester.tap(nav('Kho'));
+        await settle(tester);
+        expect(tabIndex(tester), 2);
+        expect(gear, findsOneWidget);
+        await teardown(tester);
+      });
+
+      testWidgets('Bấm lại nút điều hướng ở màn lớn và điện thoại xoay ngang',
+          (tester) async {
+        for (final size in const [
+          Size(1280, 800),
+          Size(1920, 1080),
+          Size(800, 1280),
+          Size(915, 412),
+        ]) {
+          await sized(tester, size);
+          await pumpApp(tester, initialPrefs: {'ui.view.tab': 1});
+          await seed(tester);
+          final c = container(tester);
+          final nav = c.read(navControllerProvider);
+          final width = tester.getSize(find.byType(DiaryPage)).width;
+          nav.tapIndex(1);
+          await settle(tester);
+          expect(c.read(barsTapHiddenProvider).value, isTrue);
+          expect(tester.getSize(find.byType(DiaryPage)).width,
+              greaterThanOrEqualTo(width));
+          expect(tester.takeException(), isNull);
+          nav.tapIndex(1);
+          await settle(tester);
+          expect(c.read(barsTapHiddenProvider).value, isFalse);
+          expect(tester.getSize(find.byType(DiaryPage)).width, width);
+          await teardown(tester);
+        }
+      });
+
+      testWidgets('Trang ngắn: ẩn thanh khi đang kéo thì trang không nhảy ngược',
+          (tester) async {
+        for (final (tab, h, hideNav) in [
+          (0, 1100.0, false),
+          (0, 1100.0, true),
+          (1, 1400.0, false),
+          (1, 1400.0, true),
+        ]) {
+          await sized(tester, Size(412, h));
+          await pumpApp(tester, initialPrefs: {
+            'ui.view.tab': tab,
+            'ui.hideNav': hideNav,
+          });
+          if (tab == 1) await seed(tester);
+          final visible = container(tester).read(barsVisibleProvider);
+          final list = find
+              .descendant(
+                  of: find.byType(tab == 0 ? OverviewPage : DiaryPage),
+                  matching: find.byWidgetPredicate((w) =>
+                      w is Scrollable && w.axisDirection == AxisDirection.down))
+              .first;
+          final pos = tester.state<ScrollableState>(list).position;
+          final g = await tester.startGesture(tester.getCenter(list));
+          var last = 0.0;
+          for (var i = 0; i < 40; i++) {
+            await g.moveBy(const Offset(0, -4));
+            await tester.pump(const Duration(milliseconds: 16));
+            // Ngón tay đang đẩy lên: vị trí chỉ tăng hoặc đứng yên.
+            expect(pos.pixels, greaterThanOrEqualTo(last - 0.01));
+            last = pos.pixels;
+          }
+          expect(visible.value, isFalse);
+          await g.up();
+          // Nhấc tay: trượt êm về đúng mức, thanh không bật lại.
+          for (var i = 0; i < 90; i++) {
+            await tester.pump(const Duration(milliseconds: 16));
+            expect((last - pos.pixels).abs(), lessThan(40));
+            last = pos.pixels;
+            expect(visible.value, isFalse);
+          }
+          expect(pos.pixels, lessThanOrEqualTo(pos.maxScrollExtent + 0.5));
+          await tester.drag(list, const Offset(0, 200));
+          await settle(tester);
+          expect(visible.value, isTrue);
+          await teardown(tester);
+        }
+      });
+
       testWidgets('trượt ngón tay trên thanh điều hướng: trang chuyển theo cùng lúc',
           (tester) async {
         await sized(tester, phone);

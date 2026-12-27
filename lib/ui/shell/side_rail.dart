@@ -7,9 +7,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/layout/breakpoints.dart';
 import '../../state/navigation/app_tab.dart';
+import '../../state/navigation/bars_visibility.dart';
 import '../../state/navigation/nav_controller.dart';
 import '../../state/layout/overview_layout.dart';
 import '../../state/settings/app_settings.dart';
+import '../widgets/auto_hide_bar.dart' show TapHide;
 import '../widgets/glass.dart';
 import '../widgets/function_strip.dart';
 import '../widgets/sync_dot.dart';
@@ -199,9 +201,11 @@ class _PageStrip extends ConsumerWidget {
         valueListenable: strips[AppTab.values[i]]!,
         builder: (context, v, _) => v == null
             ? const SizedBox.shrink()
-            : Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: v.strip,
+            : TapHide(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: v.strip,
+                ),
               ),
       ),
     );
@@ -247,6 +251,7 @@ class _RailBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strips = ref.watch(railStripsProvider);
+    final tapHide = ref.watch(barsTapHiddenProvider);
     final tools = ref.watch(orderedToolsProvider);
     final roomy = height >= 860;
     final swapH = roomy ? 40.0 : 32.0;
@@ -258,9 +263,11 @@ class _RailBody extends ConsumerWidget {
       valueListenable: nav.currentIndex,
       builder: (context, i, _) => ValueListenableBuilder<StripPlacement?>(
         valueListenable: strips[AppTab.values[i]]!,
-        builder: (context, v, _) {
+        builder: (context, v, _) => ValueListenableBuilder<bool>(
+        valueListenable: tapHide,
+        builder: (context, tapHidden, _) {
           final strip = v?.strip;
-          final items = strip is FunctionStrip
+          final items = strip is FunctionStrip && !tapHidden
               ? strip.railItems
               : const <StripAction>[];
           double toolsH(double tool) =>
@@ -373,6 +380,7 @@ class _RailBody extends ConsumerWidget {
             ),
           );
         },
+        ),
       ),
     );
   }
@@ -744,7 +752,7 @@ class _TabList extends StatelessWidget {
                       selected: (p - i).abs() < 0.5,
                       onTap: () {
                         HapticFeedback.selectionClick();
-                        nav.goToIndex(i);
+                        nav.tapIndex(i);
                       },
                     ),
                   ),

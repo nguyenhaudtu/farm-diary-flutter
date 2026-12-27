@@ -441,13 +441,17 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
       onRefresh: _pullRefresh,
       displacement: 48,
       notificationPredicate: (n) => n.depth == 0 && !editing,
-      child: SingleChildScrollView(
+      // Không dùng SingleChildScrollView: loại đó tự ép vị trí về cuối trang mới
+      // khi thanh ẩn làm trang co lại (giật dưới ngón tay ở trang ngắn).
+      child: CustomScrollView(
         controller: sc,
         physics: _dragId != null
             ? const NeverScrollableScrollPhysics()
             : const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverPadding(
         padding: EdgeInsets.fromLTRB(16, _gridTop, 16, bottom),
-        child: Center(
+        sliver: SliverToBoxAdapter(child: Center(
           child: SizedBox(
             width: _w,
             height: math.max(ovTotalHeight(rects), editing ? 200 : 0),
@@ -467,7 +471,9 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
               ],
             ),
           ),
-        ),
+        )),
+          ),
+        ],
       ),
     );
   }

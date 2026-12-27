@@ -138,7 +138,7 @@ class PillNavBar extends StatelessWidget {
               selected: (p - i).abs() < 0.5,
               onTap: () {
                 HapticFeedback.selectionClick();
-                nav.goToIndex(i);
+                nav.tapIndex(i);
               },
             ),
           ),

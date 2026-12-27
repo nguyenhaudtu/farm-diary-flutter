@@ -1,3 +1,6 @@
+## 2.32.1 (82)
+- Thanh điều hướng: đang ở trang nào, bấm lại nút của trang đó để ẩn thanh công cụ và thanh chức năng, bấm lần nữa để hiện lại.
+- Cuộn để ẩn thanh: trang ngắn không còn bị giật, nhảy ngược dưới ngón tay; trang cũng nhẹ hơn khi thanh ẩn, hiện.
 ## 2.32.0 (81)
 - Ô ca làm: bấm nhãn trạng thái để chuyển lần lượt Chưa làm, Đang làm, Đã làm và lưu ngay, không cần mở chi tiết.
 - Thông báo: bấm vào mở đúng trang. Nhắc hằng ngày mở bảng Cập nhật ca hôm nay, nhắc từng ca mở chi tiết ca đó.

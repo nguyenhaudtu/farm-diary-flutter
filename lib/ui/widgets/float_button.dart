@@ -92,26 +92,24 @@ class FloatSegments extends StatelessWidget {
     Widget item(int i) {
       final on = i == index;
       final Widget child = ChoicePlate(
-            selected: on,
-            bare: true,
-            round: true,
-            onTap: () => onChanged(i),
-            height: FloatButton.size - 8,
-            constraints: const BoxConstraints(minWidth: 52, maxWidth: 170),
-            padding: EdgeInsets.only(left: 10, right: on && menu ? 4 : 10),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Flexible(
-                  child: Text(labels[i],
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis),
-                ),
-                if (on && menu)
-                  const Icon(Icons.arrow_drop_down_rounded, size: 18),
-              ],
+        selected: on,
+        bare: true,
+        round: true,
+        onTap: () => onChanged(i),
+        height: FloatButton.size - 8,
+        constraints: const BoxConstraints(minWidth: 52, maxWidth: 170),
+        padding: EdgeInsets.only(left: 10, right: on && menu ? 4 : 10),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Flexible(
+              child:
+                  Text(labels[i], maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
+            if (on && menu) const Icon(Icons.arrow_drop_down_rounded, size: 18),
+          ],
+        ),
       );
       return tips == null ? child : Tooltip(message: tips![i], child: child);
     }
@@ -282,66 +280,78 @@ class _FloatAreaState extends ConsumerState<FloatArea> {
     final mq = MediaQuery.of(context);
     final safe = mq.padding.bottom;
     final align = left ? Alignment.bottomLeft : Alignment.bottomRight;
-    final pad = widget.bar == null ? 0 : _h + (wide ? 24 : 12);
-    return Stack(children: [
-      Positioned.fill(
-        child: MediaQuery(
-          data: mq.copyWith(padding: mq.padding.copyWith(bottom: safe + pad)),
-          child: wide
-              ? NotificationListener<ScrollNotification>(
-                  onNotification: _onScroll, child: widget.child)
-              : widget.child,
-        ),
-      ),
-      if (bar != null)
-        // Điện thoại: nút "lên đầu trang" hiện thì hàng nút nằm cao hơn nó.
-        ValueListenableBuilder<bool>(
-          valueListenable: ref.read(scrollTopShownProvider),
-          builder: (context, topShown, child) => AnimatedPositioned(
-            duration: barSlideDuration,
-            curve: Curves.easeOutCubic,
-            left: 16,
-            right: 16,
-            bottom: safe + (topShown && !wide ? 52 : 16),
-            child: child!,
-          ),
-          child: ValueListenableBuilder<bool>(
-            valueListenable: _hidden,
-            builder: (context, hidden, child) => IgnorePointer(
-              ignoring: hidden,
-              child: AnimatedSlide(
-                offset: Offset(0, hidden ? 0.6 : 0),
-                duration: barSlideDuration,
-                curve: Curves.easeOutCubic,
-                child: AnimatedOpacity(
-                  opacity: hidden ? 0 : 1,
-                  duration: barSlideDuration,
-                  child: child,
-                ),
+    // Màn rộng: hàng nút là thanh chức năng của trang, bấm lại nút điều hướng
+    // thì ẩn theo.
+    final tapHide = ref.watch(barsTapHiddenProvider);
+    return ValueListenableBuilder<bool>(
+        valueListenable: tapHide,
+        builder: (context, tapped, _) {
+          final off = wide && tapped;
+          final pad = widget.bar == null || off ? 0 : _h + (wide ? 24 : 12);
+          return Stack(children: [
+            Positioned.fill(
+              child: MediaQuery(
+                data: mq.copyWith(
+                    padding: mq.padding.copyWith(bottom: safe + pad)),
+                child: wide
+                    ? NotificationListener<ScrollNotification>(
+                        onNotification: _onScroll, child: widget.child)
+                    : widget.child,
               ),
             ),
-            child: Align(
-              alignment: align,
-              heightFactor: 1,
-              child: NotificationListener<SizeChangedLayoutNotification>(
-                onNotification: (_) {
-                  _measure();
-                  return true;
-                },
-                child: SizeChangedLayoutNotifier(
-                  key: _barKey,
-                  child: AnimatedSwitcher(
-                    duration: barSlideDuration,
-                    layoutBuilder: (cur, old) => Stack(
-                        alignment: align,
-                        children: [...old, if (cur != null) cur]),
-                    child: bar,
+            if (bar != null)
+              // Điện thoại: nút "lên đầu trang" hiện thì hàng nút nằm cao hơn nó.
+              ValueListenableBuilder<bool>(
+                valueListenable: ref.read(scrollTopShownProvider),
+                builder: (context, topShown, child) => AnimatedPositioned(
+                  duration: barSlideDuration,
+                  curve: Curves.easeOutCubic,
+                  left: 16,
+                  right: 16,
+                  bottom: safe + (topShown && !wide ? 52 : 16),
+                  child: child!,
+                ),
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: _hidden,
+                  builder: (context, scrolled, child) {
+                    final hidden = scrolled || off;
+                    return IgnorePointer(
+                      ignoring: hidden,
+                      child: AnimatedSlide(
+                        offset: Offset(0, hidden ? 0.6 : 0),
+                        duration: barSlideDuration,
+                        curve: Curves.easeOutCubic,
+                        child: AnimatedOpacity(
+                          opacity: hidden ? 0 : 1,
+                          duration: barSlideDuration,
+                          child: child,
+                        ),
+                      ),
+                    );
+                  },
+                  child: Align(
+                    alignment: align,
+                    heightFactor: 1,
+                    child: NotificationListener<SizeChangedLayoutNotification>(
+                      onNotification: (_) {
+                        _measure();
+                        return true;
+                      },
+                      child: SizeChangedLayoutNotifier(
+                        key: _barKey,
+                        child: AnimatedSwitcher(
+                          duration: barSlideDuration,
+                          layoutBuilder: (cur, old) => Stack(
+                              alignment: align,
+                              children: [...old, if (cur != null) cur]),
+                          child: bar,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ),
-        ),
-    ]);
+          ]);
+        });
   }
 }

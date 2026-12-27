@@ -56,6 +56,21 @@ class NavController {
   /// Bấm liên tục: animation mới ghi đè animation đang chạy.
   void goTo(AppTab tab) => goToIndex(tab.index);
 
+  /// Bấm lại nút của trang đang xem (vỏ ứng dụng gắn: ẩn / hiện các thanh).
+  VoidCallback? onReselect;
+
+  /// Bấm một nút trên thanh điều hướng: sang trang đó; đang đứng yên ở đúng
+  /// trang đó thì là bấm lại.
+  void tapIndex(int index) {
+    if (index == currentIndex.value &&
+        dragPage.value == null &&
+        (page - index).abs() < 0.01) {
+      onReselect?.call();
+    } else {
+      goToIndex(index);
+    }
+  }
+
   /// Tab xa: nhanh hơn một chút (vẫn thấy trang lướt qua).
   Duration _durationFor(double distance) => distance <= 1.0
       ? slideDuration

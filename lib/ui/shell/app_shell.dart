@@ -56,7 +56,8 @@ class _AppShellState extends ConsumerState<AppShell> {
     });
     // Chuyển tab → thoát chế độ chỉnh bố cục của trang cũ, hiện lại thanh.
     _nav = ref.read(navControllerProvider)
-      ..currentIndex.addListener(_onTabChanged);
+      ..currentIndex.addListener(_onTabChanged)
+      ..onReselect = _onReselect;
   }
 
   late final NavController _nav;
@@ -65,7 +66,22 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   /// Thanh lọc đang hiện (thu gọn khi cuộn xuống); các thanh lọc trong trang nghe.
   late final ValueNotifier<bool> _barsVisible = ref.read(barsVisibleProvider);
-  late final ValueNotifier<double?> _drag = ref.read(barsDragProvider);
+  late final ValueNotifier<bool> _tapHidden = ref.read(barsTapHiddenProvider);
+
+  /// Bấm lại nút điều hướng của trang đang xem: các thanh đang ẩn (do bấm hay do
+  /// cuộn) thì hiện lại, đang hiện thì ẩn.
+  void _onReselect() {
+    // Đang chỉnh Tổng quan: nút Xong nằm trên thanh công cụ.
+    if (ref.read(layoutEditingProvider) != null) return;
+    if (_tapHidden.value || !_barsVisible.value) {
+      _tapHidden.value = false;
+      _showBars();
+    } else {
+      _hiddenAt = DateTime.now();
+      _tapHidden.value = true;
+    }
+    _syncTopShown();
+  }
 
   /// Đã cuộn tới cuối trang (hiện nút lên đầu trang) + vị trí cuộn đang xem.
   final ValueNotifier<bool> _atEnd = ValueNotifier(false);
@@ -86,6 +102,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       ref.read(layoutEditingProvider.notifier).stop();
     }
     _barsVisible.value = true;
+    _tapHidden.value = false;
     _atEnd.value = false;
     // Khung chi tiết mỗi trang được nhớ: quay lại vẫn còn mở.
     _syncTopShown();
@@ -99,6 +116,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   void dispose() {
     _nav.currentIndex.removeListener(_onTabChanged);
+    _nav.onReselect = null;
     _navSync?.cancel();
     super.dispose();
   }
@@ -114,7 +132,7 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   /// Nút lên đầu trang chỉ hiện khi không có thanh chức năng đè phía dưới.
   bool _atEndFor(bool barsVisible, AppTab tab) =>
-      _wide || !barsVisible || tab == AppTab.today;
+      _wide || !barsVisible || _tapHidden.value || tab == AppTab.today;
 
   /// Màn rộng: không có thanh nổi để ẩn / hiện.
   bool _wide = false;
@@ -146,6 +164,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   /// Cuộn xuống → ẩn thanh; cuộn lên, về đỉnh hoặc kéo nhẹ ở đỉnh → hiện.
   bool _onScroll(ScrollNotification n) {
     if (n.metrics.axis != Axis.vertical) return false;
+    if (n is ScrollStartNotification) _returning = false;
     final m = n.metrics;
     // Nút "lên đầu trang": hiện khi đã cuộn tới cuối một trang đủ dài.
     final end = m.extentAfter < 48 && m.maxScrollExtent - m.minScrollExtent > 300;
@@ -174,11 +193,17 @@ class _AppShellState extends ConsumerState<AppShell> {
       return false;
     }
     if (n is! ScrollUpdateNotification) return false;
+    // Trang tự trượt về sau khi co lại (hoặc iOS nảy lại ở cuối trang): không
+    // phải kéo lên, bỏ qua cho tới khi về hẳn.
+    if (user) {
+      _returning = false;
+    } else if (m.pixels > m.maxScrollExtent) {
+      _returning = true;
+    }
+    if (_returning) return false;
     // Vừa ẩn thanh: đệm đáy bớt đi nên trang co lại, vị trí tự lùi về —
     // không coi là kéo lên (trước đây làm thanh hiện lại ngay, ẩn mãi không được).
     if (!user && _justHid) return false;
-    // iOS: nảy lại sau khi kéo quá cuối trang, không phải kéo lên.
-    if (!user && m.pixels > m.maxScrollExtent) return false;
     if (m.pixels <= m.minScrollExtent) {
       _showBars();
       return false;
@@ -210,6 +235,9 @@ class _AppShellState extends ConsumerState<AppShell> {
   DateTime _hiddenAt = DateTime(2000);
   bool get _justHid =>
       DateTime.now().difference(_hiddenAt) < const Duration(milliseconds: 700);
+
+  /// Trang đang tự trượt về cuối mới sau khi co lại.
+  bool _returning = false;
 
   void _hideBars() {
     if (_barsVisible.value) {
@@ -263,8 +291,9 @@ class _AppShellState extends ConsumerState<AppShell> {
       key: _pagesKey,
       child: ScrollConfiguration(
         behavior: baseScroll.copyWith(
-          physics: AlwaysScrollableScrollPhysics(
-              parent: baseScroll.getScrollPhysics(context)),
+          physics: _KeepOffsetPhysics(() => !_barsVisible.value || _tapHidden.value,
+              parent: AlwaysScrollableScrollPhysics(
+                  parent: baseScroll.getScrollPhysics(context))),
         ),
         child: _ShellPageView(nav: nav),
       ),
@@ -301,9 +330,15 @@ class _AppShellState extends ConsumerState<AppShell> {
       if (dual) {
         // Điện thoại xoay ngang: công cụ một bên, điều hướng bên kia.
         row = Row(children: [
-          railOf(navLeft ? RailMode.nav : RailMode.tools, NavSide.left),
+          if (navLeft)
+            railOf(RailMode.nav, NavSide.left)
+          else
+            TapHide(child: railOf(RailMode.tools, NavSide.left)),
           content,
-          railOf(navLeft ? RailMode.tools : RailMode.nav, NavSide.right),
+          if (navLeft)
+            TapHide(child: railOf(RailMode.tools, NavSide.right))
+          else
+            railOf(RailMode.nav, NavSide.right),
         ]);
       } else {
         final r = railOf(RailMode.full, navLeft ? NavSide.left : NavSide.right);
@@ -322,15 +357,13 @@ class _AppShellState extends ConsumerState<AppShell> {
           MediaQuery.removePadding(
             context: context,
             removeTop: true,
-            child: hideHeader
-                // Cuộn xuống ẩn luôn tên trang + thanh công cụ (Cài đặt › Điều hướng).
-                ? BarCollapse(
-                    visible: _barsVisible,
-                    drag: _drag,
-                    fromTop: true,
-                    child: _Header(nav: nav),
-                  )
-                : _Header(nav: nav),
+            // Ẩn tên trang + thanh công cụ khi cuộn xuống (Cài đặt › Điều hướng)
+            // hoặc khi bấm lại nút điều hướng.
+            child: BarCollapse(
+              visible: ref.watch(pageBarShownProvider(hideHeader)),
+              fromTop: true,
+              child: _Header(nav: nav),
+            ),
           ),
           Expanded(
             child: NotificationListener<ScrollNotification>(
@@ -359,7 +392,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       // Tùy chọn: cuộn xuống ẩn luôn thanh điều hướng, cuối trang hiện lại.
       if (!hideNav) return column;
       return BarCollapse(
-          visible: _barsVisible, drag: _drag, fromTop: false, child: column);
+          visible: _barsVisible, fromTop: false, child: column);
     }
     // Thanh điều hướng nổi bằng Stack (không dùng khe bottomNavigationBar của
     // Scaffold) → không có nền nào quanh thanh tab và nút +; nội dung nhận đệm
@@ -367,9 +400,10 @@ class _AppShellState extends ConsumerState<AppShell> {
     Widget phoneStack(Widget body, Widget? bar) {
       final mq = MediaQuery.of(context);
       final keyboard = mq.viewInsets.bottom > 0;
-      return ValueListenableBuilder<bool>(
-        valueListenable: _barsVisible,
-        builder: (context, visible, _) {
+      return ListenableBuilder(
+        listenable: Listenable.merge([_barsVisible, _tapHidden]),
+        builder: (context, _) {
+          final visible = _barsVisible.value;
           // Thanh điều hướng đã ẩn (cuộn xuống) → nội dung xuống sát đáy, chừa 12 px.
           final navHidden = hideNav && !visible && !wide;
           final target = keyboard
@@ -379,12 +413,12 @@ class _AppShellState extends ConsumerState<AppShell> {
           _tab = nav.currentTab;
           _topEnabled = scrollTopBtn;
           WidgetsBinding.instance.addPostFrameCallback((_) => _syncTopShown());
-          // Đệm đáy trượt mượt tới giá trị mới (không nhảy một phát khi thanh
-          // ẩn / hiện → trang không giật ở cuối).
+          // Đệm đáy đổi một lần (ẩn xong mới bớt, hiện thì chừa chỗ ngay) để
+          // trang không phải xếp lại từng khung hình.
           return TweenAnimationBuilder<double>(
             tween: Tween(end: target),
-            duration: keyboard ? Duration.zero : barSlideDuration,
-            curve: Curves.easeOutCubic,
+            duration: navHidden && !keyboard ? barSlideDuration : Duration.zero,
+            curve: const Threshold(1),
             builder: (context, reserve, _) => Stack(
               // Không cắt quầng sáng của thanh tab / nút + (hết dải nền cứng phía trên).
               clipBehavior: Clip.none,
@@ -401,10 +435,12 @@ class _AppShellState extends ConsumerState<AppShell> {
                 if (bar != null && !keyboard)
                   Positioned(left: 0, right: 0, bottom: 0, child: bar),
                 if (scrollTopBtn && !keyboard)
-                  Positioned(
+                  AnimatedPositioned(
+                    duration: barSlideDuration,
+                    curve: Curves.easeOutCubic,
                     right: 16,
                     // Sát dưới; chỉ hiện khi không còn thanh chức năng.
-                    bottom: reserve,
+                    bottom: target,
                     child: _topFab(showTop),
                   ),
               ],
@@ -469,6 +505,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       return;
     }
     _barsVisible.value = true;
+    _tapHidden.value = false;
     final now = DateTime.now();
     final last = _lastBackAtRoot;
     if (last != null && now.difference(last) < _exitWindow) {
@@ -485,6 +522,34 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 
   static const Duration _exitWindow = Duration(seconds: 2);
+}
+
+/// Các thanh ẩn thì trang co lại: giữ nguyên chỗ đang xem thay vì ép ngay về
+/// cuối trang mới (trang ngắn bị giật dưới ngón tay). Nhấc tay ra, trang tự
+/// trượt êm về đúng mức.
+class _KeepOffsetPhysics extends ScrollPhysics {
+  const _KeepOffsetPhysics(this.keep, {super.parent});
+
+  final ValueGetter<bool> keep;
+
+  @override
+  _KeepOffsetPhysics applyTo(ScrollPhysics? ancestor) =>
+      _KeepOffsetPhysics(keep, parent: buildParent(ancestor));
+
+  @override
+  double adjustPositionForNewDimensions({
+    required ScrollMetrics oldPosition,
+    required ScrollMetrics newPosition,
+    required bool isScrolling,
+    required double velocity,
+  }) =>
+      keep() && newPosition.pixels > newPosition.maxScrollExtent
+          ? newPosition.pixels
+          : super.adjustPositionForNewDimensions(
+              oldPosition: oldPosition,
+              newPosition: newPosition,
+              isScrolling: isScrolling,
+              velocity: velocity);
 }
 
 class _ShellPageView extends ConsumerWidget {

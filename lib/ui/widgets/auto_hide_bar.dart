@@ -22,13 +22,10 @@ class BarCollapse extends StatefulWidget {
     required this.visible,
     required this.fromTop,
     required this.child,
-    this.drag,
   });
 
   final ValueListenable<bool> visible;
 
-  /// Tiến độ kéo tay (xem [barsDragProvider]); khác null thì thanh đi theo ngón tay.
-  final ValueListenable<double?>? drag;
   final bool fromTop;
   final Widget child;
 
@@ -50,16 +47,6 @@ class _BarCollapseState extends State<BarCollapse>
   void initState() {
     super.initState();
     widget.visible.addListener(_sync);
-    widget.drag?.addListener(_onDrag);
-  }
-
-  void _onDrag() {
-    final d = widget.drag?.value;
-    if (d == null) {
-      _sync();
-    } else {
-      _c.value = d;
-    }
   }
 
   @override
@@ -77,7 +64,6 @@ class _BarCollapseState extends State<BarCollapse>
   @override
   void dispose() {
     widget.visible.removeListener(_sync);
-    widget.drag?.removeListener(_onDrag);
     _c.dispose();
     super.dispose();
   }
@@ -112,7 +98,8 @@ class _BarCollapseState extends State<BarCollapse>
 }
 
 /// Thanh lọc nằm dưới thanh chức năng: tự thu gọn khi cuộn xuống (điện thoại,
-/// khi bật "Ẩn thanh khi cuộn xuống"), hiện lại khi cuộn lên.
+/// khi bật "Ẩn thanh khi cuộn xuống"), hiện lại khi cuộn lên; cũng ẩn / hiện khi
+/// bấm lại nút điều hướng.
 class AutoHideBar extends ConsumerWidget {
   const AutoHideBar({super.key, required this.child});
 
@@ -123,14 +110,32 @@ class AutoHideBar extends ConsumerWidget {
     final enabled =
         ref.watch(appSettingsProvider.select((s) => s.autoHideBars)) &&
             !context.isWide;
-    if (!enabled) return child;
     return BarCollapse(
-      visible: ref.watch(barsVisibleProvider),
-      drag: ref.watch(barsDragProvider),
+      visible: ref.watch(pageBarShownProvider(enabled)),
       fromTop: true,
       child: child,
     );
   }
+}
+
+/// Phần tự thu lại khi bấm lại nút điều hướng của trang đang xem (cột nút của
+/// màn lớn, điện thoại xoay ngang).
+class TapHide extends ConsumerWidget {
+  const TapHide({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) =>
+      ValueListenableBuilder<bool>(
+        valueListenable: ref.watch(barsTapHiddenProvider),
+        builder: (context, hidden, child) => AnimatedSize(
+          duration: barSlideDuration,
+          curve: Curves.easeOutCubic,
+          child: hidden ? const SizedBox.shrink() : child,
+        ),
+        child: child,
+      );
 }
 
 /// Bố cục trang có thanh chức năng (Tuần / Tháng / Ca làm…; Phân thuốc / Vật
@@ -197,9 +202,7 @@ class FunctionBarLayout extends ConsumerWidget {
       final hideEnabled =
           ref.watch(appSettingsProvider.select((s) => s.autoHideBars));
       return _BottomOverlay(
-        visible: ref.watch(barsVisibleProvider),
-        drag: ref.watch(barsDragProvider),
-        hideEnabled: hideEnabled,
+        visible: ref.watch(pageBarShownProvider(hideEnabled)),
         bars: [if (filter != null) filter!, if (barW != null) barW],
         child: child,
       );
@@ -274,12 +277,14 @@ class FunctionSideStrip extends ConsumerWidget {
         : StripSlot.maybeOf(context);
     if (slot != null) {
       return StripPublisher(
-          notifier: slot, strip: strip, onLeft: onLeft, child: child);
+          notifier: slot,
+          strip: tab != null ? strip : TapHide(child: strip),
+          onLeft: onLeft, child: child);
     }
     return Row(children: [
-      if (onLeft) strip,
+      if (onLeft) TapHide(child: strip),
       Expanded(child: child),
-      if (!onLeft) strip,
+      if (!onLeft) TapHide(child: strip),
     ]);
   }
 }
@@ -288,15 +293,11 @@ class FunctionSideStrip extends ConsumerWidget {
 class _BottomOverlay extends StatefulWidget {
   const _BottomOverlay({
     required this.visible,
-    required this.drag,
-    required this.hideEnabled,
     required this.bars,
     required this.child,
   });
 
   final ValueListenable<bool> visible;
-  final ValueListenable<double?> drag;
-  final bool hideEnabled;
   final List<Widget> bars;
   final Widget child;
 
@@ -310,30 +311,30 @@ class _BottomOverlayState extends State<_BottomOverlay>
   late final AnimationController _c = AnimationController(
     vsync: this,
     duration: barSlideDuration,
-    value: 1,
-  );
+    value: widget.visible.value ? 1 : 0,
+  )..addStatusListener((s) {
+      final gone = s == AnimationStatus.dismissed;
+      if (gone != _gone && mounted) setState(() => _gone = gone);
+    });
+
+  /// Đã ẩn xong: lúc này mới bỏ đệm đáy của các thanh. Trang chỉ xếp lại một lần
+  /// thay vì theo từng khung hình của hiệu ứng.
+  late bool _gone = !widget.visible.value;
+
   late final Animation<double> _t =
       _c.drive(CurveTween(curve: Curves.easeOutCubic));
   late final Animation<Offset> _slide =
       Tween(begin: const Offset(0, 1), end: Offset.zero).animate(_t);
 
-  /// Chiều cao các thanh (đo sau khung hình); ước lượng ban đầu.
+  /// Chiều cao riêng các thanh, chưa tính phần thanh điều hướng bên dưới (đo
+  /// sau khung hình); ước lượng ban đầu.
   double _h = 96;
+  double _safe = 0;
 
   @override
   void initState() {
     super.initState();
     widget.visible.addListener(_sync);
-    widget.drag.addListener(_onDrag);
-  }
-
-  void _onDrag() {
-    final d = widget.drag.value;
-    if (d == null) {
-      _sync();
-    } else if (widget.hideEnabled) {
-      _c.value = d;
-    }
   }
 
   @override
@@ -346,15 +347,11 @@ class _BottomOverlayState extends State<_BottomOverlay>
     _sync();
   }
 
-  void _sync() {
-    final show = !widget.hideEnabled || widget.visible.value;
-    _c.animateTo(show ? 1 : 0);
-  }
+  void _sync() => _c.animateTo(widget.visible.value ? 1 : 0);
 
   @override
   void dispose() {
     widget.visible.removeListener(_sync);
-    widget.drag.removeListener(_onDrag);
     _c.dispose();
     super.dispose();
   }
@@ -376,7 +373,7 @@ class _BottomOverlayState extends State<_BottomOverlay>
   void _measure() {
     final box = _barsKey.currentContext?.findRenderObject();
     if (box is! RenderBox || !box.hasSize) return;
-    final h = box.size.height;
+    final h = box.size.height - _safe;
     if ((h - _h).abs() > 0.5 && mounted) setState(() => _h = h);
   }
 
@@ -386,31 +383,17 @@ class _BottomOverlayState extends State<_BottomOverlay>
     final mq = MediaQuery.of(context);
     // Bàn phím mở: các thanh nhường chỗ (ô nhập nằm ngay trên bàn phím).
     final keyboard = mq.viewInsets.bottom > 0;
-    // Đệm đáy cố định (không đổi khi thanh ẩn/hiện) → trang không giật, không dựng lại.
-    // Chỉ đổi một lần khi thanh ẩn/hiện (không theo từng khung hình). Đang ẩn:
-    // chỉ chừa phần của thanh điều hướng (nếu còn), nội dung xuống sát đáy.
-    final bottomSafe = mq.padding.bottom;
+    // Đệm đáy đổi một lần: ẩn xong mới bỏ, hiện thì chừa chỗ ngay. Trang đang ở
+    // quá cuối thì tự trượt êm về (`_KeepOffsetPhysics` của vỏ ứng dụng).
+    _safe = mq.padding.bottom;
     return Stack(
       children: [
         Positioned.fill(
-          // Đệm đáy chạy cùng nhịp với thanh (ẩn → xuống sát đáy, hiện → chừa
-          // chỗ), nên trang trượt mượt thay vì nhảy một phát ở cuối.
-          child: AnimatedBuilder(
-            animation: _t,
-            builder: (context, child) {
-              final reserve = keyboard
-                  ? 0.0
-                  : (widget.hideEnabled
-                      ? bottomSafe + (_h - bottomSafe) * _t.value
-                      : _h);
-              return MediaQuery(
-                data: mq.copyWith(
-                  // _h đã gồm vùng thanh điều hướng phía dưới.
-                  padding: mq.padding.copyWith(bottom: reserve),
-                ),
-                child: child!,
-              );
-            },
+          child: MediaQuery(
+            data: mq.copyWith(
+              padding: mq.padding.copyWith(
+                  bottom: keyboard ? 0 : _safe + (_gone ? 0 : _h)),
+            ),
             child: widget.child,
           ),
         ),
