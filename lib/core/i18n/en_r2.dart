@@ -862,7 +862,7 @@ const Map<String, String> enR2 = {
   'Công kỳ này {0}': 'Labor this period {0}',
   'Công kỳ này': 'Labor this period',
   'Công {0}': 'Labor {0}',
-  'Kho vật tư': 'Stock',
+  '7 ngày tới': 'Next 7 days',
   'Không còn nợ công.': 'No labor debt.',
   'Không có thuốc đang cách ly.': 'No chemicals in pre-harvest interval.',
   'Kỳ chung': 'Shared period',

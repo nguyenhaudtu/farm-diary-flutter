@@ -108,16 +108,19 @@ class _InventoryPageState extends ConsumerState<InventoryPage>
           : const SizedBox(width: double.infinity),
     );
     // Ô tìm kiếm mở ở đáy đã chiếm chỗ các thanh → danh sách không chừa đệm thêm.
+    // Builder: đệm đáy đã cộng các thanh nổi và hàng nút nổi.
     final list = Expanded(
-      child: MediaQuery.removePadding(
-        context: context,
-        removeBottom: searchAtBottom && searchOpen,
-        child: AnimatedIndexedStack(
-          index: subTab,
-          children: [
-            for (final k in StockKind.values) _StockList(kind: k),
-            const LibraryView(),
-          ],
+      child: Builder(
+        builder: (context) => MediaQuery.removePadding(
+          context: context,
+          removeBottom: searchAtBottom && searchOpen,
+          child: AnimatedIndexedStack(
+            index: subTab,
+            children: [
+              for (final k in StockKind.values) _StockList(kind: k),
+              const LibraryView(),
+            ],
+          ),
         ),
       ),
     );

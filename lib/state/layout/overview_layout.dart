@@ -4,7 +4,6 @@ import 'dart:ui' show Rect;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/i18n/i18n.dart';
-import '../../domain/services/day.dart';
 import '../../domain/services/money_rules.dart';
 import '../money_period.dart';
 import '../settings/view_memory.dart';
@@ -322,13 +321,16 @@ enum OvPeriod {
   season,
   all;
 
-  String get label => switch (this) {
-        OvPeriod.week => 'Tuần'.tr,
-        OvPeriod.month => 'Tháng'.tr,
-        OvPeriod.season => 'Vụ'.tr,
-        OvPeriod.year => 'Năm'.tr,
-        OvPeriod.all => 'Tất cả'.tr,
+  /// Kỳ tương ứng ở Thống kê và Nhật ký › Ca làm.
+  MoneyPeriodKind get kind => switch (this) {
+        OvPeriod.week => MoneyPeriodKind.week,
+        OvPeriod.month => MoneyPeriodKind.month,
+        OvPeriod.season => MoneyPeriodKind.season,
+        OvPeriod.year => MoneyPeriodKind.year,
+        OvPeriod.all => MoneyPeriodKind.all,
       };
+
+  String get label => kind.label;
 }
 
 class OvSpans {
@@ -341,29 +343,11 @@ class OvSpans {
 
 final ovSpanProvider = Provider.family<OvSpans, OvPeriod>((ref, p) {
   final now = DateTime.now();
-  switch (p) {
-    case OvPeriod.week || OvPeriod.month || OvPeriod.season:
-      final kind = switch (p) {
-        OvPeriod.week => MoneyPeriodKind.week,
-        OvPeriod.month => MoneyPeriodKind.month,
-        _ => MoneyPeriodKind.season,
-      };
-      final seasons = ref.watch(moneySeasonsProvider);
-      return OvSpans(
-        MoneyPeriod.resolve(kind: kind, now: now, seasons: seasons),
-        MoneyPeriod.previous(kind: kind, now: now, seasons: seasons),
-      );
-    case OvPeriod.year:
-      return OvSpans(
-        DateSpan(DateTime(now.year), DateTime(now.year, 12, 31),
-            'Năm {0}'.trf([now.year])),
-        DateSpan(DateTime(now.year - 1), DateTime(now.year - 1, 12, 31),
-            'Năm {0}'.trf([now.year - 1])),
-      );
-    case OvPeriod.all:
-      return OvSpans(
-          DateSpan(DateTime(2000), Day.add(now, 3650), 'Tất cả'.tr), null);
-  }
+  final seasons = ref.watch(moneySeasonsProvider);
+  return OvSpans(
+    MoneyPeriod.resolve(kind: p.kind, now: now, seasons: seasons),
+    MoneyPeriod.previous(kind: p.kind, now: now, seasons: seasons),
+  );
 });
 
 /// Kỳ đã chọn của từng widget (mặc định Tháng), nhớ trên máy.

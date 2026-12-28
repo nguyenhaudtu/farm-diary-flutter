@@ -4,7 +4,8 @@ import '../domain/services/money_rules.dart';
 import 'money_period.dart';
 import 'settings/view_memory.dart';
 
-/// Kỳ của ô thống kê ở Hôm nay: 0 Tuần, 1 Tháng, 2 Vụ.
+/// Kỳ của ô thống kê ở Hôm nay: 0 Tuần, 1 Tháng, 2 Vụ; 3 Năm, 4 Tất cả (chỉ khi
+/// mở từ widget Tổng quan đang xem kỳ đó).
 class StatsPeriodNotifier extends Notifier<int> {
   StatsPeriodNotifier(this.memoryKey);
 
@@ -13,10 +14,10 @@ class StatsPeriodNotifier extends Notifier<int> {
 
   @override
   int build() =>
-      ref.read(viewMemoryProvider).index(memoryKey, 3, fallback: 1);
+      ref.read(viewMemoryProvider).index(memoryKey, statsPeriodKinds.length, fallback: 1);
 
   void set(int v) {
-    state = v.clamp(0, 2);
+    state = v.clamp(0, statsPeriodKinds.length - 1);
     ref.read(viewMemoryProvider).setIndex(memoryKey, state);
   }
 }
@@ -31,16 +32,18 @@ final workStatsPeriodProvider =
     NotifierProvider<StatsPeriodNotifier, int>(
         () => StatsPeriodNotifier('ui.view.today.work'));
 
-const statsPeriodLabels = ['Tuần', 'Tháng', 'Vụ'];
+const statsPeriodKinds = [
+  MoneyPeriodKind.week,
+  MoneyPeriodKind.month,
+  MoneyPeriodKind.season,
+  MoneyPeriodKind.year,
+  MoneyPeriodKind.all,
+];
 
 /// Khoảng ngày hiện tại của kỳ [idx] (vụ = vụ mới nhất).
 final statsSpanProvider = Provider.family<DateSpan, int>((ref, idx) {
   return MoneyPeriod.resolve(
-    kind: const [
-      MoneyPeriodKind.week,
-      MoneyPeriodKind.month,
-      MoneyPeriodKind.season,
-    ][idx.clamp(0, 2)],
+    kind: statsPeriodKinds[idx],
     now: DateTime.now(),
     seasons: ref.watch(moneySeasonsProvider),
   );

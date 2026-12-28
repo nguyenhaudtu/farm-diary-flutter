@@ -1,3 +1,8 @@
+## 2.33.0 (83)
+- Cuộn tới cuối trang ngắn không còn bị giật; nút tìm kiếm ở Kho nằm sát dưới, ngang hàng nút lên đầu trang, không còn lơ lửng.
+- Bấm lại nút điều hướng để ẩn thanh công cụ và thanh chức năng: ẩn ở một trang thì mọi trang cùng ẩn, bật lại thì cùng hiện.
+- Tổng quan: bấm widget Chi phí, Ca làm, Công & nợ, Thu hoạch thì trang mở ra đúng kỳ đang chọn trên widget (Tuần, Tháng, Năm, Vụ, Tất cả).
+- Tổng quan: nội dung lấp đầy widget ở mọi cỡ, thêm biểu đồ và danh sách ở chỗ trống; widget Kho vật tư đổi tên thành Kho.
 ## 2.32.1 (82)
 - Thanh điều hướng: đang ở trang nào, bấm lại nút của trang đó để ẩn thanh công cụ và thanh chức năng, bấm lần nữa để hiện lại.
 - Cuộn để ẩn thanh: trang ngắn không còn bị giật, nhảy ngược dưới ngón tay; trang cũng nhẹ hơn khi thanh ẩn, hiện.

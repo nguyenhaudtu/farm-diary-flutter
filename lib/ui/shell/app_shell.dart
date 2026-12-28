@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import '../widgets/sync_dot.dart';
 import 'package:flutter/services.dart';
@@ -101,8 +102,9 @@ class _AppShellState extends ConsumerState<AppShell> {
     if (ref.read(layoutEditingProvider) != null) {
       ref.read(layoutEditingProvider.notifier).stop();
     }
+    // Ẩn thanh bằng nút điều hướng áp cho mọi trang: sang trang khác vẫn giữ.
+    _hold = null;
     _barsVisible.value = true;
-    _tapHidden.value = false;
     _atEnd.value = false;
     // Khung chi tiết mỗi trang được nhớ: quay lại vẫn còn mở.
     _syncTopShown();
@@ -166,6 +168,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     if (n.metrics.axis != Axis.vertical) return false;
     if (n is ScrollStartNotification) _returning = false;
     final m = n.metrics;
+    final barsH = ref.read(barsReserveProvider).take();
     // Nút "lên đầu trang": hiện khi đã cuộn tới cuối một trang đủ dài.
     final end = m.extentAfter < 48 && m.maxScrollExtent - m.minScrollExtent > 300;
     if (end != _atEnd.value) {
@@ -185,10 +188,6 @@ class _AppShellState extends ConsumerState<AppShell> {
       if (n.overscroll < 0) {
         // Kéo ở đỉnh trang thì hiện lại.
         if (user || !_justHid) _showBars();
-      } else if (n.overscroll > 0 && user) {
-        // Kéo quá cuối trang (trang chỉ dài hơn màn hình một chút, chưa kịp
-        // cuộn đủ quãng để ẩn) → ẩn luôn.
-        _hideBars();
       }
       return false;
     }
@@ -216,20 +215,30 @@ class _AppShellState extends ConsumerState<AppShell> {
       _scrollRun = 0;
     }
     _scrollRun += d.abs();
-    // Cuộn xuống chạm cuối trang → ẩn ngay, không chờ đủ quãng.
-    if (down && m.extentAfter <= 0.5) {
-      _hideBars();
-      return false;
-    }
     if (_scrollRun < (down ? _hideAfter : _showAfter)) return false;
     if (!down) {
       _showBars();
-    } else if (m.maxScrollExtent - m.minScrollExtent > 0) {
-      // Trang ngắn cũng ẩn thanh khi kéo xuống; chỉ hiện lại khi kéo ngược lên.
-      _hideBars();
+    } else {
+      // Ẩn thanh thì đệm đáy bớt đi, trang ngắn lại: [over] là phần đang xem lố
+      // quá cuối trang mới. Lố nhiều (kéo sát cuối trang) thì để thanh đứng yên,
+      // ẩn sẽ kéo ngược nội dung; lố chút ít (trang ngắn) thì ẩn và giữ nguyên chỗ.
+      final over = m.pixels -
+          math.max(m.minScrollExtent,
+              m.maxScrollExtent - barsH - _navShrink);
+      if (over <= _maxHold) {
+        if (_barsVisible.value) _hold = over > 0 ? m.pixels : null;
+        _hideBars();
+      }
     }
     return false;
   }
+
+  /// Vị trí được giữ khi trang ngắn co lại do ẩn thanh (null: không cần giữ).
+  double? _hold;
+  static const double _maxHold = 56;
+
+  /// Đệm đáy bớt đi khi thanh điều hướng ẩn theo cuộn.
+  double _navShrink = 0;
 
   /// Lúc ẩn thanh gần nhất (bỏ qua cuộn không do tay trong 700 ms sau đó).
   DateTime _hiddenAt = DateTime(2000);
@@ -248,6 +257,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 
   void _showBars() {
+    _hold = null;
     _barsVisible.value = true;
     _scrollRun = 0;
   }
@@ -291,7 +301,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       key: _pagesKey,
       child: ScrollConfiguration(
         behavior: baseScroll.copyWith(
-          physics: _KeepOffsetPhysics(() => !_barsVisible.value || _tapHidden.value,
+          physics: _KeepOffsetPhysics(() => _tapHidden.value, () => _hold,
               parent: AlwaysScrollableScrollPhysics(
                   parent: baseScroll.getScrollPhysics(context))),
         ),
@@ -406,20 +416,16 @@ class _AppShellState extends ConsumerState<AppShell> {
           final visible = _barsVisible.value;
           // Thanh điều hướng đã ẩn (cuộn xuống) → nội dung xuống sát đáy, chừa 12 px.
           final navHidden = hideNav && !visible && !wide;
-          final target = keyboard
-              ? 0.0
-              : (navHidden ? 12.0 : 78.0 + mq.padding.bottom);
+          final full = 78.0 + mq.padding.bottom;
+          final target = keyboard ? 0.0 : (navHidden ? 12.0 : full);
+          _navShrink = hideNav ? full - 12 : 0;
           final showTop = _atEndFor(visible, nav.currentTab);
           _tab = nav.currentTab;
           _topEnabled = scrollTopBtn;
           WidgetsBinding.instance.addPostFrameCallback((_) => _syncTopShown());
-          // Đệm đáy đổi một lần (ẩn xong mới bớt, hiện thì chừa chỗ ngay) để
-          // trang không phải xếp lại từng khung hình.
-          return TweenAnimationBuilder<double>(
-            tween: Tween(end: target),
-            duration: navHidden && !keyboard ? barSlideDuration : Duration.zero,
-            curve: const Threshold(1),
-            builder: (context, reserve, _) => Stack(
+          // Đệm đáy đổi một lần, ngay khi thanh bắt đầu ẩn / hiện: trang không
+          // phải xếp lại từng khung hình và không hụt chỗ giữa chừng.
+          return Stack(
               // Không cắt quầng sáng của thanh tab / nút + (hết dải nền cứng phía trên).
               clipBehavior: Clip.none,
               children: [
@@ -427,7 +433,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                   child: MediaQuery(
                     data: mq.copyWith(
                       padding: mq.padding
-                          .copyWith(bottom: keyboard ? 0 : reserve),
+                          .copyWith(bottom: target),
                     ),
                     child: body,
                   ),
@@ -444,8 +450,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                     child: _topFab(showTop),
                   ),
               ],
-            ),
-          );
+            );
         },
       );
     }
@@ -505,7 +510,6 @@ class _AppShellState extends ConsumerState<AppShell> {
       return;
     }
     _barsVisible.value = true;
-    _tapHidden.value = false;
     final now = DateTime.now();
     final last = _lastBackAtRoot;
     if (last != null && now.difference(last) < _exitWindow) {
@@ -524,17 +528,40 @@ class _AppShellState extends ConsumerState<AppShell> {
   static const Duration _exitWindow = Duration(seconds: 2);
 }
 
-/// Các thanh ẩn thì trang co lại: giữ nguyên chỗ đang xem thay vì ép ngay về
-/// cuối trang mới (trang ngắn bị giật dưới ngón tay). Nhấc tay ra, trang tự
-/// trượt êm về đúng mức.
+/// Các thanh ẩn thì trang co lại.
+/// - Ẩn do cuộn: trang ngắn được giữ nguyên chỗ đang xem ([hold] = vị trí xa nhất
+///   vẫn coi là trong trang), không tự trượt về.
+/// - Ẩn do bấm nút điều hướng ([keep]): giữ nguyên rồi tự trượt êm về đúng mức.
+/// - Tên trang thu lại làm vùng xem cao thêm: đáy trang dính đáy màn hình.
 class _KeepOffsetPhysics extends ScrollPhysics {
-  const _KeepOffsetPhysics(this.keep, {super.parent});
+  const _KeepOffsetPhysics(this.keep, this.hold, {super.parent});
 
   final ValueGetter<bool> keep;
+  final ValueGetter<double?> hold;
+
+  ScrollMetrics _held(ScrollMetrics p) {
+    final h = hold();
+    return h == null || h <= p.maxScrollExtent
+        ? p
+        : p.copyWith(maxScrollExtent: h);
+  }
+
+  @override
+  double applyPhysicsToUserOffset(ScrollMetrics position, double offset) =>
+      super.applyPhysicsToUserOffset(_held(position), offset);
+
+  @override
+  double applyBoundaryConditions(ScrollMetrics position, double value) =>
+      super.applyBoundaryConditions(_held(position), value);
+
+  @override
+  Simulation? createBallisticSimulation(
+          ScrollMetrics position, double velocity) =>
+      super.createBallisticSimulation(_held(position), velocity);
 
   @override
   _KeepOffsetPhysics applyTo(ScrollPhysics? ancestor) =>
-      _KeepOffsetPhysics(keep, parent: buildParent(ancestor));
+      _KeepOffsetPhysics(keep, hold, parent: buildParent(ancestor));
 
   @override
   double adjustPositionForNewDimensions({
@@ -542,14 +569,20 @@ class _KeepOffsetPhysics extends ScrollPhysics {
     required ScrollMetrics newPosition,
     required bool isScrolling,
     required double velocity,
-  }) =>
-      keep() && newPosition.pixels > newPosition.maxScrollExtent
-          ? newPosition.pixels
-          : super.adjustPositionForNewDimensions(
-              oldPosition: oldPosition,
-              newPosition: newPosition,
-              isScrolling: isScrolling,
-              velocity: velocity);
+  }) {
+    final max = _held(newPosition).maxScrollExtent;
+    final now = newPosition.pixels;
+    if (now > newPosition.maxScrollExtent) {
+      if (keep() || now <= max) return now;
+      // Trước đó còn trong trang: dừng đúng cuối trang mới ngay khung hình này.
+      if (oldPosition.pixels <= oldPosition.maxScrollExtent + 0.5) return max;
+    }
+    return super.adjustPositionForNewDimensions(
+        oldPosition: oldPosition,
+        newPosition: newPosition,
+        isScrolling: isScrolling,
+        velocity: velocity);
+  }
 }
 
 class _ShellPageView extends ConsumerWidget {

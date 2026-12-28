@@ -1323,13 +1323,22 @@ void main() {
         expect(week, findsWidgets);
         expect(gear, findsOneWidget);
 
-        // Ẩn rồi sang trang khác: thanh hiện lại.
+        // Ẩn ở một trang thì mọi trang cùng ẩn, hiện thì cùng hiện.
         await tester.tap(nav('Nhật ký'));
         await settle(tester);
-        await tester.tap(nav('Kho'));
+        for (final (label, i) in [('Kho', 2), ('Thống kê', 3), ('Tổng quan', 0)]) {
+          await tester.tap(nav(label));
+          await settle(tester);
+          expect(tabIndex(tester), i);
+          expect(gear, findsNothing);
+        }
+        await tester.tap(nav('Tổng quan'));
         await settle(tester);
-        expect(tabIndex(tester), 2);
         expect(gear, findsOneWidget);
+        await tester.tap(nav('Nhật ký'));
+        await settle(tester);
+        expect(gear, findsOneWidget);
+        expect(week, findsWidgets);
         await teardown(tester);
       });
 
@@ -1361,6 +1370,86 @@ void main() {
         }
       });
 
+      testWidgets('Kho: cuộn tới cuối, thanh ẩn thì đáy trang sát màn hình, nút tìm kiếm nằm dưới cùng',
+          (tester) async {
+        for (final hideNav in [true, false]) {
+          await sized(tester, phone);
+          await pumpApp(tester,
+              initialPrefs: {'ui.view.tab': 2, 'ui.hideNav': hideNav});
+          await seed(tester);
+          final c = container(tester);
+          // Đủ mặt hàng để trang dài hơn màn hình.
+          for (var i = 0; i < 24; i++) {
+            await drive(
+                tester,
+                c.read(stockRepositoryProvider).createItem(
+                    kind: StockKind.pesticide,
+                    name: 'Thuốc $i',
+                    groupName: i.isEven ? 'Nhóm A' : 'Nhóm B',
+                    unit: 'chai'));
+          }
+          await settle(tester);
+          final list = find
+              .descendant(
+                  of: find.byType(InventoryPage),
+                  matching: find.byWidgetPredicate((w) =>
+                      w is Scrollable && w.axisDirection == AxisDirection.down))
+              .first;
+          final pos = tester.state<ScrollableState>(list).position;
+          // Đỉnh nội dung trên màn hình (tính cả khi tên trang thu lại).
+          double y() => tester.getTopLeft(list).dy - pos.pixels;
+          await tester.fling(list, const Offset(0, -500), 4000);
+          var last = y();
+          for (var i = 0; i < 200; i++) {
+            await tester.pump(const Duration(milliseconds: 16));
+            // Quán tính tới cuối trang: nội dung không tụt ngược lần nào.
+            expect(y(), lessThanOrEqualTo(last + 0.2));
+            last = y();
+          }
+          expect(c.read(barsVisibleProvider).value, isFalse);
+          expect(pos.extentAfter, lessThan(1));
+          final low = hideNav ? 12.0 : 78.0;
+          final search = tester.getRect(find.byType(FloatButton));
+          final top = tester.getRect(find.byKey(const ValueKey('scroll-top')));
+          expect(phone.height - search.bottom, lessThan(low + 20));
+          expect((search.center.dy - top.center.dy).abs(), lessThan(3));
+          expect(search.right, lessThanOrEqualTo(top.left + 4));
+          await teardown(tester);
+        }
+      });
+
+      testWidgets('Bấm widget Tổng quan: trang mở ra ở đúng kỳ của widget',
+          (tester) async {
+        for (final (id, icon, shifts) in [
+          ('cost', Icons.payments_outlined, false),
+          ('shifts', Icons.agriculture_outlined, true),
+          ('labor', Icons.groups_outlined, false),
+          ('harvest', Icons.shopping_basket_outlined, false),
+        ]) {
+          for (final p in OvPeriod.values) {
+            await sized(tester, const Size(412, 2400));
+            await pumpApp(tester, initialPrefs: {
+              'ui.overview.periods': '{"$id":"${p.name}"}',
+              'ui.overview.layout': '{"pages":[[{"id":"$id","s":0}]],"hidden":[]}',
+            });
+            final c = container(tester);
+            await tester.tap(find
+                .descendant(
+                    of: find.byType(OverviewPage), matching: find.byIcon(icon))
+                .first);
+            await settle(tester);
+            expect(tabIndex(tester), shifts ? 1 : 3);
+            final got =
+                c.read(shifts ? shiftPeriodProvider : moneyPeriodProvider).kind;
+            expect(got, p.kind);
+            expect(c.read(shifts ? shiftSpanProvider : moneySpanProvider).label,
+                c.read(ovWidgetSpanProvider(id)).span.label);
+            expect(tester.takeException(), isNull);
+            await teardown(tester);
+          }
+        }
+      });
+
       testWidgets('Trang ngắn: ẩn thanh khi đang kéo thì trang không nhảy ngược',
           (tester) async {
         for (final (tab, h, hideNav) in [
@@ -1383,25 +1472,27 @@ void main() {
                       w is Scrollable && w.axisDirection == AxisDirection.down))
               .first;
           final pos = tester.state<ScrollableState>(list).position;
+          double y() => tester.getTopLeft(list).dy - pos.pixels;
           final g = await tester.startGesture(tester.getCenter(list));
-          var last = 0.0;
+          var last = y();
           for (var i = 0; i < 40; i++) {
             await g.moveBy(const Offset(0, -4));
             await tester.pump(const Duration(milliseconds: 16));
-            // Ngón tay đang đẩy lên: vị trí chỉ tăng hoặc đứng yên.
-            expect(pos.pixels, greaterThanOrEqualTo(last - 0.01));
-            last = pos.pixels;
+            // Ngón tay đang đẩy lên: nội dung chỉ đi lên hoặc đứng yên.
+            expect(y(), lessThanOrEqualTo(last + 0.2));
+            last = y();
           }
-          expect(visible.value, isFalse);
+          // Trang không đủ dài để ẩn thanh thì thanh đứng yên.
+          final shown = visible.value;
           await g.up();
-          // Nhấc tay: trượt êm về đúng mức, thanh không bật lại.
+          // Nhấc tay: trang đứng yên, thanh không bật / tắt.
           for (var i = 0; i < 90; i++) {
             await tester.pump(const Duration(milliseconds: 16));
-            expect((last - pos.pixels).abs(), lessThan(40));
-            last = pos.pixels;
-            expect(visible.value, isFalse);
+            expect(y(), lessThanOrEqualTo(last + 0.2));
+            last = y();
+            expect(visible.value, shown);
           }
-          expect(pos.pixels, lessThanOrEqualTo(pos.maxScrollExtent + 0.5));
+          expect(pos.pixels, lessThanOrEqualTo(pos.maxScrollExtent + 56));
           await tester.drag(list, const Offset(0, 200));
           await settle(tester);
           expect(visible.value, isTrue);

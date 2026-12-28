@@ -203,6 +203,7 @@ class FunctionBarLayout extends ConsumerWidget {
           ref.watch(appSettingsProvider.select((s) => s.autoHideBars));
       return _BottomOverlay(
         visible: ref.watch(pageBarShownProvider(hideEnabled)),
+        reserve: hideEnabled ? ref.watch(barsReserveProvider) : null,
         bars: [if (filter != null) filter!, if (barW != null) barW],
         child: child,
       );
@@ -293,11 +294,15 @@ class FunctionSideStrip extends ConsumerWidget {
 class _BottomOverlay extends StatefulWidget {
   const _BottomOverlay({
     required this.visible,
+    required this.reserve,
     required this.bars,
     required this.child,
   });
 
   final ValueListenable<bool> visible;
+
+  /// Nơi báo chiều cao các thanh (null: thanh không ẩn theo cuộn).
+  final BarsReserve? reserve;
   final List<Widget> bars;
   final Widget child;
 
@@ -312,13 +317,10 @@ class _BottomOverlayState extends State<_BottomOverlay>
     vsync: this,
     duration: barSlideDuration,
     value: widget.visible.value ? 1 : 0,
-  )..addStatusListener((s) {
-      final gone = s == AnimationStatus.dismissed;
-      if (gone != _gone && mounted) setState(() => _gone = gone);
-    });
+  );
 
-  /// Đã ẩn xong: lúc này mới bỏ đệm đáy của các thanh. Trang chỉ xếp lại một lần
-  /// thay vì theo từng khung hình của hiệu ứng.
+  /// Các thanh đang ẩn: bỏ đệm đáy ngay một lần. Vỏ ứng dụng chỉ ẩn theo cuộn khi
+  /// phần còn lại của trang đủ dài nên nội dung đang xem không bị kéo ngược.
   late bool _gone = !widget.visible.value;
 
   late final Animation<double> _t =
@@ -344,10 +346,16 @@ class _BottomOverlayState extends State<_BottomOverlay>
       old.visible.removeListener(_sync);
       widget.visible.addListener(_sync);
     }
-    _sync();
+    final gone = !widget.visible.value;
+    _gone = gone;
+    _c.animateTo(gone ? 0 : 1);
   }
 
-  void _sync() => _c.animateTo(widget.visible.value ? 1 : 0);
+  void _sync() {
+    final gone = !widget.visible.value;
+    _c.animateTo(gone ? 0 : 1);
+    if (gone != _gone) setState(() => _gone = gone);
+  }
 
   @override
   void dispose() {
@@ -383,8 +391,6 @@ class _BottomOverlayState extends State<_BottomOverlay>
     final mq = MediaQuery.of(context);
     // Bàn phím mở: các thanh nhường chỗ (ô nhập nằm ngay trên bàn phím).
     final keyboard = mq.viewInsets.bottom > 0;
-    // Đệm đáy đổi một lần: ẩn xong mới bỏ, hiện thì chừa chỗ ngay. Trang đang ở
-    // quá cuối thì tự trượt êm về (`_KeepOffsetPhysics` của vỏ ứng dụng).
     _safe = mq.padding.bottom;
     return Stack(
       children: [
@@ -394,7 +400,15 @@ class _BottomOverlayState extends State<_BottomOverlay>
               padding: mq.padding.copyWith(
                   bottom: keyboard ? 0 : _safe + (_gone ? 0 : _h)),
             ),
-            child: widget.child,
+            child: NotificationListener<ScrollNotification>(
+              onNotification: (n) {
+                if (n.metrics.axis == Axis.vertical) {
+                  widget.reserve?.bottom = _h;
+                }
+                return false;
+              },
+              child: widget.child,
+            ),
           ),
         ),
         if (!keyboard)

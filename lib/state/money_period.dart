@@ -34,7 +34,10 @@ class MoneyPeriodState {
         MoneyPeriodKind.week => weekFrom,
         MoneyPeriodKind.month => monthFrom,
         MoneyPeriodKind.day => dayFrom,
-        MoneyPeriodKind.season => null,
+        MoneyPeriodKind.season ||
+        MoneyPeriodKind.year ||
+        MoneyPeriodKind.all =>
+          null,
       };
 
   DateSpan span(List<MoneySeason> seasons, DateTime now) => MoneyPeriod.resolve(

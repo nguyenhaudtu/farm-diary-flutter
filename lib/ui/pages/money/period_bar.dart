@@ -14,8 +14,15 @@ import '../../widgets/app_date_picker.dart';
 import '../../widgets/choice.dart';
 
 /// Các nút kỳ: Thống kê có thêm Ngày; Nhật ký › Ca làm chỉ Tuần / Tháng / Vụ.
-List<MoneyPeriodKind> _kindsOf(bool shifts) =>
-    shifts ? MoneyPeriodKind.ranges : MoneyPeriodKind.withDay;
+/// Đang xem Năm / Tất cả (mở từ widget Tổng quan) thì có thêm nút của kỳ đó.
+List<MoneyPeriodKind> _kindsOf(bool shifts, MoneyPeriodKind current) {
+  final base = shifts ? MoneyPeriodKind.ranges : MoneyPeriodKind.withDay;
+  return [...base, if (!base.contains(current)) current];
+}
+
+/// Kỳ bấm lại được để chọn ngày đầu / vụ.
+bool _pickable(MoneyPeriodKind k) =>
+    k != MoneyPeriodKind.year && k != MoneyPeriodKind.all;
 
 /// Nút kỳ dùng chung Thống kê · Nhật ký › Ca làm: cụm nổi ở màn lớn đặt ngang,
 /// một hàng nút bằng nhau trong thanh chức năng ở các màn khác. Bấm lần đầu: chuyển
@@ -31,14 +38,14 @@ class PeriodBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = ref.watch(periodProviderOf(shifts));
     final span = ref.watch(shifts ? shiftSpanProvider : moneySpanProvider);
-    final kinds = _kindsOf(shifts);
+    final kinds = _kindsOf(shifts, p.kind);
     final labels = [
         for (final k in kinds)
           p.kind == k ? periodChipLabel(p, span, DateTime.now()) : k.label,
       ];
     final tips = [
         for (final k in kinds)
-          p.kind == k
+          p.kind == k && _pickable(k)
               ? '{0} · bấm lần nữa để chọn {1}'.trf([
                   span.label,
                   switch (k) {
@@ -52,7 +59,7 @@ class PeriodBar extends ConsumerWidget {
     void tap(int i) => tapPeriod(context, ref, kinds[i], shifts: shifts);
     if (context.floatTools) {
       return FloatSegments(
-        menu: true,
+        menu: _pickable(p.kind),
         index: kinds.indexOf(p.kind),
         onChanged: tap,
         labels: labels,
@@ -81,8 +88,9 @@ class PeriodBar extends ConsumerWidget {
                                   child: Text(labels[i], maxLines: 1),
                                 ),
                               ),
-                              const Icon(Icons.arrow_drop_down_rounded,
-                                  size: 18),
+                              if (_pickable(k))
+                                const Icon(Icons.arrow_drop_down_rounded,
+                                    size: 18),
                             ],
                           )
                         : Text(labels[i],
@@ -123,7 +131,9 @@ String periodChipLabel(MoneyPeriodState p, DateSpan span, DateTime now) {
         return 'Tháng này'.tr;
       }
       return '${span.from.month}/${span.from.year}';
-    case MoneyPeriodKind.season:
+    case MoneyPeriodKind.season ||
+          MoneyPeriodKind.year ||
+          MoneyPeriodKind.all:
       return span.label;
   }
 }
@@ -138,6 +148,7 @@ Future<void> tapPeriod(BuildContext context, WidgetRef ref, MoneyPeriodKind k,
     notifier.setKind(k);
     return;
   }
+  if (!_pickable(k)) return;
   if (k == MoneyPeriodKind.season) {
     final seasons = ref.read(moneySeasonsProvider);
     final i = await pickSeasonSheet(context, seasons, p.season);
@@ -235,9 +246,11 @@ List<StripAction> periodStripActions(BuildContext context, WidgetRef ref,
         MoneyPeriodKind.week => Icons.view_week_outlined,
         MoneyPeriodKind.month => Icons.calendar_month_outlined,
         MoneyPeriodKind.season => Icons.emoji_events_outlined,
+        MoneyPeriodKind.year => Icons.date_range_outlined,
+        MoneyPeriodKind.all => Icons.all_inclusive_rounded,
       };
   return [
-    for (final k in _kindsOf(shifts))
+    for (final k in _kindsOf(shifts, p.kind))
       StripAction(
         icon(k),
         p.kind == k ? '{0}: {1}'.trf([k.label, span.label]) : k.label,

@@ -29,6 +29,7 @@ import '../../../state/navigation/detail_state.dart';
 import '../../../core/layout/breakpoints.dart';
 import '../../details/master_detail.dart';
 import '../../../state/weather_state.dart';
+import '../../widgets/common.dart';
 import '../../widgets/shift_tile.dart';
 import 'overview_kit.dart';
 import '../../widgets/app_date_picker.dart';
@@ -41,7 +42,7 @@ const ovMeta = <String, (String, IconData)>{
   'upcoming': ('Ca dự kiến', Icons.event_note_outlined),
   'shifts': ('Ca làm', Icons.agriculture_outlined),
   'cycle': ('Chu kỳ & tuổi trái', Icons.local_florist_outlined),
-  'stock': ('Kho vật tư', Icons.inventory_2_outlined),
+  'stock': ('Kho', Icons.inventory_2_outlined),
   'labor': ('Công & nợ', Icons.groups_outlined),
   'harvest': ('Thu hoạch & lãi', Icons.shopping_basket_outlined),
 };
@@ -89,27 +90,19 @@ void _openWide(BuildContext context, WidgetRef ref, String id,
     page?.call();
     return;
   }
-  // Khung chi tiết có Tuần / Tháng / Vụ: mở đúng kỳ của widget nếu có.
-  final kind = switch (ref.read(ovWidgetPeriodProvider(id))) {
-    OvPeriod.week => 0,
-    OvPeriod.month => 1,
-    OvPeriod.season => 2,
-    _ => null,
-  };
+  // Khung chi tiết mở đúng kỳ của widget.
+  final kind =
+      statsPeriodKinds.indexOf(ref.read(ovWidgetPeriodProvider(id)).kind);
   openDetail(
       context,
       ref,
       switch (id) {
         'cost' => () {
-            if (kind != null) {
-              ref.read(costStatsPeriodProvider.notifier).set(kind);
-            }
+            ref.read(costStatsPeriodProvider.notifier).set(kind);
             return const DetailRef.costStats();
           }(),
         'shifts' => () {
-            if (kind != null) {
-              ref.read(workStatsPeriodProvider.notifier).set(kind);
-            }
+            ref.read(workStatsPeriodProvider.notifier).set(kind);
             return const DetailRef.workStats();
           }(),
         'upcoming' => const DetailRef.openShifts(),
@@ -117,10 +110,50 @@ void _openWide(BuildContext context, WidgetRef ref, String id,
       });
 }
 
+/// Điện thoại: sang tab con của Thống kê, xem đúng kỳ của widget [id].
+void _goStats(WidgetRef ref, String id, int sub) {
+  ref
+      .read(moneyPeriodProvider.notifier)
+      .open(ref.read(ovWidgetPeriodProvider(id)).kind);
+  _goSub(ref, AppTab.stats, sub);
+}
+
 OvSpans _spans(WidgetRef ref, String id) => ref.watch(ovWidgetSpanProvider(id));
 
 Widget _pills(OvSize size, String id) =>
     size == OvSize.s ? const SizedBox.shrink() : OvPills(id);
+
+/// Phần co giãn giữa các dòng của widget: thấp hơn [min] thì chỉ là khoảng đệm,
+/// cao hơn thì hiện thêm [child] cho kín widget.
+Widget _fill(double min, Widget Function() child) => Expanded(
+      child: LayoutBuilder(
+        builder: (context, c) => c.maxHeight < min
+            ? const SizedBox.shrink()
+            : Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: child(),
+              ),
+      ),
+    );
+
+/// Cột theo tháng ([count] tháng gần nhất).
+Widget _monthBars(List<MonthCost> months, int Function(MonthCost m) value,
+    Color color, int count) {
+  final shown = months.sublist(months.length - count);
+  return OvColumns(
+    values: [for (final m in shown) value(m).toDouble()],
+    labels: [for (final m in shown) 'T${m.month}'],
+    color: color,
+  );
+}
+
+/// Các dòng cao bằng nhau, giãn đều cho kín chỗ.
+Widget _spread(List<Widget> rows) => Column(
+      mainAxisAlignment: rows.length > 1
+          ? MainAxisAlignment.spaceBetween
+          : MainAxisAlignment.center,
+      children: rows,
+    );
 
 // ------------------------------------------------------------------ Chi phí
 
@@ -145,6 +178,11 @@ class _CostW extends ConsumerWidget {
     final parts = [cur.drug, cur.supply, cur.labor, cur.other];
     final names = ['Thuốc & phân'.tr, 'Vật tư'.tr, 'Công'.tr, 'Khác'.tr];
     final shortNames = ['Thuốc'.tr, 'Vật tư'.tr, 'Công'.tr, 'Khác'.tr];
+    Widget chart(int count) => _monthBars(
+        CostStats.last12(facts: facts, expenses: exp, now: DateTime.now()),
+        (m) => m.total,
+        scheme.primary,
+        count);
 
     Widget body;
     switch (size) {
@@ -155,7 +193,7 @@ class _CostW extends ConsumerWidget {
             OvBig(_short(cur.total), size: 28, color: app.moneyOut),
             const SizedBox(height: 4),
             OvDelta(delta, upIsBad: true),
-            const Spacer(),
+            _fill(64, () => chart(6)),
             OvText(sp.span.label),
             const SizedBox(height: 5),
             OvStackBar(parts, cols, height: 8),
@@ -177,7 +215,7 @@ class _CostW extends ConsumerWidget {
             ),
             const SizedBox(height: 2),
             OvText(sp.span.label),
-            const Spacer(),
+            _fill(52, () => chart(12)),
             OvStackBar(parts, cols),
             const SizedBox(height: 8),
             Row(children: [
@@ -189,8 +227,6 @@ class _CostW extends ConsumerWidget {
           ],
         );
       case OvSize.l:
-        final months =
-            CostStats.last12(facts: facts, expenses: exp, now: DateTime.now());
         body = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -202,14 +238,7 @@ class _CostW extends ConsumerWidget {
               Expanded(child: OvText(sp.span.label)),
             ]),
             const SizedBox(height: 10),
-            SizedBox(
-              height: 84,
-              child: OvColumns(
-                values: [for (final m in months) m.total.toDouble()],
-                labels: [for (final m in months) 'T${m.month}'],
-                color: scheme.primary,
-              ),
-            ),
+            Expanded(child: chart(12)),
             const SizedBox(height: 10),
             for (var i = 0; i < 4; i++) ...[
               OvRankRow(
@@ -229,7 +258,7 @@ class _CostW extends ConsumerWidget {
       title: _title(id),
       accent: scheme.primary,
       trailing: _pills(size, id),
-      onTap: () => _openWide(context, ref, id, () => _goSub(ref, AppTab.stats, StatsSub.cost)),
+      onTap: () => _openWide(context, ref, id, () => _goStats(ref, id, StatsSub.cost)),
       child: body,
     );
   }
@@ -240,6 +269,16 @@ class _CostW extends ConsumerWidget {
 class _ShiftsW extends ConsumerWidget {
   const _ShiftsW(this.size);
   final OvSize size;
+
+  /// Nhật ký › Ca làm: cùng kỳ và đủ mọi trạng thái như số ca trên widget.
+  void _open(WidgetRef ref) {
+    ref
+        .read(shiftPeriodProvider.notifier)
+        .open(ref.read(ovWidgetPeriodProvider('shifts')).kind);
+    ref.read(shiftStatusFilterProvider.notifier).setOnly(
+        {ShiftStatus.done, ShiftStatus.inProgress, ShiftStatus.planned});
+    _goSub(ref, AppTab.diary, 2);
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -267,6 +306,22 @@ class _ShiftsW extends ConsumerWidget {
       for (final st in order) now.where((s) => s.status == st).length,
     ];
 
+    // Số ca theo từng ngày (7 ngày cuối của kỳ hoặc tới hôm nay).
+    Widget perDay() {
+      final end = Day.before(sp.span.to, DateTime.now())
+          ? sp.span.to
+          : Day.of(DateTime.now());
+      final days = [for (var i = 6; i >= 0; i--) Day.add(end, -i)];
+      return OvColumns(
+        values: [
+          for (final d in days)
+            all.where((s) => Day.same(s.date, d)).length.toDouble(),
+        ],
+        labels: [for (final d in days) VnFormat.weekdayShort(d)],
+        color: scheme.primary,
+      );
+    }
+
     Widget legend() => Row(children: [
           for (var i = 0; i < 4; i++)
             Expanded(
@@ -289,7 +344,7 @@ class _ShiftsW extends ConsumerWidget {
             ]),
             const SizedBox(height: 4),
             OvDelta(delta),
-            const Spacer(),
+            _fill(64, perDay),
             OvText(sp.span.label),
             const SizedBox(height: 5),
             OvStackBar(counts, colors, height: 8),
@@ -308,7 +363,7 @@ class _ShiftsW extends ConsumerWidget {
             ]),
             const SizedBox(height: 2),
             OvText(sp.span.label),
-            const Spacer(),
+            _fill(52, perDay),
             OvStackBar(counts, colors),
             const SizedBox(height: 8),
             legend(),
@@ -323,15 +378,6 @@ class _ShiftsW extends ConsumerWidget {
         final top = byType.entries.toList()
           ..sort((a, b) => b.value.compareTo(a.value));
         final maxV = top.isEmpty ? 1 : top.first.value;
-        // Số ca theo từng ngày (7 ngày cuối của kỳ hoặc tới hôm nay).
-        final end = Day.before(sp.span.to, DateTime.now())
-            ? sp.span.to
-            : Day.of(DateTime.now());
-        final days = [for (var i = 6; i >= 0; i--) Day.add(end, -i)];
-        final perDay = [
-          for (final d in days)
-            all.where((s) => Day.same(s.date, d)).length.toDouble(),
-        ];
         body = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -349,16 +395,9 @@ class _ShiftsW extends ConsumerWidget {
             const SizedBox(height: 8),
             legend(),
             const SizedBox(height: 12),
-            SizedBox(
-              height: 66,
-              child: OvColumns(
-                values: perDay,
-                labels: [for (final d in days) VnFormat.weekdayShort(d)],
-                color: scheme.primary,
-              ),
-            ),
-            const SizedBox(height: 10),
+            Expanded(child: perDay()),
             for (var i = 0; i < math.min(3, top.length); i++) ...[
+              SizedBox(height: i == 0 ? 10 : 5),
               OvRankRow(
                 label: top[i].key,
                 value: '${top[i].value}',
@@ -366,7 +405,6 @@ class _ShiftsW extends ConsumerWidget {
                 color: ovSeries(scheme)[i],
                 labelW: 92,
               ),
-              const SizedBox(height: 4),
             ],
           ],
         );
@@ -376,7 +414,7 @@ class _ShiftsW extends ConsumerWidget {
       title: _title(id),
       accent: app.done,
       trailing: _pills(size, id),
-      onTap: () => _openWide(context, ref, id, () => _goSub(ref, AppTab.diary, 2)),
+      onTap: () => _openWide(context, ref, id, () => _open(ref)),
       child: body,
     );
   }
@@ -405,7 +443,25 @@ class _UpcomingW extends ConsumerWidget {
     final app = context.appColors;
     final shifts = ref.watch(shiftsProvider);
     final up = TodayRules.upcoming(shifts, DateTime.now());
-    final shown = TodayRules.distinctByName(up, max: size == OvSize.l ? 4 : 2);
+    final shown = TodayRules.distinctByName(up, max: 8);
+    // Số ca chờ làm trong 7 ngày tới (ca quá hạn tính vào hôm nay).
+    final today = Day.of(DateTime.now());
+    final next7 = [for (var i = 0; i < 7; i++) Day.add(today, i)];
+    final perDay = [
+      for (final d in next7)
+        up
+            .where((s) =>
+                s.status.isPending &&
+                Day.same(Day.before(s.date, today) ? today : s.date, d))
+            .length
+            .toDouble(),
+    ];
+    Widget chart() => OvColumns(
+          values: perDay,
+          labels: [for (final d in next7) VnFormat.weekdayShort(d)],
+          color: app.inProgress,
+          highlight: 0,
+        );
     final running = up.where((s) => s.status == ShiftStatus.inProgress).length;
 
     Widget body;
@@ -423,7 +479,7 @@ class _UpcomingW extends ConsumerWidget {
           const SizedBox(height: 4),
           OvText(running > 0 ? '{0} đang làm'.trf([running]) : 'đang chờ'.tr,
               color: running > 0 ? app.inProgress : null, strong: running > 0),
-          const Spacer(),
+          _fill(64, chart),
           if (shown.isEmpty)
             OvText('Không có ca nào đang chờ.'.tr)
           else ...[
@@ -437,13 +493,35 @@ class _UpcomingW extends ConsumerWidget {
       body = OvEmpty('Không có ca nào đang chờ.'.tr,
           icon: Icons.event_available_outlined);
     } else {
-      body = Column(children: [
-        for (var i = 0; i < shown.length; i++) ...[
-          SizedBox(
-              height: 56, child: ShiftTile(shift: shown[i], compact: true)),
-          if (i < shown.length - 1) const SizedBox(height: 8),
-        ],
-      ]);
+      // Nhiều ca: ô ca giãn đều cho kín. Ít ca: phần còn lại là số ca 7 ngày tới.
+      body = LayoutBuilder(builder: (context, c) {
+        const tileH = 56.0, gap = 8.0;
+        final n = math.min(
+            shown.length, math.max(1, (c.maxHeight + gap) ~/ (tileH + gap)));
+        final free = c.maxHeight - n * (tileH + gap);
+        final withChart = free >= 52 && perDay.any((v) => v > 0);
+        Widget tile(int i) => ShiftTile(shift: shown[i], compact: true);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < n; i++) ...[
+              if (i > 0) const SizedBox(height: gap),
+              if (withChart)
+                SizedBox(height: tileH, child: tile(i))
+              else
+                Expanded(child: tile(i)),
+            ],
+            if (withChart) ...[
+              const SizedBox(height: gap),
+              if (free >= 90) ...[
+                OvText('7 ngày tới'.tr, strong: true),
+                const SizedBox(height: 4),
+              ],
+              Expanded(child: chart()),
+            ],
+          ],
+        );
+      });
     }
     return OvCard(
       icon: ovMeta[id]!.$2,
@@ -503,8 +581,21 @@ class _StockW extends ConsumerWidget {
           ),
         );
 
-    Widget head({required double bigSize}) => Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    Widget donut(double d) => OvDonut(
+          values: byKind,
+          colors: kindColors,
+          size: d,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text('${items.length}',
+                style:
+                    const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            OvText('món'.tr, size: 10),
+          ]),
+        );
+
+    Widget head({required double bigSize}) => LayoutBuilder(
+        builder: (context, c) => Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
               child: Column(
@@ -513,24 +604,16 @@ class _StockW extends ConsumerWidget {
                   OvBig(_short(value), size: bigSize),
                   const SizedBox(height: 2),
                   OvText('{0} mặt hàng'.trf([items.length])),
-                  const SizedBox(height: 6),
+                  const Spacer(),
                   Align(alignment: Alignment.centerLeft, child: chip()),
                 ],
               ),
             ),
-            OvDonut(
-              values: byKind,
-              colors: kindColors,
-              size: size == OvSize.l ? 92 : 84,
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text('${items.length}',
-                    style: const TextStyle(
-                        fontSize: 18, fontWeight: FontWeight.w800)),
-                OvText('món'.tr, size: 10),
-              ]),
-            ),
+            Center(
+                child: donut(
+                    math.min(c.maxHeight, c.maxWidth * 0.45).clamp(60, 190))),
           ],
-        );
+        ));
 
     Widget body;
     switch (size) {
@@ -543,7 +626,12 @@ class _StockW extends ConsumerWidget {
             OvText('{0} mặt hàng'.trf([items.length])),
             const SizedBox(height: 6),
             Align(alignment: Alignment.centerLeft, child: chip()),
-            const Spacer(),
+            _fill(
+                90,
+                () => LayoutBuilder(
+                    builder: (context, c) => Center(
+                        child: donut(math.min(
+                            120, math.min(c.maxHeight, c.maxWidth)))))),
             OvStackBar(lvlCounts, lvlColors, height: 8),
           ],
         );
@@ -554,11 +642,22 @@ class _StockW extends ConsumerWidget {
           OvStackBar(lvlCounts, lvlColors, height: 8),
         ]);
       case OvSize.l:
-        final need = [...out, ...low];
-        body = Column(
+        // Hết và sắp hết lên trước, còn chỗ thì tới các mặt hàng giá trị lớn.
+        final rows = [
+          ...out,
+          ...low,
+          ...items.where((e) => e.level == StockLevel.ok).toList()
+            ..sort((a, b) => b.stockValue.compareTo(a.stockValue)),
+        ];
+        // Ít mặt hàng thì vòng tròn to ra cho kín.
+        body = LayoutBuilder(
+            builder: (context, box) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(height: 100, child: head(bigSize: 30)),
+            SizedBox(
+                height: (box.maxHeight - 50 - math.max(2, rows.length) * 22)
+                    .clamp(100.0, 190.0),
+                child: head(bigSize: 30)),
             const SizedBox(height: 6),
             Row(children: [
               for (var i = 0; i < 2; i++)
@@ -570,37 +669,34 @@ class _StockW extends ConsumerWidget {
             const SizedBox(height: 8),
             OvStackBar(lvlCounts, lvlColors),
             const SizedBox(height: 8),
-            if (need.isEmpty)
-              Expanded(
-                  child: OvEmpty('Tồn kho đủ, chưa có mặt hàng sắp hết.'.tr,
-                      icon: Icons.check_circle_outline))
-            else
-              Expanded(
-                child: Column(children: [
-                  for (final e in need.take(4))
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 5),
-                      child: Row(children: [
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: e.level == StockLevel.out
-                                  ? app.stockOut
-                                  : app.stockLow),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                            child: OvText(e.name, strong: true, size: 12.5)),
-                        OvText('${VnFormat.number(e.quantity)} ${e.unit}',
-                            size: 12),
+            Expanded(
+              child: rows.isEmpty
+                  ? OvEmpty('Chưa có mặt hàng nào.'.tr,
+                      icon: Icons.inventory_2_outlined)
+                  : LayoutBuilder(
+                      builder: (context, c) => _spread([
+                        for (final e
+                            in rows.take(math.max(1, c.maxHeight ~/ 20)))
+                          Row(children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: e.level.color(context)),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                                child:
+                                    OvText(e.name, strong: true, size: 12.5)),
+                            OvText('${VnFormat.number(e.quantity)} ${e.unit}',
+                                size: 12),
+                          ]),
                       ]),
                     ),
-                ]),
-              ),
+            ),
           ],
-        );
+        ));
     }
     return OvCard(
       icon: ovMeta[id]!.$2,
@@ -642,18 +738,37 @@ class _LaborW extends ConsumerWidget {
     final maxOwed = debtors.isEmpty ? 1 : debtors.first.owed;
     final cols = ovSeries(scheme);
 
-    Widget ranks(int n, double labelW) => Column(children: [
-          for (var i = 0; i < math.min(n, debtors.length); i++) ...[
-            OvRankRow(
-              label: debtors[i].worker,
-              value: _short(debtors[i].owed),
-              fraction: debtors[i].owed / maxOwed,
-              color: cols[i % cols.length],
-              labelW: labelW,
-            ),
-            const SizedBox(height: 6),
-          ],
-        ]);
+    Widget chart(int count) => _monthBars(
+        CostStats.last12(
+            facts: ref.watch(costFactsProvider),
+            expenses: const [],
+            now: DateTime.now()),
+        (m) => m.labor,
+        scheme.primary,
+        count);
+
+    // Người còn nợ; ít người thì phần còn lại là tiền công theo tháng.
+    Widget ranks(double labelW) => LayoutBuilder(builder: (context, c) {
+          const rowH = 22.0;
+          final n = math.min(debtors.length, math.max(1, c.maxHeight ~/ rowH));
+          final rows = [
+            for (var i = 0; i < n; i++)
+              OvRankRow(
+                label: debtors[i].worker,
+                value: _short(debtors[i].owed),
+                fraction: debtors[i].owed / maxOwed,
+                color: cols[i % cols.length],
+                labelW: labelW,
+              ),
+          ];
+          final free = c.maxHeight - n * rowH;
+          if (free < 60) return _spread(rows);
+          return Column(children: [
+            SizedBox(height: n * rowH, child: _spread(rows)),
+            const SizedBox(height: 8),
+            Expanded(child: chart(c.maxWidth < 220 ? 6 : 12)),
+          ]);
+        });
 
     Widget body;
     switch (size) {
@@ -667,7 +782,7 @@ class _LaborW extends ConsumerWidget {
             OvText('còn nợ công'.tr),
             const SizedBox(height: 1),
             OvText('{0} người'.trf([debtors.length]), strong: true),
-            const Spacer(),
+            _fill(64, () => chart(6)),
             OvText('Công kỳ này {0}'.trf([_short(earned)])),
             const SizedBox(height: 5),
             OvStackBar([
@@ -705,9 +820,7 @@ class _LaborW extends ConsumerWidget {
               child: debtors.isEmpty
                   ? OvEmpty('Không còn nợ công.'.tr,
                       icon: Icons.check_circle_outline)
-                  : Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [ranks(3, 52)]),
+                  : ranks(52),
             ),
           ],
         );
@@ -731,10 +844,12 @@ class _LaborW extends ConsumerWidget {
                 [app.moneyIn, scheme.surfaceContainerHighest]),
             const SizedBox(height: 12),
             Expanded(
-              child: debtors.isEmpty
-                  ? OvEmpty('Không còn nợ công.'.tr,
-                      icon: Icons.check_circle_outline)
-                  : ranks(5, 80),
+              child: debtors.isNotEmpty
+                  ? ranks(80)
+                  : labor.isEmpty
+                      ? OvEmpty('Không còn nợ công.'.tr,
+                          icon: Icons.check_circle_outline)
+                      : chart(12),
             ),
           ],
         );
@@ -744,7 +859,7 @@ class _LaborW extends ConsumerWidget {
       title: _title(id),
       accent: app.moneyOut,
       trailing: _pills(size, id),
-      onTap: () => _openWide(context, ref, id, () => _goSub(ref, AppTab.stats, StatsSub.money)),
+      onTap: () => _openWide(context, ref, id, () => _goStats(ref, id, StatsSub.money)),
       child: body,
     );
   }
@@ -760,6 +875,7 @@ class _MiniFigure extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest.withValues(alpha: 0.6),
@@ -767,6 +883,7 @@ class _MiniFigure extends StatelessWidget {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           OvText(label, size: 11),
           const SizedBox(height: 2),
@@ -820,20 +937,20 @@ class _HarvestW extends ConsumerWidget {
     String kg(double v) => '${VnFormat.number(v)} kg';
 
     Widget body;
-    if (cur.batches.isEmpty && size == OvSize.l) {
+    // Tỉ trọng các loại hàng (chỗ trống của ô cao).
+    Widget gradePie() => LayoutBuilder(
+        builder: (context, c) => Center(
+              child: OvDonut(
+                values: [for (final g in grades) cur.kgByGrade[g]!],
+                colors: [for (var i = 0; i < grades.length; i++) cols[i]],
+                size: math.min(220, math.min(c.maxHeight, c.maxWidth)),
+                stroke: math.min(c.maxHeight, c.maxWidth) > 140 ? 18 : 11,
+              ),
+            ));
+
+    if (cur.batches.isEmpty) {
       body = OvEmpty('Chưa có đợt thu hoạch trong {0}'.trf([sp.span.label]),
           icon: Icons.shopping_basket_outlined);
-    } else if (cur.batches.isEmpty) {
-      body = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const OvBig('0', size: 28),
-          const SizedBox(height: 2),
-          OvText('Chưa có đợt thu hoạch'.tr),
-          const Spacer(),
-          OvText(sp.span.label),
-        ],
-      );
     } else {
       switch (size) {
         case OvSize.s:
@@ -845,7 +962,7 @@ class _HarvestW extends ConsumerWidget {
               OvText(kg(cur.totalKg)),
               const SizedBox(height: 4),
               OvDelta(delta),
-              const Spacer(),
+              _fill(80, gradePie),
               OvText(
                   '{0} {1}'.trf([
                     cur.profit >= 0 ? 'Lãi'.tr : 'Lỗ'.tr,
@@ -873,7 +990,7 @@ class _HarvestW extends ConsumerWidget {
                         .trf([kg(cur.totalKg), cur.batches.length])),
                     const SizedBox(height: 4),
                     OvDelta(delta),
-                    const Spacer(),
+                    _fill(80, gradePie),
                     OvText(
                         '{0} {1}'.trf([
                           cur.profit >= 0 ? 'Lãi'.tr : 'Lỗ'.tr,
@@ -964,30 +1081,34 @@ class _HarvestW extends ConsumerWidget {
                 child: grades.isEmpty
                     ? OvEmpty('Chưa có đợt thu hoạch'.tr,
                         icon: Icons.shopping_basket_outlined)
-                    : Row(children: [
-                        OvDonut(
-                          values: [for (final g in grades) cur.kgByGrade[g]!],
-                          colors: [
-                            for (var i = 0; i < grades.length; i++) cols[i]
+                    : LayoutBuilder(builder: (context, c) {
+                        final legend = Wrap(
+                          spacing: 12,
+                          runSpacing: 4,
+                          children: [
+                            for (var i = 0; i < grades.length; i++)
+                              OvLegend(
+                                  cols[i],
+                                  grades[i].label.replaceFirst('Hàng ', ''),
+                                  kg(cur.kgByGrade[grades[i]]!)),
                           ],
-                          size: 72,
-                          stroke: 10,
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Wrap(
-                            spacing: 12,
-                            runSpacing: 4,
-                            children: [
-                              for (var i = 0; i < grades.length; i++)
-                                OvLegend(
-                                    cols[i],
-                                    grades[i].label.replaceFirst('Hàng ', ''),
-                                    kg(cur.kgByGrade[grades[i]]!)),
-                            ],
-                          ),
-                        ),
-                      ]),
+                        );
+                        // Chỗ cao: vòng tròn to ở trên, chú giải ở dưới.
+                        if (c.maxHeight > c.maxWidth * 0.55) {
+                          return Column(children: [
+                            Expanded(child: gradePie()),
+                            const SizedBox(height: 10),
+                            legend,
+                          ]);
+                        }
+                        return Row(children: [
+                          SizedBox(
+                              width: math.min(c.maxHeight, c.maxWidth * 0.45),
+                              child: gradePie()),
+                          const SizedBox(width: 14),
+                          Expanded(child: legend),
+                        ]);
+                      }),
               ),
             ],
           );
@@ -998,7 +1119,7 @@ class _HarvestW extends ConsumerWidget {
       title: _title(id),
       accent: app.moneyIn,
       trailing: _pills(size, id),
-      onTap: () => _openWide(context, ref, id, () => _goSub(ref, AppTab.stats, StatsSub.recap)),
+      onTap: () => _openWide(context, ref, id, () => _goStats(ref, id, StatsSub.recap)),
       child: body,
     );
   }
@@ -1028,15 +1149,23 @@ class _CycleW extends ConsumerWidget {
             values: [c.progress, 1 - c.progress],
             colors: [color, scheme.surfaceContainerHighest],
             size: sz,
-            stroke: sz > 80 ? 12 : 9,
+            stroke: sz > 80 ? sz * 0.11 : 9,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Text(
                 age != null ? '$age' : '${c.daysSinceBloom ?? '—'}',
                 style: TextStyle(
-                    fontSize: sz > 80 ? 24 : 19, fontWeight: FontWeight.w800),
+                    fontSize: sz > 80 ? sz * 0.22 : 19, fontWeight: FontWeight.w800),
               ),
-              OvText(age != null ? 'ngày tuổi trái'.tr : 'ngày sau hoa'.tr,
-                  size: 9.5),
+              // Vòng nhỏ: chữ tự thu lại, không đè lên vòng.
+              SizedBox(
+                width: sz * 0.66,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: OvText(
+                      age != null ? 'ngày tuổi trái'.tr : 'ngày sau hoa'.tr,
+                      size: 9.5),
+                ),
+              ),
             ]),
           );
       String window() => c.harvestFrom == null
@@ -1045,12 +1174,19 @@ class _CycleW extends ConsumerWidget {
       switch (size) {
         case OvSize.s:
           body = Column(children: [
-            Expanded(child: Center(child: ring(74))),
+            Expanded(
+              child: LayoutBuilder(
+                  builder: (context, c) => Center(
+                      child: ring(math.min(c.maxHeight - 4, c.maxWidth)
+                          .clamp(60, 160)))),
+            ),
+            const SizedBox(height: 2),
             OvText(c.plotName, strong: true),
           ]);
         case OvSize.m:
-          body = Row(children: [
-            ring(92),
+          body = LayoutBuilder(
+              builder: (context, box) => Row(children: [
+            ring(math.min(box.maxHeight, box.maxWidth * 0.42).clamp(80, 160)),
             const SizedBox(width: 16),
             Expanded(
               child: Column(
@@ -1070,13 +1206,21 @@ class _CycleW extends ConsumerWidget {
                 ],
               ),
             ),
-          ]);
+          ]));
         case OvSize.l:
-          body = Column(
+          // Ít thuốc cách ly thì vòng to ra, còn lại giãn đều các dòng thuốc.
+          body = LayoutBuilder(builder: (context, box) {
+            const other = 84.0, rowH = 22.0;
+            final n = math.min(phi.length,
+                math.max(1, (box.maxHeight - other - 110) ~/ rowH));
+            final phiH = phi.isEmpty ? 56.0 : n * rowH;
+            return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(children: [
-                ring(110),
+                ring(math
+                    .min(box.maxHeight - other - phiH, box.maxWidth * 0.45)
+                    .clamp(80, 170)),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Column(
@@ -1114,22 +1258,20 @@ class _CycleW extends ConsumerWidget {
                 child: phi.isEmpty
                     ? OvEmpty('Không có thuốc đang cách ly.'.tr,
                         icon: Icons.shield_outlined)
-                    : Column(children: [
-                        for (final p in phi.take(3))
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 5),
-                            child: Row(children: [
-                              Icon(Icons.shield_outlined,
-                                  size: 14, color: app.stockLow),
-                              const SizedBox(width: 6),
-                              Expanded(child: OvText(p.itemName, strong: true)),
-                              OvText('còn {0} ngày'.trf([p.daysLeft])),
-                            ]),
-                          ),
+                    : _spread([
+                        for (final p in phi.take(n))
+                          Row(children: [
+                            Icon(Icons.shield_outlined,
+                                size: 14, color: app.stockLow),
+                            const SizedBox(width: 6),
+                            Expanded(child: OvText(p.itemName, strong: true)),
+                            OvText('còn {0} ngày'.trf([p.daysLeft])),
+                          ]),
                       ]),
               ),
             ],
           );
+          });
       }
     }
     return OvCard(
@@ -1210,7 +1352,13 @@ class _WeatherW extends ConsumerWidget {
               ]),
               const SizedBox(height: 2),
               OvText('Thấp nhất {0}'.trf([deg(t?.tmin)])),
-              const Spacer(),
+              _fill(
+                  64,
+                  () => OvColumns(
+                      values: rain,
+                      labels: labels,
+                      color: scheme.primary,
+                      highlight: 0)),
               Row(children: [
                 Icon(Icons.water_drop_outlined,
                     size: 14, color: scheme.primary),
@@ -1256,7 +1404,13 @@ class _WeatherW extends ConsumerWidget {
               ),
             ),
             const SizedBox(width: 14),
-            Expanded(flex: 6, child: Center(child: arc(56))),
+            Expanded(
+              flex: 6,
+              child: LayoutBuilder(
+                  builder: (context, c) => Center(
+                      child: arc((c.maxHeight - 36)
+                          .clamp(48, math.max(48, c.maxWidth * 0.55))))),
+            ),
           ]);
         case OvSize.l:
           body = Column(
@@ -1417,7 +1571,11 @@ class _TodayW extends ConsumerWidget {
             OvBig('${now.day}', size: 34),
             const SizedBox(height: 2),
             OvText(VnFormat.weekdayLong(now), strong: true, size: 13),
-            const Spacer(),
+            _fill(
+                70,
+                () => Center(
+                    child: _MiniFigure('{0} sau'.trf([nextTerm.name]),
+                        '{0} ngày'.trf([nextDays]), null))),
             OvText('Tiết {0}'.trf([term.name]),
                 strong: true, color: scheme.primary),
             OvText(lunarText),
@@ -1506,6 +1664,7 @@ class _TodayW extends ConsumerWidget {
                                 decoration:
                                     isToday ? selectedDayDecoration(scheme) : null,
                                 child: Stack(
+                                  clipBehavior: Clip.none,
                                   alignment: Alignment.center,
                                   children: [
                                     Text('$d',
@@ -1519,7 +1678,7 @@ class _TodayW extends ConsumerWidget {
                                                 : scheme.onSurface)),
                                     if (withShift.contains(d))
                                       Positioned(
-                                        bottom: 1,
+                                        bottom: -4,
                                         child: Container(
                                           width: 4,
                                           height: 4,

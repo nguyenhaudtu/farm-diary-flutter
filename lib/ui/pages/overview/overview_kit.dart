@@ -469,13 +469,18 @@ class OvColumns extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    AnimatedContainer(
+                    // Chạy theo tỉ lệ, không theo chiều cao: ô đổi cỡ thì cột
+                    // vừa khung ngay, không tràn giữa chừng.
+                    TweenAnimationBuilder<double>(
+                      tween: Tween(end: maxV <= 0 ? 0 : values[i] / maxV),
                       duration: const Duration(milliseconds: 300),
-                      height:
-                          maxV <= 0 ? 3 : math.max(3, plotH * values[i] / maxV),
-                      decoration: BoxDecoration(
-                        color: i == hi ? color : color.withValues(alpha: 0.35),
-                        borderRadius: BorderRadius.circular(4),
+                      builder: (context, f, _) => Container(
+                        height: math.min(plotH, math.max(3, plotH * f)),
+                        decoration: BoxDecoration(
+                          color:
+                              i == hi ? color : color.withValues(alpha: 0.35),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
                       ),
                     ),
                     if (labels.isNotEmpty)

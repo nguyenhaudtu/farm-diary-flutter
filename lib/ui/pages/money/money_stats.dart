@@ -127,7 +127,7 @@ class _CostSection extends ConsumerWidget {
         CostStats.of(facts: facts, expenses: expenses, span: span.lastYear());
     final months =
         CostStats.last12(facts: facts, expenses: expenses, now: DateTime.now());
-    final change = cost.changeVs(before);
+    final change = span.unbounded ? null : cost.changeVs(before);
     final inSpan = [
       for (final s in shifts)
         if (s.status != ShiftStatus.planned && span.contains(s.date)) s,

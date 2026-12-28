@@ -285,7 +285,7 @@ class TinyCost extends ConsumerWidget {
       icon: Icons.pie_chart_outline_rounded,
       title: 'Chi phí'.tr,
       value: VnFormat.moneyCompact(cost.total),
-      sub: statsPeriodLabels[idx.clamp(0, 2)].tr,
+      sub: statsPeriodKinds[idx].label,
       more: [
         for (final (label, value, _) in parts.take(3))
           '$label ${VnFormat.moneyCompact(value)}',
@@ -310,7 +310,7 @@ class TinyWork extends ConsumerWidget {
       icon: Icons.bar_chart_rounded,
       title: 'Ca làm'.tr,
       value: '${r.done.length}',
-      sub: statsPeriodLabels[idx.clamp(0, 2)].tr,
+      sub: statsPeriodKinds[idx].label,
       more: [
         for (final e in r.entries.take(3))
           '${WorkType.labelOf(e.key)}: ${e.value}',

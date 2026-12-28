@@ -29,7 +29,8 @@ class StatsPeriodChips extends ConsumerWidget {
         child: Row(
       spacing: ChoiceStyle.of(context).gap,
       children: [
-        for (var i = 0; i < 3; i++) ...[
+        for (var i = 0; i < statsPeriodKinds.length; i++)
+          if (i < 3 || i == idx) ...[
           Expanded(
             child: ChoiceChip(
               visualDensity: VisualDensity.compact,
@@ -37,7 +38,7 @@ class StatsPeriodChips extends ConsumerWidget {
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               label: SizedBox(
                 width: double.infinity,
-                child: Text(statsPeriodLabels[i].tr,
+                child: Text(statsPeriodKinds[i].label,
                     textAlign: TextAlign.center, maxLines: 1),
               ),
               selected: idx == i,
@@ -116,7 +117,7 @@ class CostStatsDetail extends ConsumerWidget {
     final cost = CostStats.of(facts: facts, expenses: expenses, span: span);
     final before =
         CostStats.of(facts: facts, expenses: expenses, span: span.lastYear());
-    final change = cost.changeVs(before);
+    final change = span.unbounded ? null : cost.changeVs(before);
     final inSpan = [
       for (final s in shifts)
         if (s.status != ShiftStatus.planned && span.contains(s.date)) s,

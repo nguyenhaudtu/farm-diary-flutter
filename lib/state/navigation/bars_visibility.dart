@@ -10,7 +10,7 @@ final barsVisibleProvider = Provider<ValueNotifier<bool>>((ref) {
 });
 
 /// Bấm lại nút điều hướng của trang đang xem: ẩn thanh công cụ + thanh chức
-/// năng cho tới khi bấm lần nữa hoặc sang trang khác. Thanh điều hướng vẫn hiện.
+/// năng ở MỌI trang cho tới khi bấm lần nữa. Thanh điều hướng vẫn hiện.
 final barsTapHiddenProvider = Provider<ValueNotifier<bool>>((ref) {
   final n = ValueNotifier<bool>(false);
   ref.onDispose(n.dispose);
@@ -36,7 +36,21 @@ final pageBarShownProvider =
   return n;
 });
 
-/// Nút "lên đầu trang" đang hiện (để nút nổi khác, vd. tìm kiếm, nằm cao hơn).
+/// Chiều cao các thanh nổi ở đáy của trang vừa phát sự kiện cuộn. Trang ghi
+/// trước, vỏ ứng dụng đọc ngay sau đó để biết ẩn thanh thì trang ngắn lại bao nhiêu.
+class BarsReserve {
+  double bottom = 0;
+
+  double take() {
+    final v = bottom;
+    bottom = 0;
+    return v;
+  }
+}
+
+final barsReserveProvider = Provider<BarsReserve>((_) => BarsReserve());
+
+/// Nút "lên đầu trang" đang hiện (để nút nổi khác, vd. tìm kiếm, đứng cạnh nó).
 final scrollTopShownProvider = Provider<ValueNotifier<bool>>((ref) {
   final n = ValueNotifier<bool>(false);
   ref.onDispose(n.dispose);

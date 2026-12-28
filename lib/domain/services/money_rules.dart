@@ -9,9 +9,12 @@ enum MoneyPeriodKind {
   week('Tuần'),
   month('Tháng'),
   season('Vụ'),
-  day('Ngày');
+  day('Ngày'),
+  year('Năm'),
+  all('Tất cả');
 
-  /// Kỳ dài (Nhật ký, Tổng quan); Thống kê có thêm kỳ một ngày.
+  /// Kỳ dài (Nhật ký, Tổng quan); Thống kê có thêm kỳ một ngày. Năm và Tất cả
+  /// chỉ có khi mở từ widget Tổng quan đang xem kỳ đó.
   static const ranges = [week, month, season];
   static const withDay = [day, week, month, season];
 
@@ -49,6 +52,9 @@ class DateSpan {
     final x = Day.of(d);
     return !x.isBefore(from) && !x.isAfter(to);
   }
+
+  /// Không giới hạn đầu (Tất cả, chưa có vụ): không so được với năm trước.
+  bool get unbounded => from.year <= 2000;
 
   /// Cùng kỳ năm trước.
   DateSpan lastYear() => DateSpan(
@@ -119,8 +125,15 @@ abstract final class MoneyPeriod {
         }
         final s = seasons[season.clamp(0, seasons.length - 1)];
         return DateSpan(s.start, s.end ?? Day.add(now, 3650), s.name);
+      case MoneyPeriodKind.year:
+        return _year(now.year);
+      case MoneyPeriodKind.all:
+        return DateSpan(DateTime(2000), Day.add(now, 3650), 'Tất cả'.tr);
     }
   }
+
+  static DateSpan _year(int y) =>
+      DateSpan(DateTime(y), DateTime(y, 12, 31), 'Năm {0}'.trf([y]));
 
   /// Kỳ liền trước để so sánh: 7 ngày / 1 tháng ngay trước, vụ cũ hơn.
   /// Không có vụ cũ hơn → null.
@@ -144,6 +157,10 @@ abstract final class MoneyPeriod {
         if (i + 1 >= seasons.length) return null;
         return resolve(
             kind: kind, now: now, seasons: seasons, season: i + 1);
+      case MoneyPeriodKind.year:
+        return _year(now.year - 1);
+      case MoneyPeriodKind.all:
+        return null;
     }
   }
 }

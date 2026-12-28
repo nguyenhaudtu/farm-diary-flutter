@@ -383,10 +383,18 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
   }
 
   /// Màn lớn: ô Vừa giãn thành hai hàng thì hiện nội dung cỡ Lớn; ô thấp hơn cỡ
-  /// gốc thì thu nhỏ đều nội dung (không tràn).
+  /// gốc thì thu nhỏ đều nội dung (không tràn), cao hơn thì phóng to vừa bề ngang.
   Widget _wideContent(OvItem it, Rect r, {bool cached = true}) {
     final size = it.size == OvSize.m && r.height >= 300 ? OvSize.l : it.size;
-    final scale = math.min(1.0, r.height / ovHeight(size));
+    final minW = switch (size) {
+      OvSize.s => 150.0,
+      OvSize.m => 300.0,
+      OvSize.l => 330.0,
+    };
+    final tall = r.height / ovHeight(size);
+    final scale = tall <= 1
+        ? tall
+        : math.max(1.0, math.min(1.4, math.min(tall, r.width / minW)));
     return FittedBox(
       fit: BoxFit.fill,
       child: SizedBox(

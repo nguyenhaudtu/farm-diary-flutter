@@ -300,17 +300,21 @@ class _FloatAreaState extends ConsumerState<FloatArea> {
               ),
             ),
             if (bar != null)
-              // Điện thoại: nút "lên đầu trang" hiện thì hàng nút nằm cao hơn nó.
+              // Điện thoại: nút "lên đầu trang" (góc phải) hiện thì hàng nút đứng
+              // ngang bên trái nó, sát đáy.
               ValueListenableBuilder<bool>(
                 valueListenable: ref.read(scrollTopShownProvider),
-                builder: (context, topShown, child) => AnimatedPositioned(
-                  duration: barSlideDuration,
-                  curve: Curves.easeOutCubic,
-                  left: 16,
-                  right: 16,
-                  bottom: safe + (topShown && !wide ? 52 : 16),
-                  child: child!,
-                ),
+                builder: (context, topShown, child) {
+                  final beside = topShown && !wide;
+                  return AnimatedPositioned(
+                    duration: barSlideDuration,
+                    curve: Curves.easeOutCubic,
+                    left: 16,
+                    right: beside && !left ? 72 : 16,
+                    bottom: safe + (beside ? -2 : 16),
+                    child: child!,
+                  );
+                },
                 child: ValueListenableBuilder<bool>(
                   valueListenable: _hidden,
                   builder: (context, scrolled, child) {
