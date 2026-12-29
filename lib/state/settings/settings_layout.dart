@@ -96,8 +96,9 @@ const settingsEntries = <SettingsEntry>[
       'cẩm nang hướng dẫn chăm sóc giai đoạn việc cần làm thanh công cụ'),
   SettingsEntry('recipes', SettingsTab.garden, 'Công thức', Icons.science_outlined,
       'công thức pha phân thuốc liều lượng nước thanh công cụ'),
-  SettingsEntry('csv', SettingsTab.garden, 'Xuất thống kê (CSV)',
-      Icons.table_chart_outlined, 'csv excel xuất bảng số liệu chia sẻ'),
+  SettingsEntry('csv', SettingsTab.garden, 'Xuất dữ liệu',
+      Icons.table_chart_outlined,
+      'excel xlsx markdown md pdf ảnh gemini ai phân tích xuất thống kê bảng số liệu chia sẻ'),
 ];
 
 /// Ẩn / hiện và thứ tự các mục của từng tab (lưu cục bộ theo từng máy).

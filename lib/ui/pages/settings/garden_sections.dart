@@ -13,7 +13,7 @@ import '../../../domain/services/plot_rows.dart';
 import '../../../domain/services/tree_rules.dart';
 import '../../../state/db_providers.dart';
 import '../../../state/today_data.dart';
-import '../../forms/csv_export_dialog.dart';
+import '../../forms/export_dialog.dart';
 import '../../forms/form_kit.dart';
 import 'garden_forms.dart';
 import '../../../core/i18n/i18n.dart';
@@ -753,23 +753,23 @@ class _ItemGroupsSectionState extends ConsumerState<ItemGroupsSection> {
     );
   }
 }
-// ==================================================================== CSV
+// ==================================================================== Xuất dữ liệu
 
-class CsvSettingsSection extends ConsumerWidget {
-  const CsvSettingsSection({super.key});
+class ExportSettingsSection extends StatelessWidget {
+  const ExportSettingsSection({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Column(
+  Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _sub(context,
-              'Chọn các bảng số liệu (tổng kết, mùa, ca & công, kho) rồi xuất ra file CSV.'.tr),
+              'Gom toàn bộ dữ liệu theo kỳ (ca làm, phân thuốc, công, kho, chi phí, thu hoạch, thời tiết, ảnh) thành file Markdown, Excel và PDF ảnh để đưa cho Gemini phân tích.'.tr),
           Align(
             alignment: Alignment.centerLeft,
             child: FilledButton.tonalIcon(
-              onPressed: () => showCsvExportDialog(context, ref),
+              onPressed: () => showExportDialog(context),
               icon: const Icon(Icons.table_chart_outlined),
-              label: Text('Chọn và xuất CSV'.tr),
+              label: Text('Chọn kỳ và xuất'.tr),
             ),
           ),
         ],

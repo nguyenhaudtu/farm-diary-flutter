@@ -9,7 +9,7 @@ Cập nhật: 27/11/2026. Đặt tại gốc dự án (`fl/CLAUDE.md`).
   - Giao diện, hiệu ứng, màn hình lớn/Tablet, Hôm nay, Thư viện: `docs/01-giao-dien-hieu-ung.md`
   - Ca làm, ngày tháng, chu kỳ, công thức pha, nhắc việc: `docs/02-ca-lam-ngay-thang.md`
   - Kho phân thuốc, vật tư, tồn kho bình quân, công làm: `docs/03-kho-vat-tu-cong.md`
-  - Chi phí, trả công/nợ, thống kê, tổng kết mùa, CSV: `docs/04-chi-phi-thong-ke.md`
+  - Chi phí, trả công/nợ, thống kê, tổng kết mùa, xuất dữ liệu: `docs/04-chi-phi-thong-ke.md`
   - Cài đặt 3 tab, đồng bộ Google Sheets/Drive, thời tiết, OTA: `docs/05-cai-dat-dong-bo.md`
 - **Kiểm thử:** Chạy `flutter analyze` và `flutter test` sau mỗi bước. Kiểm tra trên cả điện thoại (S24 Ultra, 360–412 px), Tablet (Tab S9, iPadOS) và Desktop (1280, 1920 px), cả **Sáng** và **Tối**.
 - **Bảo mật:** Không tự nhập mật khẩu, token hay khóa API vào mã nguồn.

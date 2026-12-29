@@ -74,13 +74,10 @@ const Map<String, String> enR1 = {
       'Only removes rows created by "Load sample data"; data you entered yourself is kept. Cannot be undone.',
   'Chỉ xóa ảnh gốc đã xác nhận có trên Drive.':
       'Only deletes original photos confirmed to be on Drive.',
-  'Chọn các bảng số liệu (tổng kết, mùa, ca & công, kho) rồi xuất ra file CSV.':
-      'Choose the data tables (summary, season, shifts & labor, stock) and export them as CSV.',
   'Chọn hàm **installTriggers**, bấm **Chạy** (để thời tiết tự cập nhật mỗi sáng).':
       'Select the function **installTriggers** and tap **Run** (so the weather updates every morning).',
   'Chọn lô.': 'Choose a plot.',
   'Chọn màu tùy chỉnh': 'Choose a custom color',
-  'Chọn và xuất CSV': 'Choose and export CSV',
   'Cuộn xuống ẩn luôn thanh điều hướng 4 tab (cùng thanh lọc); cuộn lên hoặc chạm cuối trang thì hiện lại, vừa khít nội dung.':
       'Scrolling down also hides the 4-tab navigation bar (with the filter bar); scrolling up or tapping at the end of the page shows it again, fitting the content.',
   'Cài đè, giữ nguyên toàn bộ dữ liệu trên máy.':
@@ -367,7 +364,6 @@ const Map<String, String> enR1 = {
       'You can see this guide again in **Settings › Connection**.',
   'Xem thêm ({0})': 'See more ({0})',
   'Xong rồi!': 'All done!',
-  'Xuất CSV': 'Export CSV',
   'Xuất sao lưu': 'Export backup',
   'Xuất toàn bộ dữ liệu trên máy ra một file JSON, hoặc nhập lại từ file đó. File không chứa mã khóa đồng bộ.':
       'Export all data on this device to a JSON file, or import it back from that file. The file does not contain the sync access key.',
@@ -485,7 +481,6 @@ const Map<String, String> enR1 = {
   'Loại công việc': 'Task types',
   'Nhóm phân thuốc': 'Agrochemical groups',
   'Nhóm vật tư': 'Supply groups',
-  'Xuất thống kê (CSV)': 'Export statistics (CSV)',
   'T2': 'Mon',
   'T3': 'Tue',
   'T4': 'Wed',

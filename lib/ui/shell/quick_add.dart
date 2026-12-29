@@ -13,7 +13,7 @@ import '../../state/settings/view_memory.dart';
 import '../../domain/models/stock_item.dart';
 import '../details/master_detail.dart';
 import '../forms/item_form.dart';
-import '../forms/csv_export_dialog.dart';
+import '../forms/export_dialog.dart';
 import '../forms/money_forms.dart';
 import '../forms/recipe_actions.dart';
 import '../forms/shift_actions.dart';
@@ -35,7 +35,7 @@ enum QuickAddAction {
   addShift('Thêm ca', Icons.add_task_rounded),
 
   /// Chỉ hiện trong menu giữ nút + ở Thống kê › Tổng chi.
-  exportCsv('Xuất CSV', Icons.file_download_outlined);
+  exportData('Xuất dữ liệu', Icons.file_download_outlined);
 
   const QuickAddAction(this._label, this.icon);
   final String _label;
@@ -70,8 +70,8 @@ Future<void> performQuickAdd(
   // ref của nút + cũng chết cùng nút: đọc provider qua container.
   final container = ProviderScope.containerOf(context);
   BuildContext live() => nav.overlay?.context ?? nav.context;
-  if (a == QuickAddAction.exportCsv) {
-    await showCsvExportDialog(context, ref);
+  if (a == QuickAddAction.exportData) {
+    await showExportDialog(context);
     return;
   }
   if (a == QuickAddAction.pesticide || a == QuickAddAction.supply) {
@@ -131,12 +131,12 @@ Future<void> showQuickAddMenu(
   BuildContext context,
   WidgetRef ref, {
   required bool asPopup,
-  bool includeCsv = false,
+  bool includeExport = false,
 }) async {
   HapticFeedback.mediumImpact();
   final actions = [
     for (final a in QuickAddAction.values)
-      if (a != QuickAddAction.exportCsv || includeCsv) a,
+      if (a != QuickAddAction.exportData || includeExport) a,
   ];
   final QuickAddAction? picked;
   if (asPopup) {
@@ -344,12 +344,12 @@ class QuickAddButton extends ConsumerWidget {
     }
 
     // Màn rộng (cả cột gọn): menu bật cạnh nút; điện thoại: bảng trượt lên.
-    // Thống kê › Tổng chi: menu giữ có thêm mục Xuất CSV.
+    // Thống kê › Tổng chi: menu giữ có thêm mục Xuất dữ liệu.
     void onLongPress() {
       final memory = ref.read(viewMemoryProvider);
-      final csv = nav.currentTab == AppTab.stats &&
+      final export = nav.currentTab == AppTab.stats &&
           memory.index(ViewMemory.statsTab, StatsSub.count) == StatsSub.cost;
-      showQuickAddMenu(context, ref, asPopup: context.isWide, includeCsv: csv);
+      showQuickAddMenu(context, ref, asPopup: context.isWide, includeExport: export);
     }
 
     final g = GlassStyle.of(context);

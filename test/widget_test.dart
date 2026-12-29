@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:farm_diary/ui/widgets/float_button.dart';
 import 'package:farm_diary/ui/widgets/share_pie.dart';
@@ -22,6 +23,8 @@ import 'package:image/image.dart' as img;
 import 'package:farm_diary/domain/models/item_image.dart';
 import 'package:farm_diary/domain/services/image_compress.dart';
 import 'package:farm_diary/ui/forms/photo_save.dart';
+import 'package:farm_diary/ui/forms/export_dialog.dart';
+import 'package:farm_diary/domain/models/export_report.dart';
 import 'package:farm_diary/ui/pages/library/photo_viewer.dart';
 import 'package:farm_diary/ui/pages/misc/guide_page.dart';
 
@@ -1747,10 +1750,16 @@ void main() {
         await teardown(tester);
       });
 
-      testWidgets('Thống kê › Tổng chi: biểu đồ Cột/Tròn, tổng kết mùa, ghi đợt thu hoạch, CSV',
+      testWidgets('Thống kê › Tổng chi: biểu đồ Cột/Tròn, tổng kết mùa, ghi đợt thu hoạch, xuất dữ liệu',
           (tester) async {
         await sized(tester, const Size(1280, 800));
-        await pumpApp(tester);
+        final sent = <ExportFile>[];
+        await pumpApp(tester, extraOverrides: [
+          exportShareProvider.overrideWithValue((files) async {
+            sent.addAll(files);
+            return true;
+          }),
+        ]);
         await twoWorkShifts(tester);
         await goTab(tester, 'Thống kê');
         await subTab(tester, 'Tổng chi');
@@ -1770,15 +1779,46 @@ void main() {
         await settle(tester);
         expect(find.byType(SharePie), findsNothing);
 
-        // Xuất CSV nằm trong menu giữ nút + (chỉ ở Thống kê › Tổng chi).
+        // Xuất dữ liệu nằm trong menu giữ nút + (chỉ ở Thống kê › Tổng chi).
         await tester.longPress(find.byType(QuickAddButton).first);
         await settle(tester);
-        await tester.tap(find.text('Xuất CSV'));
+        await tester.tap(find.text('Xuất dữ liệu'));
         await settle(tester);
-        expect(find.text('Tổng kết cuối mùa'), findsOneWidget);
-        expect(find.text('Danh sách ca làm + công làm'), findsOneWidget);
-        await tester.tap(find.descendant(
-            of: find.byType(Dialog), matching: find.byIcon(Icons.close_rounded)));
+        Finder inExport(String t) => find.descendant(
+            of: find.byType(Dialog), matching: find.text(t));
+        await tester.tap(inExport('Tất cả'));
+        await settle(tester);
+        expect(find.byTooltip('Kỳ trước'), findsNothing);
+        await tester.tap(inExport('Tùy chỉnh'));
+        await settle(tester);
+        expect(inExport('Từ ngày'), findsOneWidget);
+        await tester.tap(inExport('Năm'));
+        await settle(tester);
+        await tester.tap(inExport('Excel (.xlsx)'));
+        await tester.tap(inExport('Markdown (.md)'));
+        await settle(tester);
+        // Chưa chọn dạng file nào thì không xuất được.
+        expect(
+            tester
+                .widget<FilledButton>(find.ancestor(
+                    of: inExport('Chia sẻ'),
+                    matching: find.byType(FilledButton)))
+                .onPressed,
+            isNull);
+        await tester.tap(inExport('Markdown (.md)'));
+        await settle(tester);
+        await tester.tap(inExport('Chia sẻ'));
+        for (var i = 0; i < 60 && sent.isEmpty; i++) {
+          await settle(tester);
+        }
+        await settle(tester);
+        expect(tester.takeException(), isNull);
+        expect(sent.map((f) => f.name.split('.').last), ['md']);
+        expect(utf8.decode(sent.single.bytes), contains('## Ca làm'));
+        expect(find.byType(Dialog), findsNothing);
+        expect((await SharedPreferences.getInstance()).getString('ui.export.kind'),
+            'year');
+        await tester.pump(const Duration(seconds: 5));
         await settle(tester);
 
         // Tổng kết mùa đã gộp vào Tổng kết: chọn kỳ Vụ.

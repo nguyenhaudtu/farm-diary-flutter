@@ -95,14 +95,22 @@ class FormBody extends StatelessWidget {
     required this.onSave,
     this.saveLabel,
     this.saving = false,
+    this.savingLabel,
     this.error,
+    this.cancelLabel,
+    this.onCancel,
   });
 
   final List<Widget> children;
   final VoidCallback? onSave;
   final String? saveLabel;
   final bool saving;
+  final String? savingLabel;
   final String? error;
+
+  /// Đổi nút Hủy thành việc khác (form vẫn đóng được bằng nút X).
+  final String? cancelLabel;
+  final VoidCallback? onCancel;
 
   @override
   Widget build(BuildContext context) {
@@ -131,15 +139,19 @@ class FormBody extends StatelessWidget {
             children: [
               Expanded(
                 child: OutlinedButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: Text('Hủy'.tr),
+                  onPressed: cancelLabel == null
+                      ? () => Navigator.of(context).pop()
+                      : onCancel,
+                  child: Text(cancelLabel ?? 'Hủy'.tr),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: FilledButton(
                   onPressed: saving ? null : onSave,
-                  child: Text(saving ? 'Đang lưu…'.tr : (saveLabel ?? 'Lưu'.tr)),
+                  child: Text(saving
+                      ? (savingLabel ?? 'Đang lưu…'.tr)
+                      : (saveLabel ?? 'Lưu'.tr)),
                 ),
               ),
             ],

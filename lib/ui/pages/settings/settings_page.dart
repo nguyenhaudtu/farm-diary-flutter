@@ -50,7 +50,7 @@ Widget settingsBody(String id) => switch (id) {
       'seasons' => const SeasonsSection(),
       'pesticideGroups' => const ItemGroupsSection(kind: StockKind.pesticide),
       'supplyGroups' => const ItemGroupsSection(kind: StockKind.supply),
-      'csv' => const CsvSettingsSection(),
+      'csv' => const ExportSettingsSection(),
       _ => const SizedBox.shrink(),
     };
 

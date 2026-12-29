@@ -1,3 +1,8 @@
+## 2.34.0 (84)
+- Xuất dữ liệu (Cài đặt › Vườn, hoặc giữ nút + ở Thống kê › Tổng chi): gom toàn bộ dữ liệu theo Tuần, Tháng, Năm, Vụ, Tất cả hoặc khoảng ngày tự chọn thành file Markdown và Excel để đưa cho Gemini phân tích.
+- Kèm ảnh: ảnh ca làm, phân thuốc, vật tư trong kỳ gom vào file PDF, có mã khớp với bảng Ảnh.
+- Có thể ẩn tên người làm trước khi xuất. Chia sẻ thẳng sang ứng dụng khác hoặc lưu về máy.
+- Bỏ xuất CSV, thay bằng file Excel đầy đủ hơn.
 ## 2.33.0 (83)
 - Cuộn tới cuối trang ngắn không còn bị giật; nút tìm kiếm ở Kho nằm sát dưới, ngang hàng nút lên đầu trang, không còn lơ lửng.
 - Bấm lại nút điều hướng để ẩn thanh công cụ và thanh chức năng: ẩn ở một trang thì mọi trang cùng ẩn, bật lại thì cùng hiện.

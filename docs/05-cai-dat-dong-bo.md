@@ -45,7 +45,7 @@
 - **Chu kỳ ra hoa & Ngưỡng tuổi trái (`cycles`):** Khai báo ngày làm bông (`bloomStartDate`), ngày xổ nhụy (`pollinationDate`), mốc thu hoạch dự kiến (105–120 ngày).
 - **Nhắc tưới:** Thiết lập chu kỳ ngày tưới mặc định theo từng giai đoạn sinh trưởng.
 - **Vụ mùa (`seasons`):** Danh sách vụ mùa, tạo vụ mới, sửa ngày bắt đầu/kết thúc vụ.
-- **Xuất thống kê (CSV):** Chọn các bảng số liệu cần xuất ra file CSV.
+- **Xuất dữ liệu (2.34.0):** gom dữ liệu theo kỳ thành file Markdown, Excel và PDF ảnh, xem `docs/04-chi-phi-thong-ke.md` mục 4.
 
 ## 2. Cơ chế Đồng bộ Google Sheets & Drive (`Code12.gs`)
 - **Giao thức:** Gửi `POST` JSON dạng `text/plain` `{key, action, ...}` tới URL Apps Script. Client Dart **bắt buộc tự xử lý HTTP `302` redirect** bằng cách `GET` theo header `location`.
