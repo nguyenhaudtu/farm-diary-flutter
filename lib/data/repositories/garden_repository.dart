@@ -31,7 +31,14 @@ class GardenRepository {
   static const kLng = 'garden.lng';
   static const kPlace = 'garden.place';
   static const kMatureAge = 'garden.matureAge';
-  static String kWater(String stageCode) => 'garden.waterDays.$stageCode';
+  static const kWaterDays = 'garden.waterDays.';
+  static const kWaterMinutes = 'garden.waterMin.';
+
+  /// Giai đoạn tự chọn để tính lịch tưới (không có = tự động).
+  static const kWaterStage = 'garden.waterStage';
+
+  /// Dòng nhắc tưới ở Ca dự kiến, trang Ca làm (mặc định bật).
+  static const kWaterRemind = 'garden.waterRemind';
 
   /// Nhóm tự thêm của từng loại hàng (khóa pp.itemGroups. + mã loại).
   static String kGroups(StockKind k) => 'app.itemGroups.${k.code}';
@@ -235,8 +242,21 @@ class GardenRepository {
     if (days != null && (days < 1 || days > 30)) {
       throw GardenException('Chu kỳ tưới từ 1 đến 30 ngày.');
     }
-    return _settings.set(kWater(stageCode), days);
+    return _settings.set('$kWaterDays$stageCode', days);
   }
+
+  /// Số phút tưới theo giai đoạn; null = theo ca tưới gần nhất.
+  Future<void> setWaterMinutes(String stageCode, int? minutes) async {
+    if (minutes != null && (minutes < 1 || minutes > 600)) {
+      throw GardenException('Số phút tưới từ 1 đến 600.');
+    }
+    return _settings.set('$kWaterMinutes$stageCode', minutes);
+  }
+
+  Future<void> setWaterStage(String? stageCode) =>
+      _settings.set(kWaterStage, stageCode);
+
+  Future<void> setWaterRemind(bool on) => _settings.set(kWaterRemind, on);
 
   Future<void> setMatureAge(int years) async {
     if (years < 1 || years > 10) throw GardenException('Tuổi từ 1 đến 10 năm.');

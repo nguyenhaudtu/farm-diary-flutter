@@ -200,21 +200,7 @@ class TinyWater extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final now = DateTime.now();
-    final stage = ref.watch(currentStageProvider).value;
-    final override = ref.watch(waterIntervalProvider(stage)).value;
-    final rows = ref.watch(weatherRowsProvider).value ?? const [];
-    final rain = [
-      _on(rows, now)?.rain ?? 0,
-      _on(rows, Day.add(now, 1))?.rain ?? 0,
-    ].reduce((a, b) => a > b ? a : b);
-    final advice = Watering.advise(
-      stage: stage,
-      now: now,
-      lastWater: Watering.lastWatering(ref.watch(shiftsProvider), now),
-      rainMm: rain,
-      intervalOverride: override,
-    );
+    final advice = ref.watch(waterAdviceProvider);
     final due = advice.dueIn;
     final overdue = (due ?? 1) <= 0 && !advice.rainHold;
     return TinyCard(

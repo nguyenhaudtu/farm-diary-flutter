@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../core/platform/ios_web.dart';
 import '../../domain/models/photo.dart';
 import '../../state/db_providers.dart';
 import 'form_kit.dart';
@@ -19,6 +20,7 @@ Future<void> _sharePhoto(String fileName, Uint8List bytes) async {
   await SharePlus.instance.share(ShareParams(
     files: [XFile.fromData(bytes, mimeType: 'image/jpeg', name: fileName)],
     fileNameOverrides: [fileName],
+    downloadFallbackEnabled: !iosWeb,
   ));
 }
 

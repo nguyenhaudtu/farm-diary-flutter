@@ -1,44 +1,38 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:drift/drift.dart';
+import 'package:flutter/services.dart' show ByteData, rootBundle;
 import 'package:image/image.dart' as img;
 
-import '../../domain/models/export_report.dart';
+import '../../core/i18n/i18n.dart';
 import '../../domain/models/farm_enums.dart';
 import '../../domain/models/item_image.dart';
 import '../../domain/models/money_entry.dart';
 import '../../domain/models/photo.dart';
+import '../../domain/models/report_doc.dart';
 import '../../domain/models/shift.dart';
-import '../../domain/services/day.dart';
 import '../../domain/services/export_period.dart';
 import '../../domain/services/mix_order.dart';
 import '../../domain/services/money_rules.dart';
-import '../../domain/services/plot_rows.dart';
-import '../../domain/services/report_files.dart';
+import '../../domain/services/report_pdf.dart';
+import '../../domain/services/shift_weather.dart';
 import '../local/app_database.dart';
 import '../repositories/farm_queries.dart';
 import '../repositories/image_repository.dart';
-import '../repositories/recipe_repository.dart';
 
-const _m = ExportType.money;
-const _n = ExportType.number;
-const _d = ExportType.date;
-
-/// Gom toàn bộ dữ liệu của một kỳ thành báo cáo để đưa cho AI phân tích.
-/// Tên bảng, tên cột luôn bằng tiếng Việt (dữ liệu ghi bằng tiếng Việt).
+/// Gom dữ liệu một mục (ca làm / phân thuốc / chi phí, công) của một kỳ rồi
+/// dựng thành file PDF. Nội dung file luôn bằng tiếng Việt.
 /// Không đưa vào: vị trí vườn, mã khóa đồng bộ, địa chỉ Web App.
 class ReportService {
-  ReportService(this.db);
+  ReportService(this.db, {Future<ByteData> Function(String asset)? loadAsset})
+      : _load = loadAsset ?? rootBundle.load;
 
   final AppDatabase db;
+  final Future<ByteData> Function(String asset) _load;
 
   /// Tổng dung lượng ảnh gốc tối đa trong một lần xuất; quá mức thì các ảnh
   /// cũ hơn dùng ảnh nhỏ để máy không hết bộ nhớ.
-  static const maxPhotoBytes = 60 * 1024 * 1024;
-
-  /// Mỗi file PDF không quá cỡ này (quá thì tách phần 2, 3…).
-  static const maxPdfBytes = 30 * 1024 * 1024;
+  static const maxPhotoBytes = 40 * 1024 * 1024;
 
   /// Lấy giá trị đầu của stream mà không chờ việc hủy (`stream.first` chờ hủy
   /// xong mới trả, có thể treo khi giao diện đang nghe cùng truy vấn).
@@ -55,871 +49,683 @@ class ReportService {
     return c.future;
   }
 
-  Future<List<T>> _rows<T>(Selectable<T> q) => q.get();
+  // ========================================================= Danh sách để chọn
 
-  Future<ExportReport> build({
+  /// Các ca / mặt hàng của kỳ để tick chọn. Chi phí, công: không có danh sách.
+  Future<List<ReportOption>> options({
+    required ReportSection section,
+    required DateSpan span,
+  }) async {
+    if (section == ReportSection.money) return const [];
+    final q = FarmQueries(db);
+    final photos = await _once(q.watchPhotos());
+    final pics = <String, int>{};
+    for (final p in photos) {
+      final id = p.shiftId ?? p.itemId;
+      if (id != null) pics[id] = (pics[id] ?? 0) + 1;
+    }
+    String count(String id) => (pics[id] ?? 0) == 0
+        ? 'Không có ảnh'.tr
+        : '{0} ảnh'.trf([pics[id]]);
+
+    if (section == ReportSection.shifts) {
+      return [
+        for (final s in _inSpan(await _once(q.watchShifts()), span).reversed)
+          ReportOption(
+              s.id,
+              s.displayName,
+              [_dmy(s.date), s.status.label, count(s.id)].join(' · ')),
+      ];
+    }
+    final items = await _items(span);
+    return [
+      for (final i in items.list)
+        ReportOption(
+            i.id,
+            i.name,
+            [
+              i.kind.label,
+              if (items.uses[i.id] != null)
+                '{0} ca'.trf([items.uses[i.id]!.length]),
+              count(i.id),
+            ].join(' · ')),
+    ];
+  }
+
+  static List<Shift> _inSpan(List<Shift> all, DateSpan span) => [
+        for (final s in all)
+          if (span.contains(s.date)) s,
+      ]..sort((a, b) => a.date.compareTo(b.date));
+
+  /// Mặt hàng có dùng trong ca hoặc có phiếu kho trong kỳ (kỳ Tất cả: mọi mặt
+  /// hàng đang có), kèm các ca đã dùng.
+  Future<({List<ItemRow> list, Map<String, Set<String>> uses})> _items(
+      DateSpan span) async {
+    final all = await db.select(db.items).get();
+    final shifts = {
+      for (final s in await (db.select(db.shifts)
+            ..where((t) => t.deleted.equals(false)))
+          .get())
+        if (span.contains(s.date)) s.id,
+    };
+    final uses = <String, Set<String>>{};
+    for (final m in await (db.select(db.shiftItems)
+          ..where((t) => t.deleted.equals(false)))
+        .get()) {
+      if (shifts.contains(m.shiftId)) {
+        (uses[m.itemId] ??= {}).add(m.shiftId);
+      }
+    }
+    final moved = {
+      for (final m in await (db.select(db.stockMoves)
+            ..where((t) => t.deleted.equals(false)))
+          .get())
+        if (span.contains(m.date)) m.itemId,
+    };
+    final list = [
+      for (final i in all)
+        if (uses.containsKey(i.id) ||
+            moved.contains(i.id) ||
+            (span.unbounded && !i.deleted))
+          i,
+    ]..sort((a, b) {
+        final c = a.kind.index.compareTo(b.kind.index);
+        return c != 0
+            ? c
+            : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      });
+    return (list: list, uses: uses);
+  }
+
+  // ================================================================= Nội dung
+
+  /// [ids]: các ca / mặt hàng đã chọn; null = tất cả của kỳ.
+  Future<ReportDoc> build({
+    required ReportSection section,
     required ExportPeriod period,
     required List<MoneySeason> seasons,
     required DateTime now,
-    int trees = 0,
+    Set<String>? ids,
     bool images = true,
     bool anonymous = false,
   }) async {
     final span = period.span(now, seasons);
-    final prev = period.previous(now, seasons);
     final season = period.season(seasons);
-    final openEnd = Day.diff(now, span.to) > 3000;
+    final names = _Names(anonymous, [
+      for (final l in await (db.select(db.labor)
+            ..where((t) => t.deleted.equals(false)))
+          .get())
+        l.worker,
+      for (final p in await _once(FarmQueries(db).watchPayments())) p.worker,
+    ]);
+    final parts = switch (section) {
+      ReportSection.shifts => await _shiftParts(span, ids, images, names),
+      ReportSection.items => await _itemParts(span, ids, images, names),
+      ReportSection.money => await _moneyParts(span, names),
+    };
+    final end = span.to.isAfter(now) ? now : span.to;
+    return ReportDoc(
+      section: section,
+      periodLabel: _vi(() => span.label.isEmpty
+          ? '${_dmy(span.from)} – ${_dmy(span.to)}'
+          : span.unbounded
+              ? 'Tất cả thời gian'
+              : period.span(now, seasons).label),
+      createdAt: now,
+      fileStem: [
+        'farm-diary',
+        section.slug,
+        if (span.unbounded)
+          'tat-ca_${_ymd(now)}'
+        else ...[
+          if (season != null) ItemImage.slug(season.name),
+          '${_ymd(span.from)}-${_ymd(end.isBefore(span.from) ? span.to : end)}',
+        ],
+      ].join('_'),
+      parts: parts,
+    );
+  }
 
+  /// Nhãn trong file luôn là tiếng Việt dù app đang để tiếng Anh. [f] phải
+  /// chạy đồng bộ.
+  static T _vi<T>(T Function() f) {
+    final old = I18n.lang;
+    I18n.lang = AppLang.vi;
+    try {
+      return f();
+    } finally {
+      I18n.lang = old;
+    }
+  }
+
+  Future<List<ReportPhoto>> _photosOf(
+      List<Photo> all, bool Function(Photo) mine, _Names names) async {
+    final list = [
+      for (final p in all)
+        if (mine(p)) p,
+    ]..sort((a, b) {
+        final c = a.date.compareTo(b.date);
+        return c != 0 ? c : (a.ts ?? 0).compareTo(b.ts ?? 0);
+      });
+    return [
+      for (final p in list)
+        ReportPhoto(
+          date: p.date,
+          caption: names.scrub(p.tag),
+          blobId: p.localPath != null && await _blobSize(p.localPath!) != null
+              ? p.localPath
+              : null,
+        ),
+    ];
+  }
+
+  // ------------------------------------------------------------------- Ca làm
+
+  Future<List<ReportPart>> _shiftParts(
+      DateSpan span, Set<String>? ids, bool images, _Names names) async {
     final q = FarmQueries(db);
-    final shifts = await _once(q.watchShifts());
+    final list = [
+      for (final s in _inSpan(await _once(q.watchShifts()), span))
+        if (ids == null || ids.contains(s.id)) s,
+    ];
+    final photos = images ? await _once(q.watchPhotos()) : const <Photo>[];
+    final rows = {for (final s in await db.select(db.shifts).get()) s.id: s};
+    final items = {for (final i in await db.select(db.items).get()) i.id: i};
+    final plots = {
+      for (final p in await db.select(db.plots).get()) p.id: p.name,
+    };
+    final recipes = {
+      for (final r in await db.select(db.recipes).get()) r.id: r,
+    };
+    final weather = {
+      for (final w in await (db.select(db.weatherDaily)
+            ..where((t) => t.deleted.equals(false)))
+          .get())
+        _ymd(w.date): w,
+    };
+    final used = await (db.select(db.shiftItems)
+          ..where((t) => t.deleted.equals(false))
+          ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
+        .get();
+    final labor = await (db.select(db.labor)
+          ..where((t) => t.deleted.equals(false)))
+        .get();
+    final paid = {
+      for (final l in await _once(q.watchLabor()))
+        if (l.paid) l.id,
+    };
+    String txt(String? s) => names.scrub((s ?? '').trim());
+
+    final out = <ReportPart>[];
+    for (final s in list) {
+      final pics = await _photosOf(photos, (p) => p.shiftId == s.id, names);
+      out.add(_vi(() {
+        final r = rows[s.id]!;
+        final recipe = recipes[r.recipeId];
+        final w = weather[_ymd(s.date)];
+        final planned = s.status == ShiftStatus.planned;
+        final mine = MixOrder.sort(
+            [for (final m in used) if (m.shiftId == s.id) m],
+            r.mix,
+            (m) => m.id);
+        final charged = s.series?.deductsStock ?? true;
+        final mat = mine.fold(0, (a, m) => a + m.amount);
+        final crew = [for (final l in labor) if (l.shiftId == s.id) l];
+        final pay = crew.fold(0, (a, l) => a + l.amount);
+        final sky = ShiftWeather.effective(s.weather, s.rainMm);
+        return ReportPart(
+          title: txt(s.displayName),
+          subtitle: '${_dmy(s.date)} · ${s.status.label}',
+          photos: pics,
+          blocks: [
+            ReportFacts([
+              (
+                'Giờ làm',
+                [r.startTime, r.endTime]
+                    .whereType<String>()
+                    .where((t) => t.isNotEmpty)
+                    .join(' – ')
+              ),
+              (
+                'Loại việc',
+                [for (final c in s.workCodes) WorkType.labelOf(c)].join(', ')
+              ),
+              (
+                'Lô',
+                [
+                  for (final id in r.plotIds)
+                    if (plots[id] != null) plots[id]!,
+                ].join(', ')
+              ),
+              ('Giai đoạn', r.stage?.label ?? ''),
+              ('Tưới', (s.waterMin ?? 0) > 0 ? '${s.waterMin} phút' : ''),
+              (
+                'Thời tiết',
+                [
+                  if (sky != null) sky.label,
+                  if (w?.tmin != null && w?.tmax != null)
+                    '${w!.tmin!.round()}–${w.tmax!.round()}°C',
+                  if ((s.rainMm ?? 0) > 0) 'mưa ${_qty(s.rainMm!)} mm',
+                ].join(' · ')
+              ),
+            ]),
+            if (mine.isNotEmpty) ...[
+              ReportTable(
+                'Công thức pha, phân thuốc và vật tư',
+                const ['STT', 'Tên', '>Lượng', '>Đơn giá (đ)', '>Thành tiền (đ)'],
+                [
+                  for (final (i, m) in mine.indexed)
+                    [
+                      '${i + 1}',
+                      items[m.itemId]?.name ?? 'Mặt hàng đã xóa',
+                      _amount(m.qty, items[m.itemId]?.unit),
+                      m.unitCostSnap == null ? '' : _money(m.unitCostSnap!),
+                      _money(m.amount),
+                    ],
+                ],
+                flex: const [.8, 3.3, 1.3, 1.3, 1.6],
+                total: ['', 'Tổng', '', '', _money(mat)],
+                note: charged
+                    ? 'Xếp theo thứ tự pha.'
+                    : 'Xếp theo thứ tự pha. Ca này dùng phần còn lại của ca trước nên không tính tiền lần nữa.',
+              ),
+              if (recipe != null)
+                ReportFacts([
+                  ('Theo công thức', txt(recipe.name)),
+                  (
+                    'Nước pha',
+                    recipe.waterL == null ? '' : '${_qty(recipe.waterL!)} lít'
+                  ),
+                  ('Cách làm', txt(recipe.method)),
+                ]),
+            ],
+            if (crew.isNotEmpty)
+              ReportTable(
+                'Công làm',
+                const ['Người làm', 'Việc', '>Số công', '>Thành tiền (đ)', 'Trả công'],
+                [
+                  for (final l in crew)
+                    [
+                      names.of(l.worker),
+                      (l.task ?? '').trim().isEmpty
+                          ? ''
+                          : txt(WorkType.labelOf(l.task!.trim())),
+                      '${_qty(l.units)} ${switch (l.kind) {
+                        PayType.gio => 'giờ',
+                        PayType.khoan => 'khoán',
+                        PayType.ngay => 'công',
+                      }}',
+                      _money(l.amount),
+                      planned
+                          ? 'Chưa làm'
+                          : paid.contains(l.id)
+                              ? 'Đã trả'
+                              : 'Chưa trả',
+                    ],
+                ],
+                flex: const [2, 2, 1.2, 1.5, 1.1],
+                total: ['Tổng', '', '', _money(pay), ''],
+              ),
+            if (mine.isNotEmpty || crew.isNotEmpty)
+              ReportFacts([
+                (
+                  planned ? 'Dự kiến chi' : 'Tổng chi của ca',
+                  '${_money((charged ? mat : 0) + pay)} đ'
+                ),
+              ]),
+            ReportText('Ghi chú', txt(r.note)),
+          ],
+        );
+      }));
+    }
+    return out;
+  }
+
+  // --------------------------------------------------------------- Phân thuốc
+
+  Future<List<ReportPart>> _itemParts(
+      DateSpan span, Set<String>? ids, bool images, _Names names) async {
+    final q = FarmQueries(db);
+    final found = await _items(span);
+    final photos = images ? await _once(q.watchPhotos()) : const <Photo>[];
+    final stock = {
+      for (final i in await _once(q.watchStockItems())) i.id: i,
+    };
+    final shifts = {for (final s in await _once(q.watchShifts())) s.id: s};
+    final used = await (db.select(db.shiftItems)
+          ..where((t) => t.deleted.equals(false)))
+        .get();
+    final moves = await (db.select(db.stockMoves)
+          ..where((t) => t.deleted.equals(false))
+          ..orderBy([
+            (t) => OrderingTerm.asc(t.date),
+            (t) => OrderingTerm.asc(t.createdAt),
+          ]))
+        .get();
+    String txt(String? s) => names.scrub((s ?? '').trim());
+
+    final out = <ReportPart>[];
+    for (final i in found.list) {
+      if (ids != null && !ids.contains(i.id)) continue;
+      final pics = await _photosOf(photos, (p) => p.itemId == i.id, names);
+      out.add(_vi(() {
+        final st = stock[i.id];
+        final mine = [
+          for (final m in used)
+            if (m.itemId == i.id && (found.uses[i.id] ?? {}).contains(m.shiftId))
+              if (shifts[m.shiftId] case final s?) (s, m),
+        ]..sort((a, b) => a.$1.date.compareTo(b.$1.date));
+        return ReportPart(
+          title: i.name,
+          subtitle: [
+            i.kind.label,
+            if ((i.groupName ?? '').isNotEmpty) i.groupName!,
+            if (i.deleted) 'đã xóa khỏi kho',
+          ].join(' · '),
+          photos: pics,
+          blocks: [
+            ReportFacts([
+              ('Thành phần', txt(i.composition)),
+              ('Công dụng', txt(i.usage)),
+              ('Liều dùng', _dose(i)),
+              ('Cách ly', i.phiDays == null ? '' : '${i.phiDays} ngày'),
+              if (st != null) ...[
+                (
+                  'Tồn hiện tại',
+                  '${_amount(st.quantity, st.unit)} · ${st.level.label}'
+                ),
+                (
+                  'Giá bình quân',
+                  st.avgPrice > 0 ? '${_money(st.avgPrice)} đ / ${st.unit}' : ''
+                ),
+                (
+                  'Giá trị tồn',
+                  st.stockValue > 0 ? '${_money(st.stockValue)} đ' : ''
+                ),
+              ],
+            ]),
+            ReportText('Ghi chú', txt(i.note)),
+            ReportTable(
+              'Các ca đã dùng trong kỳ',
+              const ['Ngày', 'Ca làm', 'Trạng thái', '>Lượng', '>Thành tiền (đ)'],
+              [
+                for (final (s, m) in mine)
+                  [
+                    _dmy(s.date),
+                    txt(s.displayName),
+                    s.status.label,
+                    _amount(m.qty, i.unit),
+                    _money(m.amount),
+                  ],
+              ],
+              flex: const [1.2, 3.2, 1.2, 1.2, 1.4],
+              empty: 'Không dùng trong kỳ này.',
+            ),
+            ReportTable(
+              'Nhập, xuất, kiểm kê trong kỳ',
+              const ['Ngày', 'Phiếu', '>Lượng', '>Đơn giá (đ)', '>Thành tiền (đ)', 'Ghi chú'],
+              [
+                for (final m in moves)
+                  if (m.itemId == i.id && span.contains(m.date))
+                    [
+                      _dmy(m.date),
+                      m.type.label,
+                      _amount(m.qty, i.unit),
+                      m.unitCost == null ? '' : _money(m.unitCost!),
+                      m.unitCost == null ? '' : _money(m.qty * m.unitCost!),
+                      [
+                        if (StockSource.isShift(m.source) &&
+                            txt(m.note).isEmpty)
+                          'Theo ca',
+                        if (m.source == StockSource.tonDau) 'Tồn đầu kỳ',
+                        if (txt(m.note).isNotEmpty) txt(m.note),
+                      ].join(' · '),
+                    ],
+              ],
+              flex: const [1.2, 1.1, 1.2, 1.3, 1.4, 2],
+              note: 'Kiểm kê: lượng là phần chênh so với sổ sách, có thể âm.',
+              empty: 'Không có phiếu nào trong kỳ này.',
+            ),
+          ],
+        );
+      }));
+    }
+    return out;
+  }
+
+  // ------------------------------------------------------------ Chi phí, công
+
+  Future<List<ReportPart>> _moneyParts(DateSpan span, _Names names) async {
+    final q = FarmQueries(db);
     final labor = await _once(q.watchLabor());
     final payments = await _once(q.watchPayments());
     final expenses = await _once(q.watchExpenses());
     final used = await _once(q.watchCostFacts());
-    final bought = [
+    final buys = await _once(q.watchPurchaseFacts());
+    final sum = CostStats.of(facts: [
       for (final f in used)
         if (f.bucket == CostBucket.labor) f,
-      ...await _once(q.watchPurchaseFacts()),
-    ];
-    final harvest = await _once(q.watchHarvest());
-    final stock = await _once(q.watchStockItems());
-    final photos = images ? await _once(q.watchPhotos()) : const <Photo>[];
-
-    final shiftRows = {
-      for (final s in await _rows(
-          db.select(db.shifts)..where((t) => t.deleted.equals(false))))
-        s.id: s,
-    };
-    final shiftItems = await _rows(db.select(db.shiftItems)
-      ..where((t) => t.deleted.equals(false))
-      ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]));
-    final laborRows = await _rows(
-        db.select(db.labor)..where((t) => t.deleted.equals(false)));
-    // Gồm cả mặt hàng đã xóa: ca, phiếu cũ vẫn cần tên.
-    final items = {for (final i in await _rows(db.select(db.items))) i.id: i};
-    final plots = await _rows(
-        db.select(db.plots)..where((t) => t.deleted.equals(false)));
-    final plotNames = {
-      for (final p in await _rows(db.select(db.plots))) p.id: p.name,
-    };
-    final treeGroups = await _rows(
-        db.select(db.plotTreeGroups)..where((t) => t.deleted.equals(false)));
-    final seasonRows = await _rows(db.select(db.seasons)
-      ..where((t) => t.deleted.equals(false))
-      ..orderBy([(t) => OrderingTerm.desc(t.startDate)]));
-    final seasonNames = {for (final s in seasonRows) s.id: s.name};
-    final cycles = await _rows(db.select(db.cycles)
-      ..where((t) => t.deleted.equals(false))
-      ..orderBy([(t) => OrderingTerm.desc(t.bloomStartDate)]));
-    final moves = await _rows(db.select(db.stockMoves)
-      ..where((t) => t.deleted.equals(false))
-      ..orderBy([
-        (t) => OrderingTerm.asc(t.date),
-        (t) => OrderingTerm.asc(t.createdAt),
-      ]));
-    final weather = await _rows(db.select(db.weatherDaily)
-      ..where((t) => t.deleted.equals(false))
-      ..orderBy([(t) => OrderingTerm.asc(t.date)]));
-    final recipes = await _rows(
-        db.select(db.recipes)..where((t) => t.deleted.equals(false)));
-
-    final names = _Names(anonymous, [
-      for (final l in laborRows) l.worker,
-      for (final p in payments) p.worker,
-    ]);
+      ...buys,
+    ], expenses: expenses, span: span);
+    final spent = CostStats.of(facts: used, expenses: const [], span: span);
     String txt(String? s) => names.scrub((s ?? '').trim());
+    List<T> pick<T>(Iterable<T> all, DateTime Function(T) day) => [
+          for (final x in all)
+            if (span.contains(day(x))) x,
+        ]..sort((a, b) => day(a).compareTo(day(b)));
 
-    // ------------------------------------------------ dữ liệu trong kỳ
-    final inShifts = [
-      for (final s in shifts.reversed)
-        if (span.contains(s.date)) s,
-    ]..sort((a, b) => a.date.compareTo(b.date));
-    final inIds = {for (final s in inShifts) s.id};
-    final shiftOf = {for (final s in shifts) s.id: s};
-    final paidIds = {for (final l in labor) if (l.paid) l.id};
-    // Mặt hàng đã tính tiền ở từng ca (ca Chưa làm, ca chỉ dùng phần còn lại
-    // thì không có).
-    final counted = {
-      for (final f in used)
-        if (f.itemId.isNotEmpty) '${f.shiftId}|${f.itemId}',
-    };
-    final inMoves = [for (final m in moves) if (span.contains(m.date)) m];
-    bool inHarvest(HarvestBatchView b, DateSpan s, String? seasonId) =>
-        seasonId == null ? s.contains(b.date) : b.seasonId == seasonId;
-    final inBatches = [
-      for (final b in harvest.reversed)
-        if (inHarvest(b, span, season?.id)) b,
-    ];
-    final inWeather = [for (final w in weather) if (span.contains(w.date)) w];
-
-    final overview = _overview(
-      span: span,
-      prev: prev,
-      used: used,
-      bought: bought,
-      expenses: expenses,
-      shifts: shifts,
-      labor: labor,
-      payments: payments,
-      weather: weather,
-      trees: trees,
-      batches: inBatches,
-      prevBatches: prev == null
-          ? const []
-          : [
-              for (final b in harvest)
-                if (inHarvest(
-                    b,
-                    prev,
-                    season == null
-                        ? null
-                        : seasons[period.back.clamp(0, seasons.length - 1) + 1]
-                            .id))
-                  b,
-            ],
-    );
-
-    final sheets = <ExportSheet>[
-      overview,
-      _months(span, used, bought, expenses, harvest),
-      ExportSheet(
-        name: 'Lô vườn',
-        columns: const [
-          ExportColumn('Lô'),
-          ExportColumn('Diện tích (ha)', _n),
-          ExportColumn('Số cây', _n),
-          ExportColumn('Năm trồng'),
-          ExportColumn('Ghi chú'),
-        ],
-        rows: [
-          for (final p in plots)
-            [
-              p.name,
-              p.areaHa,
-              p.treeCount,
-              _planted(p, treeGroups),
-              txt(p.note),
-            ],
-        ],
-      ),
-      ExportSheet(
-        name: 'Vụ và chu kỳ',
-        note: 'Tuổi trái tính từ ngày xổ nhụy đến ngày xuất.',
-        columns: const [
-          ExportColumn('Loại'),
-          ExportColumn('Tên / lô'),
-          ExportColumn('Vụ'),
-          ExportColumn('Bắt đầu / ra hoa', _d),
-          ExportColumn('Kết thúc', _d),
-          ExportColumn('Xổ nhụy', _d),
-          ExportColumn('Tuổi trái (ngày)', _n),
-          ExportColumn('Ghi chú'),
-        ],
-        rows: [
-          for (final s in seasonRows)
-            [
-              'Vụ',
-              s.name,
-              s.name,
-              s.startDate,
-              s.endDate,
-              null,
-              null,
-              txt(s.note),
-            ],
-          for (final c in cycles)
-            [
-              'Chu kỳ ra hoa',
-              plotNames[c.plotId] ?? 'Cả vườn',
-              seasonNames[c.seasonId],
-              c.bloomStartDate,
-              null,
-              c.pollinationDate,
-              c.pollinationDate == null || c.pollinationDate!.isAfter(now)
-                  ? null
-                  : Day.diff(c.pollinationDate!, now),
-              txt(c.note),
-            ],
-        ],
-      ),
-      ExportSheet(
-        name: 'Ca làm',
-        columns: const [
-          ExportColumn('Mã ca'),
-          ExportColumn('Ngày', _d),
-          ExportColumn('Tên ca'),
-          ExportColumn('Trạng thái'),
-          ExportColumn('Loại việc'),
-          ExportColumn('Lô'),
-          ExportColumn('Giai đoạn'),
-          ExportColumn('Giờ'),
-          ExportColumn('Tưới (phút)', _n),
-          ExportColumn('Thời tiết'),
-          ExportColumn('Mưa (mm)', _n),
-          ExportColumn('Tiền phân thuốc, vật tư (đ)', _m),
-          ExportColumn('Tiền công (đ)', _m),
-          ExportColumn('Tổng (đ)', _m),
-          ExportColumn('Ghi chú'),
-        ],
-        rows: [
-          for (final (i, s) in inShifts.indexed)
-            _shiftRow(i, s, shiftRows[s.id], plotNames, txt),
-        ],
-      ),
-    ];
-    final code = {for (final (i, s) in inShifts.indexed) s.id: _shiftCode(i)};
-
-    sheets.add(ExportSheet(
-      name: 'Phân thuốc theo ca',
-      note: 'Xếp theo thứ tự pha. "Tính tiền" là Không với ca chưa làm và ca chỉ '
-          'dùng phần còn lại của ca trước.',
-      columns: const [
-        ExportColumn('Mã ca'),
-        ExportColumn('Ngày', _d),
-        ExportColumn('Loại'),
-        ExportColumn('Nhóm'),
-        ExportColumn('Tên'),
-        ExportColumn('Lượng', _n),
-        ExportColumn('Đơn vị'),
-        ExportColumn('Đơn giá (đ)', _m),
-        ExportColumn('Thành tiền (đ)', _m),
-        ExportColumn('Tính tiền'),
-      ],
-      rows: [
-        for (final s in inShifts)
-          for (final m in MixOrder.sort(
-              [for (final x in shiftItems) if (x.shiftId == s.id) x],
-              shiftRows[s.id]?.mix,
-              (x) => x.id))
-            [
-              code[s.id],
-              s.date,
-              items[m.itemId]?.kind.label,
-              items[m.itemId]?.groupName,
-              items[m.itemId]?.name ?? 'Mặt hàng đã xóa',
-              m.qty,
-              items[m.itemId]?.unit,
-              m.unitCostSnap?.round(),
-              m.amount,
-              counted.contains('${s.id}|${m.itemId}') ? 'Có' : 'Không',
-            ],
-      ],
-    ));
-
-    sheets.add(ExportSheet(
-      name: 'Công làm',
-      columns: const [
-        ExportColumn('Mã ca'),
-        ExportColumn('Ngày', _d),
-        ExportColumn('Người làm'),
-        ExportColumn('Việc'),
-        ExportColumn('Kiểu công'),
-        ExportColumn('Số công', _n),
-        ExportColumn('Đơn giá (đ)', _m),
-        ExportColumn('Thành tiền (đ)', _m),
-        ExportColumn('Đã trả'),
-        ExportColumn('Ghi chú'),
-      ],
-      rows: [
-        for (final s in inShifts)
-          for (final l in laborRows)
-            if (l.shiftId == s.id)
+    return [
+      _vi(() {
+        final bought = pick(buys, (f) => f.date);
+        final other = pick(expenses, (e) => e.date);
+        final crew = pick(labor, (l) => l.date);
+        final pays = pick(payments, (p) => p.date);
+        final people =
+            LaborLedger.byWorker(labor: labor, payments: payments, span: span);
+        return ReportPart(
+          title: 'Chi phí, công',
+          subtitle: span.unbounded
+              ? 'Tất cả thời gian'
+              : 'Từ ${_dmy(span.from)}'
+                  '${span.to.year > span.from.year + 5 ? '' : ' đến ${_dmy(span.to)}'}',
+          blocks: [
+            ReportTable(
+              'Tổng chi trong kỳ',
+              const ['Khoản', '>Số tiền (đ)'],
               [
-                code[s.id],
-                s.date,
-                names.of(l.worker),
-                (l.task ?? '').trim().isEmpty
-                    ? s.workType
-                    : txt(WorkType.labelOf(l.task!.trim())),
-                l.kind.label,
-                l.units,
-                l.unitPrice,
-                l.amount,
-                s.status == ShiftStatus.planned
-                    ? 'Ca chưa làm'
-                    : paidIds.contains(l.id)
-                        ? 'Đã trả'
-                        : 'Chưa trả',
-                txt(l.note),
+                ['Mua phân thuốc', _money(sum.drug)],
+                ['Mua vật tư', _money(sum.supply)],
+                ['Công làm (${_qty(sum.laborUnits)} công)', _money(sum.labor)],
+                ['Chi phí khác', _money(sum.other)],
               ],
-      ],
-    ));
-
-    sheets
-      ..add(ExportSheet(
-        name: 'Trả công',
-        columns: const [
-          ExportColumn('Ngày', _d),
-          ExportColumn('Người làm'),
-          ExportColumn('Số tiền (đ)', _m),
-          ExportColumn('Trong đó trả nợ cũ (đ)', _m),
-          ExportColumn('Ghi chú'),
-        ],
-        rows: [
-          for (final p in payments.reversed)
-            if (span.contains(p.date))
-              [p.date, names.of(p.worker), p.amount, p.debt, txt(p.note)],
-        ],
-      ))
-      ..add(ExportSheet(
-        name: 'Công nợ theo người',
-        note: 'Còn nợ tính trên tất cả thời gian, tại ngày xuất.',
-        columns: const [
-          ExportColumn('Người làm'),
-          ExportColumn('Số lần làm trong kỳ', _n),
-          ExportColumn('Tiền công trong kỳ (đ)', _m),
-          ExportColumn('Đã trả trong kỳ (đ)', _m),
-          ExportColumn('Còn nợ (đ)', _m),
-        ],
-        rows: [
-          for (final w in LaborLedger.byWorker(
-              labor: labor, payments: payments, span: span))
-            [names.of(w.worker), w.count, w.earned, w.paid, w.owed],
-        ],
-      ))
-      ..add(ExportSheet(
-        name: 'Phiếu kho',
-        note: 'Kiểm kê: lượng là phần chênh so với sổ sách, có thể âm.',
-        columns: const [
-          ExportColumn('Ngày', _d),
-          ExportColumn('Phiếu'),
-          ExportColumn('Loại'),
-          ExportColumn('Tên'),
-          ExportColumn('Lượng', _n),
-          ExportColumn('Đơn vị'),
-          ExportColumn('Đơn giá (đ)', _m),
-          ExportColumn('Thành tiền (đ)', _m),
-          ExportColumn('Nguồn'),
-          ExportColumn('Ghi chú'),
-        ],
-        rows: [
-          for (final m in inMoves)
-            [
-              m.date,
-              m.type.label,
-              items[m.itemId]?.kind.label,
-              items[m.itemId]?.name ?? 'Mặt hàng đã xóa',
-              m.qty,
-              items[m.itemId]?.unit,
-              m.unitCost?.round(),
-              m.unitCost == null ? null : (m.qty * m.unitCost!).round(),
-              _source(m.source, code, shiftOf),
-              txt(m.note),
-            ],
-        ],
-      ))
-      ..add(ExportSheet(
-        name: 'Tồn kho hiện tại',
-        note: 'Tính tại ngày xuất. Giá là bình quân gia quyền.',
-        columns: const [
-          ExportColumn('Loại'),
-          ExportColumn('Nhóm'),
-          ExportColumn('Tên'),
-          ExportColumn('Tồn', _n),
-          ExportColumn('Đơn vị'),
-          ExportColumn('Giá bình quân (đ)', _m),
-          ExportColumn('Giá trị tồn (đ)', _m),
-          ExportColumn('Dự kiến dùng', _n),
-          ExportColumn('Mức báo sắp hết', _n),
-          ExportColumn('Tình trạng'),
-          ExportColumn('Nhập gần nhất', _d),
-          ExportColumn('Thành phần'),
-          ExportColumn('Công dụng'),
-          ExportColumn('Liều dùng'),
-          ExportColumn('Cách ly (ngày)', _n),
-          ExportColumn('Ghi chú'),
-        ],
-        rows: [
-          for (final i in stock)
-            [
-              i.kind.label,
-              i.group,
-              i.name,
-              i.quantity,
-              i.unit,
-              i.avgPrice,
-              i.stockValue,
-              i.plannedQty,
-              i.lowThreshold,
-              i.level.label,
-              i.lastInDate,
-              txt(items[i.id]?.composition),
-              txt(items[i.id]?.usage),
-              _dose(items[i.id]),
-              items[i.id]?.phiDays,
-              txt(items[i.id]?.note),
-            ],
-        ],
-      ))
-      ..add(ExportSheet(
-        name: 'Chi phí khác',
-        columns: const [
-          ExportColumn('Ngày', _d),
-          ExportColumn('Loại'),
-          ExportColumn('Tên'),
-          ExportColumn('Số tiền (đ)', _m),
-          ExportColumn('Ghi chú'),
-        ],
-        rows: [
-          for (final e in expenses.reversed)
-            if (span.contains(e.date))
-              [e.date, e.category, txt(e.name), e.amount, txt(e.note)],
-        ],
-      ))
-      ..add(ExportSheet(
-        name: 'Thu hoạch',
-        columns: const [
-          ExportColumn('Đợt', _n),
-          ExportColumn('Ngày', _d),
-          ExportColumn('Vụ'),
-          ExportColumn('Hạng'),
-          ExportColumn('Sản lượng (kg)', _n),
-          ExportColumn('Đơn giá (đ/kg)', _m),
-          ExportColumn('Thành tiền (đ)', _m),
-          ExportColumn('Ghi chú'),
-        ],
-        rows: [
-          for (final b in inBatches)
-            for (final g in b.grades)
+              flex: const [3, 1.5],
+              total: ['Tổng', _money(sum.total)],
+              note: 'Phân thuốc, vật tư tính theo tiền đã mua. Phần đã dùng trong '
+                  'các ca của kỳ này là ${_money(spent.drug + spent.supply)} đ.',
+            ),
+            ReportTable(
+              'Chi phí khác',
+              const ['Ngày', 'Loại', 'Nội dung', '>Số tiền (đ)'],
               [
-                b.batchNo,
-                b.date,
-                seasonNames[b.seasonId],
-                g.grade.label,
-                g.kg,
-                g.pricePerKg,
-                g.revenue,
-                txt(b.note),
+                for (final e in other)
+                  [
+                    _dmy(e.date),
+                    e.category,
+                    [
+                      for (final t in {txt(e.name), txt(e.note)})
+                        if (t.isNotEmpty && t != e.category) t,
+                    ].join(' · '),
+                    _money(e.amount),
+                  ],
               ],
-        ],
-      ))
-      ..add(ExportSheet(
-        name: 'Thời tiết',
-        columns: const [
-          ExportColumn('Ngày', _d),
-          ExportColumn('Thấp nhất (°C)', _n),
-          ExportColumn('Cao nhất (°C)', _n),
-          ExportColumn('Trung bình (°C)', _n),
-          ExportColumn('Mưa (mm)', _n),
-          ExportColumn('Loại'),
-        ],
-        rows: [
-          for (final w in inWeather)
-            [
-              w.date,
-              w.tmin,
-              w.tmax,
-              w.tmean,
-              w.rain,
-              w.isForecast ? 'Dự báo' : 'Đã ghi nhận',
-            ],
-        ],
-      ))
-      ..add(ExportSheet(
-        name: 'Công thức pha',
-        note: 'Toàn bộ công thức đã lưu, không theo kỳ.',
-        columns: const [
-          ExportColumn('Tên'),
-          ExportColumn('Loại'),
-          ExportColumn('Giai đoạn'),
-          ExportColumn('Thành phần (theo thứ tự pha)'),
-          ExportColumn('Nước (lít)', _n),
-          ExportColumn('Cách làm'),
-          ExportColumn('Ghi chú'),
-        ],
-        rows: [
-          for (final r in recipes)
-            [
-              r.name,
-              r.kind.label,
-              r.stage?.label,
+              flex: const [1.2, 1.4, 3.2, 1.5],
+              total: ['Tổng', '', '', _money(sum.other)],
+            ),
+            ReportTable(
+              'Mua phân thuốc, vật tư',
+              const ['Ngày', 'Loại', 'Tên', '>Lượng', '>Số tiền (đ)'],
               [
-                for (final l in RecipeLine.listFrom(r.lines))
-                  '${items[l.itemId]?.name ?? 'Mặt hàng đã xóa'} '
-                      '${_qty(l.qty)} ${items[l.itemId]?.unit ?? ''}'
-                      .trim(),
-              ].join('; '),
-              r.waterL,
-              txt(r.method),
-              txt(r.note),
-            ],
-        ],
-      ));
-
-    // ------------------------------------------------------------- ảnh
-    // Ảnh ca trong kỳ + ảnh của mặt hàng có dùng / có phiếu kho trong kỳ.
-    final touched = {
-      for (final m in shiftItems)
-        if (inIds.contains(m.shiftId)) m.itemId,
-      for (final m in inMoves) m.itemId,
-    };
-    final list = [
-      for (final p in photos)
-        if (p.shiftId != null
-            ? inIds.contains(p.shiftId)
-            : span.unbounded || touched.contains(p.itemId))
-          p,
-    ]..sort((a, b) => a.date.compareTo(b.date));
-    final out = <ExportPhoto>[];
-    final photoRows = <List<Object?>>[];
-    for (final (i, p) in list.indexed) {
-      final c = 'A${(i + 1).toString().padLeft(3, '0')}';
-      final has = p.localPath != null && await _hasBlob(p.localPath!);
-      out.add(ExportPhoto(
-        code: c,
-        date: p.date,
-        caption: txt([p.label, if (p.tag.isNotEmpty) p.tag].join(' · ')),
-        blobId: has ? p.localPath : null,
-      ));
-      photoRows.add([
-        c,
-        p.date,
-        p.source.label,
-        txt(p.label),
-        p.tag,
-        p.shiftId == null ? null : code[p.shiftId],
-        has ? 'Có' : 'Ảnh chưa tải về máy',
-      ]);
-    }
-    if (images) {
-      sheets.add(ExportSheet(
-        name: 'Ảnh',
-        note: 'Ảnh của các ca trong kỳ và của phân thuốc, vật tư có dùng hoặc '
-            'nhập xuất trong kỳ.',
-        columns: const [
-          ExportColumn('Mã'),
-          ExportColumn('Ngày', _d),
-          ExportColumn('Thuộc'),
-          ExportColumn('Tên ca / mặt hàng'),
-          ExportColumn('Nhãn'),
-          ExportColumn('Mã ca'),
-          ExportColumn('Có trong file PDF'),
-        ],
-        rows: photoRows,
-      ));
-    }
-
-    final custom = span.label.isEmpty;
-    return ExportReport(
-      periodLabel: custom
-          ? '${_dmy(span.from)} – ${_dmy(span.to)}'
-          : span.unbounded
-              ? 'Tất cả'
-              : span.label,
-      from: span.unbounded ? null : span.from,
-      to: span.unbounded || openEnd ? null : span.to,
-      createdAt: now,
-      fileStem: span.unbounded
-          ? 'farm-diary_tat-ca_${_ymd(now)}'
-          : 'farm-diary_${season == null ? '' : '${ItemImage.slug(season.name)}_'}'
-              '${_ymd(span.from)}-${_ymd(openEnd ? now : span.to)}',
-      sheets: sheets,
-      photos: out,
-      anonymous: anonymous,
-    );
+                for (final f in bought)
+                  [
+                    _dmy(f.date),
+                    f.bucket == CostBucket.drug ? 'Phân thuốc' : 'Vật tư',
+                    f.name,
+                    _amount(f.qty, f.unit),
+                    _money(f.amount),
+                  ],
+              ],
+              flex: const [1.2, 1.2, 3, 1.2, 1.5],
+              total: ['Tổng', '', '', '', _money(sum.drug + sum.supply)],
+            ),
+            ReportTable(
+              'Công nợ từng người',
+              const ['Người làm', '>Lần làm', '>Tiền công (đ)', '>Đã trả (đ)', '>Còn nợ (đ)'],
+              [
+                for (final w in people)
+                  [
+                    names.of(w.worker),
+                    '${w.count}',
+                    _money(w.earned),
+                    _money(w.paid),
+                    _money(w.owed),
+                  ],
+              ],
+              flex: const [2.2, 1, 1.5, 1.5, 1.5],
+              total: [
+                'Tổng',
+                '${people.fold(0, (a, w) => a + w.count)}',
+                _money(people.fold(0, (a, w) => a + w.earned)),
+                _money(people.fold(0, (a, w) => a + w.paid)),
+                _money(people.fold(0, (a, w) => a + w.owed)),
+              ],
+              note: 'Tiền công, đã trả: trong kỳ. Còn nợ: tính tới ngày xuất.',
+            ),
+            ReportTable(
+              'Công làm theo ngày',
+              const ['Ngày', 'Người làm', 'Việc', '>Số công', '>Tiền công (đ)', 'Trả công'],
+              [
+                for (final l in crew)
+                  [
+                    _dmy(l.date),
+                    names.of(l.worker),
+                    txt(l.work),
+                    _qty(l.units),
+                    _money(l.amount),
+                    l.paid ? 'Đã trả' : 'Chưa trả',
+                  ],
+              ],
+              flex: const [1.2, 1.7, 2.2, .9, 1.4, 1],
+              total: ['Tổng', '', '', '', _money(sum.labor), ''],
+            ),
+            ReportTable(
+              'Các lần trả công',
+              const ['Ngày', 'Người làm', '>Số tiền (đ)', 'Ghi chú'],
+              [
+                for (final p in pays)
+                  [_dmy(p.date), names.of(p.worker), _money(p.amount), txt(p.note)],
+              ],
+              flex: const [1.2, 2, 1.5, 2.6],
+              total: [
+                'Tổng',
+                '',
+                _money(pays.fold(0, (a, p) => a + p.amount)),
+                '',
+              ],
+            ),
+          ],
+        );
+      }),
+    ];
   }
 
-  Future<bool> _hasBlob(String id) async =>
-      (await db.customSelect('SELECT 1 AS x FROM image_blobs WHERE id = ?',
-              variables: [Variable.withString(id)]).getSingleOrNull()) !=
-      null;
+  // ====================================================================== File
 
-  /// Ảnh của kỳ còn thiếu ảnh gốc trên máy (chưa tải về, hoặc đã xóa ảnh gốc
+  /// Cỡ ảnh gốc trên máy (0 nếu chỉ còn ảnh nhỏ); null = không có ảnh.
+  Future<int?> _blobSize(String id) async {
+    final r = await db.customSelect(
+        'SELECT length("full") AS n FROM image_blobs WHERE id = ?',
+        variables: [Variable.withString(id)]).getSingleOrNull();
+    return r == null ? null : r.read<int?>('n') ?? 0;
+  }
+
+  /// Ảnh sẽ xuất còn thiếu ảnh gốc trên máy (chưa tải về, hoặc đã xóa ảnh gốc
   /// để giải phóng bộ nhớ): khoảng ngày cần tải từ Drive, null nếu đủ.
-  Future<(DateTime, DateTime)?> missingRange(ExportReport r) async {
+  Future<(DateTime, DateTime)?> missingRange(ReportDoc r) async {
     DateTime? a, b;
     for (final p in r.photos) {
-      if (p.blobId != null) {
-        final n = await db.customSelect(
-            'SELECT length("full") AS n FROM image_blobs WHERE id = ?',
-            variables: [Variable.withString(p.blobId!)]).getSingleOrNull();
-        if ((n?.read<int?>('n') ?? 0) > 0) continue;
-      }
+      if (p.blobId != null && (await _blobSize(p.blobId!) ?? 0) > 0) continue;
       if (a == null || p.date.isBefore(a)) a = p.date;
       if (b == null || p.date.isAfter(b)) b = p.date;
     }
-    return a == null || b == null ? null : (a, Day.add(b, 1));
+    return a == null || b == null
+        ? null
+        : (a, DateTime(b.year, b.month, b.day + 1));
   }
 
-  /// Dựng các file đã chọn.
-  Future<List<ExportFile>> files(
-    ExportReport r, {
-    required bool markdown,
-    required bool excel,
-  }) async =>
-      [
-        if (markdown)
-          ExportFile('${r.fileStem}.md', 'text/markdown',
-              utf8.encode(ReportMarkdown.build(r))),
-        if (excel)
-          ExportFile(
-              '${r.fileStem}.xlsx',
-              'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-              ReportXlsx.build(r)),
-        ...await _pdfs(r),
-      ];
-
-  Future<List<ExportFile>> _pdfs(ExportReport r) async {
+  /// Dựng file PDF.
+  Future<ExportFile> file(ReportDoc r) async {
     final repo = ImageRepository(db);
-    // Ảnh mới được ưu tiên dùng ảnh gốc.
+    // Quá dung lượng: ảnh mới được ưu tiên dùng ảnh gốc.
     var budget = maxPhotoBytes;
     final small = <String>{};
-    for (final p in r.photos.reversed) {
+    final order = r.photos.toList()..sort((a, b) => b.date.compareTo(a.date));
+    for (final p in order) {
       if (p.blobId == null) continue;
-      final n = await db.customSelect(
-          'SELECT length("full") AS n FROM image_blobs WHERE id = ?',
-          variables: [Variable.withString(p.blobId!)]).getSingleOrNull();
-      budget -= n?.read<int?>('n') ?? 0;
-      if (budget < 0) small.add(p.code);
+      budget -= await _blobSize(p.blobId!) ?? 0;
+      if (budget < 0) small.add(p.blobId!);
     }
-    final done = <Uint8List>[];
-    var pdf = PhotoPdf();
-    var size = 0;
-    for (final p in r.photos) {
-      final id = p.blobId;
-      if (id == null) continue;
-      var b = small.contains(p.code) ? null : await repo.full(id);
-      if (b == null || b.isEmpty) b = await repo.thumb(id);
-      if (b == null || b.isEmpty) continue;
-      if (PhotoPdf.jpegSize(b) == null) {
-        // Ảnh PNG / WebP từ Drive.
-        final x = img.decodeImage(b);
-        if (x == null) continue;
-        b = img.encodeJpg(x, quality: 78);
-      }
-      if (!pdf.isEmpty && size + b.length > maxPdfBytes) {
-        done.add(pdf.finish());
-        pdf = PhotoPdf();
-        size = 0;
-      }
-      pdf.add(b, '${p.code}  ${_dmy(p.date)}  ${p.caption}');
-      size += b.length;
-    }
-    if (!pdf.isEmpty) done.add(pdf.finish());
-    return [
-      for (final (i, b) in done.indexed)
-        ExportFile(
-            '${r.fileStem}_anh${done.length > 1 ? '-${i + 1}' : ''}.pdf',
-            'application/pdf',
-            b),
-    ];
-  }
-
-  // =============================================================== các bảng
-
-  static ExportSheet _overview({
-    required DateSpan span,
-    required DateSpan? prev,
-    required List<CostFact> used,
-    required List<CostFact> bought,
-    required List<ExpenseEntry> expenses,
-    required List<Shift> shifts,
-    required List<LaborEntry> labor,
-    required List<PaymentEntry> payments,
-    required List<WeatherDailyRow> weather,
-    required List<HarvestBatchView> batches,
-    required List<HarvestBatchView> prevBatches,
-    required int trees,
-  }) {
-    Map<String, num> of(DateSpan s, List<HarvestBatchView> hs) {
-      final b = CostStats.of(facts: bought, expenses: expenses, span: s);
-      final u = CostStats.of(facts: used, expenses: expenses, span: s);
-      final revenue = hs.fold(0, (a, h) => a + h.revenue);
-      final mine = [for (final x in shifts) if (s.contains(x.date)) x];
-      return {
-        'Thu hoạch (kg)': hs.fold(0.0, (a, h) => a + h.kg),
-        'Tiền thu hoạch (đ)': revenue,
-        'Chi phân thuốc, đã mua (đ)': b.drug,
-        'Chi vật tư, đã mua (đ)': b.supply,
-        'Chi công (đ)': b.labor,
-        'Chi phí khác (đ)': b.other,
-        'Tổng chi, tính theo đã mua (đ)': b.total,
-        'Lãi hoặc lỗ, tính theo đã mua (đ)': revenue - b.total,
-        'Phân thuốc đã dùng (đ)': u.drug,
-        'Vật tư đã dùng (đ)': u.supply,
-        'Tổng chi, tính theo đã dùng (đ)': u.total,
-        'Lãi hoặc lỗ, tính theo đã dùng (đ)': revenue - u.total,
-        if (trees > 0) 'Chi bình quân mỗi cây, theo đã mua (đ)': b.perTree(trees),
-        'Số ca làm': mine.length,
-        for (final st in ShiftStatus.values)
-          'Số ca ${st.label.toLowerCase()}':
-              mine.where((x) => x.status == st).length,
-        'Số công': b.laborUnits,
-        'Đã trả công (đ)': payments
-            .where((p) => s.contains(p.date))
-            .fold(0, (a, p) => a + p.amount),
-        'Mưa đã ghi nhận (mm)': weather
-            .where((w) => !w.isForecast && s.contains(w.date))
-            .fold(0.0, (a, w) => a + (w.rain ?? 0)),
-      };
-    }
-
-    final a = of(span, batches);
-    final b = prev == null ? null : of(prev, prevBatches);
-    final owed = labor.fold(0, (s, l) => s + l.amount) -
-        payments.fold(0, (s, p) => s + p.amount);
-    return ExportSheet(
-      name: 'Tổng quan',
-      note: prev == null
-          ? ''
-          : 'Kỳ trước: ${_dmy(prev.from)} đến ${_dmy(prev.to)}.',
-      columns: [
-        const ExportColumn('Chỉ tiêu'),
-        const ExportColumn('Kỳ này', _m),
-        if (b != null) const ExportColumn('Kỳ trước', _m),
-        if (b != null) const ExportColumn('Thay đổi (%)', _n),
-      ],
-      rows: [
-        for (final e in a.entries)
-          [
-            e.key,
-            _round(e.value),
-            if (b != null) _round(b[e.key] ?? 0),
-            if (b != null)
-              (b[e.key] ?? 0) == 0
-                  ? null
-                  : ((e.value - b[e.key]!) * 100 / b[e.key]!.abs()).round(),
-          ],
-        [
-          'Còn nợ công tại ngày xuất (đ)',
-          owed,
-          if (b != null) null,
-          if (b != null) null,
-        ],
-        if (trees > 0)
-          [
-            'Số cây kinh doanh hiện tại',
-            trees,
-            if (b != null) null,
-            if (b != null) null,
-          ],
-      ],
+    final bytes = await ReportPdf.build(
+      r,
+      regular: await _load('assets/fonts/Roboto-Regular.ttf'),
+      bold: await _load('assets/fonts/Roboto-Bold.ttf'),
+      image: (p) async {
+        final id = p.blobId;
+        if (id == null) return null;
+        var b = small.contains(id) ? null : await repo.full(id);
+        if (b == null || b.isEmpty) b = await repo.thumb(id);
+        if (b == null || b.isEmpty) return null;
+        return _jpeg(b);
+      },
     );
+    return ExportFile('${r.fileStem}.pdf', 'application/pdf', bytes);
   }
 
-  /// Thu, chi từng tháng trong kỳ (chỉ các tháng có số liệu).
-  static ExportSheet _months(DateSpan span, List<CostFact> used,
-      List<CostFact> bought, List<ExpenseEntry> expenses,
-      List<HarvestBatchView> harvest) {
-    // [mua thuốc, mua vật tư, công, khác, dùng thuốc, dùng vật tư, thu]
-    final map = <int, List<int>>{};
-    void add(DateTime d, int i, int v) {
-      if (!span.contains(d)) return;
-      (map[d.year * 12 + d.month - 1] ??= List.filled(7, 0))[i] += v;
+  /// Ảnh PNG / WebP từ Drive đổi sang JPEG; ảnh hỏng thì bỏ.
+  static Uint8List? _jpeg(Uint8List b) {
+    try {
+      if (img.JpegDecoder().startDecode(b) != null) return b;
+      final x = img.decodeImage(b);
+      return x == null ? null : img.encodeJpg(x, quality: 78);
+    } on Object {
+      return null;
     }
-
-    for (final f in bought) {
-      add(f.date, f.bucket.index, f.amount);
-    }
-    for (final e in expenses) {
-      add(e.date, 3, e.amount);
-    }
-    for (final f in used) {
-      if (f.bucket != CostBucket.labor) add(f.date, 4 + f.bucket.index, f.amount);
-    }
-    for (final h in harvest) {
-      add(h.date, 6, h.revenue);
-    }
-    return ExportSheet(
-      name: 'Thu chi theo tháng',
-      columns: const [
-        ExportColumn('Tháng'),
-        ExportColumn('Mua phân thuốc (đ)', _m),
-        ExportColumn('Mua vật tư (đ)', _m),
-        ExportColumn('Công (đ)', _m),
-        ExportColumn('Chi phí khác (đ)', _m),
-        ExportColumn('Tổng chi theo đã mua (đ)', _m),
-        ExportColumn('Phân thuốc đã dùng (đ)', _m),
-        ExportColumn('Vật tư đã dùng (đ)', _m),
-        ExportColumn('Tiền thu hoạch (đ)', _m),
-      ],
-      rows: [
-        for (final k in map.keys.toList()..sort())
-          [
-            '${(k % 12 + 1).toString().padLeft(2, '0')}/${k ~/ 12}',
-            ...map[k]!.take(4),
-            map[k]!.take(4).fold<int>(0, (a, v) => a + v),
-            ...map[k]!.skip(4),
-          ],
-      ],
-    );
   }
 
-  static List<Object?> _shiftRow(int i, Shift s, ShiftRow? r,
-          Map<String, String> plots, String Function(String?) txt) =>
-      [
-        _shiftCode(i),
-        s.date,
-        txt(s.displayName),
-        s.status.label,
-        s.workType,
-        [
-          for (final id in r?.plotIds ?? const <String>[])
-            if (plots[id] != null) plots[id]!,
-        ].join(', '),
-        r?.stage?.label,
-        [r?.startTime, r?.endTime]
-            .whereType<String>()
-            .where((t) => t.isNotEmpty)
-            .join(' – '),
-        s.waterMin,
-        s.weather,
-        s.rainMm,
-        s.materialCost,
-        s.laborCost,
-        s.totalCost,
-        txt(r?.note),
-      ];
+  // ================================================================= Định dạng
 
-  static String _shiftCode(int i) => 'C${(i + 1).toString().padLeft(3, '0')}';
-
-  static String _source(
-      String? src, Map<String, String> code, Map<String, Shift> shifts) {
-    if (!StockSource.isShift(src)) {
-      return switch (src) {
-        StockSource.nhapMoi => 'Nhập khi tạo mặt hàng',
-        StockSource.tonDau => 'Tồn đầu kỳ',
-        _ => 'Ghi tay',
-      };
-    }
-    final c = code[src];
-    return c != null
-        ? 'Ca $c'
-        : shifts[src] == null
-            ? 'Theo ca'
-            : 'Ca ngày ${_dmy(shifts[src]!.date)}';
-  }
-
-  static String _planted(PlotRow p, List<PlotTreeGroupRow> groups) {
-    final n = <int, int>{};
-    final rows = PlotRows.decode(p.treeRows);
-    if (rows.isNotEmpty) {
-      for (final r in rows) {
-        if (r.year != null) n[r.year!] = (n[r.year!] ?? 0) + r.count;
-      }
-    } else {
-      for (final g in groups) {
-        if (g.plotId == p.id) {
-          n[g.plantedYear] = (n[g.plantedYear] ?? 0) + g.treeCount;
-        }
-      }
-    }
-    return [
-      for (final y in n.keys.toList()..sort()) '$y: ${n[y]} cây',
-    ].join('; ');
-  }
-
-  static String _dose(ItemRow? i) {
-    if (i?.doseQty == null) return '';
-    final w = i!.waterL;
+  static String _dose(ItemRow i) {
+    if (i.doseQty == null) return '';
+    final w = i.waterL;
     return '${_qty(i.doseQty!)} ${i.doseUnit ?? i.unit}'
         '${w == null ? '' : ' / ${_qty(w)} lít nước'}';
   }
 
-  static num _round(num v) => v is int ? v : (v * 100).round() / 100;
+  static String _amount(num v, String? unit) => '${_qty(v)} ${unit ?? ''}'.trim();
 
-  static String _qty(num v) =>
-      v == v.roundToDouble() ? '${v.round()}' : '${_round(v)}';
+  /// Số kiểu Việt: 1.250.000 và 1,5.
+  static String _qty(num v) {
+    final r = (v * 100).round() / 100;
+    if (r == r.roundToDouble()) return _money(r);
+    final s = r.abs().toString().split('.');
+    return '${r < 0 ? '-' : ''}${_money(int.parse(s[0]))},${s[1]}';
+  }
+
+  static String _money(num v) {
+    final n = v.round();
+    return (n < 0 ? '-' : '') +
+        '${n.abs()}'.replaceAllMapped(
+            RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]}.');
+  }
 
   static String _two(int n) => n.toString().padLeft(2, '0');
   static String _dmy(DateTime d) => '${_two(d.day)}/${_two(d.month)}/${d.year}';

@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
@@ -12,16 +11,21 @@ import 'package:farm_diary/data/repositories/shift_repository.dart';
 import 'package:farm_diary/data/repositories/stock_repository.dart';
 import 'package:farm_diary/data/demo/demo_seeder.dart';
 import 'package:farm_diary/data/system/report_service.dart';
-import 'package:farm_diary/domain/models/export_report.dart';
+import 'package:farm_diary/domain/models/report_doc.dart';
 import 'package:farm_diary/domain/models/farm_enums.dart';
+import 'package:farm_diary/domain/models/money_entry.dart';
 import 'package:farm_diary/domain/models/shift.dart';
+import 'package:farm_diary/domain/models/stock_item.dart';
 import 'package:farm_diary/domain/services/export_period.dart';
 import 'package:farm_diary/domain/services/image_compress.dart';
 import 'package:farm_diary/domain/services/money_rules.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 
+import '../helpers/pdf_text.dart';
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
   late AppDatabase db;
@@ -38,19 +42,6 @@ void main() {
   });
   tearDown(() => db.close());
 
-  ExportSheet sheet(ExportReport r, String name) =>
-      r.sheets.firstWhere((s) => s.name == name);
-
-  num sum(ExportSheet s, String col, [bool Function(List<Object?>)? where]) {
-    final i = s.columns.indexWhere((c) => c.name == col);
-    return s.rows
-        .where((r) => where?.call(r) ?? true)
-        .fold<num>(0, (a, r) => a + ((r[i] as num?) ?? 0));
-  }
-
-  num kpi(ExportReport r, String name) =>
-      sheet(r, 'Tổng quan').rows.firstWhere((x) => x[0] == name)[1]! as num;
-
   Future<void> demo() => DemoSeeder(
         db: db,
         writes: writes,
@@ -59,51 +50,102 @@ void main() {
         settings: SettingsRepository(db),
       ).run();
 
-  test('dữ liệu mẫu: số tổng quan khớp thống kê của app và các bảng', () async {
+  const month = ExportPeriod(ExportPeriodKind.month);
+  Iterable<ReportTable> tables(ReportDoc r) =>
+      r.parts.expand((p) => p.blocks).whereType<ReportTable>();
+  int money(String s) => int.parse(s.replaceAll(RegExp(r'[^\d-]'), ''));
+
+  test('dữ liệu mẫu: chi phí, công khớp thống kê của app', () async {
     await demo();
     final svc = ReportService(db);
     for (final kind in [ExportPeriodKind.month, ExportPeriodKind.all]) {
       final p = ExportPeriod(kind, back: kind.steps ? 1 : 0);
-      final r = await svc.build(period: p, seasons: const [], now: now);
       final span = p.span(now, const []);
       final q = FarmQueries(db);
-      final used = CostStats.of(
-          facts: await q.watchCostFacts().first,
-          expenses: await q.watchExpenses().first,
-          span: span);
-      expect(used.total, greaterThan(0));
-      expect(kpi(r, 'Tổng chi, tính theo đã dùng (đ)'), used.total);
-      expect(
-          sum(sheet(r, 'Phân thuốc theo ca'), 'Thành tiền (đ)',
-              (x) => x.last == 'Có'),
-          used.drug + used.supply);
-      expect(
-          sum(sheet(r, 'Công làm'), 'Thành tiền (đ)',
-              (x) => x[8] != 'Ca chưa làm'),
-          used.labor);
-      expect(sum(sheet(r, 'Chi phí khác'), 'Số tiền (đ)'), used.other);
-      expect(kpi(r, 'Số ca làm'), sheet(r, 'Ca làm').rows.length);
-      expect(
-          sum(sheet(r, 'Thu chi theo tháng'), 'Tổng chi theo đã mua (đ)'),
-          kpi(r, 'Tổng chi, tính theo đã mua (đ)'));
-      // Mọi dòng đủ cột, đúng kiểu.
-      for (final s in r.sheets) {
-        for (final row in s.rows) {
-          expect(row.length, s.columns.length, reason: s.name);
-          for (final (i, c) in s.columns.indexed) {
-            final ok = switch (c.type) {
-              ExportType.text => row[i] is String?,
-              ExportType.date => row[i] is DateTime?,
-              _ => row[i] is num?,
-            };
-            expect(ok, isTrue, reason: '${s.name} › ${c.name}: ${row[i]}');
-          }
-        }
-      }
+      final costs = await q.watchCostFacts().first;
+      final want = CostStats.of(facts: [
+        for (final f in costs)
+          if (f.bucket == CostBucket.labor) f,
+        ...await q.watchPurchaseFacts().first,
+      ], expenses: await q.watchExpenses().first, span: span);
+      final r = await svc.build(
+          section: ReportSection.money, period: p, seasons: const [], now: now);
+      ReportTable table(String t) => tables(r).firstWhere((x) => x.title == t);
+      int sum(String t, int col) =>
+          table(t).rows.fold(0, (a, r) => a + money(r[col]));
+      expect(want.total, greaterThan(0));
+      expect(money(table('Tổng chi trong kỳ').total![1]), want.total);
+      expect(sum('Tổng chi trong kỳ', 1), want.total);
+      expect(sum('Chi phí khác', 3), want.other);
+      expect(sum('Mua phân thuốc, vật tư', 4), want.drug + want.supply);
+      expect(sum('Công làm theo ngày', 4), want.labor);
+      expect(sum('Công nợ từng người', 2), want.labor);
     }
   });
 
-  test('ẩn tên người làm ở mọi bảng, kể cả ghi chú', () async {
+  test('ca làm: mỗi ca một phần đủ bảng; chọn ca nào ra ca đó', () async {
+    await demo();
+    final svc = ReportService(db);
+    const all = ExportPeriod(ExportPeriodKind.all);
+    final span = all.span(now, const []);
+    Future<ReportDoc> build([Set<String>? ids]) => svc.build(
+        section: ReportSection.shifts,
+        period: all,
+        seasons: const [],
+        now: now,
+        ids: ids);
+    final list = await svc.options(section: ReportSection.shifts, span: span);
+    final every = await build();
+    expect(list, isNotEmpty);
+    expect(every.parts, hasLength(list.length));
+    for (final t in tables(every)) {
+      for (final row in [...t.rows, if (t.total != null) t.total!]) {
+        expect(row, hasLength(t.columns.length), reason: t.title);
+      }
+    }
+    // Mới nhất đứng đầu danh sách chọn, trong file xếp theo ngày.
+    final two = await build({list[0].id, list[1].id});
+    expect(two.parts, hasLength(2));
+    expect(two.parts.last.title, list.first.title);
+    final pdf = PdfText((await svc.file(two)).bytes);
+    expect(pdf.pages, greaterThanOrEqualTo(1));
+    expect(pdf.text, contains(list.first.title.replaceAll(' ', '')));
+  });
+
+  test('phân thuốc: mặt hàng có dùng hoặc có phiếu trong kỳ, kèm ca đã dùng',
+      () async {
+    final d = DateTime(now.year, now.month);
+    Future<String> item(String name) => stock.createItem(
+        kind: StockKind.pesticide, name: name, unit: 'kg', groupName: 'Trừ nấm');
+    final a = await item('Aliette');
+    await item('Bỏ không');
+    await shifts.create(ShiftInput(
+      workTypes: const [WorkType.phunLa],
+      date: d,
+      materials: [MaterialInput(itemId: a, qty: 1.5)],
+    ));
+    final svc = ReportService(db);
+    final list = await svc.options(
+        section: ReportSection.items, span: month.span(now, const []));
+    expect(list.map((o) => o.title), ['Aliette']);
+    expect(list.single.detail, contains('1 ca'));
+    final r = await svc.build(
+        section: ReportSection.items,
+        period: month,
+        seasons: const [],
+        now: now);
+    final used = tables(r).firstWhere((t) => t.title.startsWith('Các ca'));
+    expect(used.rows.single[3], '1,5 kg');
+    expect(
+        (await svc.options(
+                section: ReportSection.items,
+                span: const ExportPeriod(ExportPeriodKind.all)
+                    .span(now, const [])))
+            .map((o) => o.title),
+        ['Aliette', 'Bỏ không']);
+  });
+
+  test('ẩn tên người làm, kể cả trong ghi chú', () async {
     final d = DateTime(now.year, now.month);
     await shifts.create(ShiftInput(
       workTypes: const [WorkType.tiaCanh],
@@ -116,55 +158,70 @@ void main() {
       ],
     ));
     final svc = ReportService(db);
-    Future<String> md(bool anon) async {
-      final r = await svc.build(
-          period: const ExportPeriod(ExportPeriodKind.month),
-          seasons: const [],
-          now: now,
-          anonymous: anon);
-      final f = await svc.files(r, markdown: true, excel: false);
-      return utf8.decode(f.single.bytes);
-    }
+    Future<String> text(ReportSection s, bool anon) async => PdfText((await svc
+                .file(await svc.build(
+                    section: s,
+                    period: month,
+                    seasons: const [],
+                    now: now,
+                    anonymous: anon)))
+            .bytes)
+        .text;
 
-    expect(await md(false), contains('Chú Bảy Lớn'));
-    final hidden = await md(true);
-    expect(hidden, isNot(contains('Chú Bảy')));
-    expect(hidden, contains('Người 1 làm chậm, Người 2 làm nhanh'));
+    for (final s in [ReportSection.shifts, ReportSection.money]) {
+      expect(await text(s, false), contains('ChúBảyLớn'));
+      final hidden = await text(s, true);
+      expect(hidden, isNot(contains('ChúBảy')));
+      expect(hidden, contains('Người2'));
+    }
+    expect(await text(ReportSection.shifts, true),
+        contains('Người1làmchậm,Người2làmnhanh'));
   });
 
-  test('ảnh: chỉ ca trong kỳ, thiếu ảnh gốc thì báo khoảng cần tải', () async {
+  test('ảnh gắn đúng ca, thiếu ảnh gốc thì báo khoảng cần tải', () async {
     final repo = ImageRepository(db);
     final pic = ImageCompress.run(img.encodePng(img.Image(width: 80, height: 60)))!;
     final blob = await repo.put(pic);
-    Future<void> shift(DateTime d, List<Map<String, Object?>> images) async {
+    Future<String> shift(DateTime d, List<Map<String, Object?>> images) async {
       final id = await shifts.create(ShiftInput(
           workTypes: const [WorkType.tuoi], date: d, status: ShiftStatus.done));
       await (db.update(db.shifts)..where((s) => s.id.equals(id)))
           .write(ShiftsCompanion(images: Value(images)));
+      return id;
     }
 
     final d = DateTime(now.year, now.month);
-    await shift(d, [
-      {'id': 'p1', 'local': blob, 'shotDate': d.toIso8601String().substring(0, 10)},
-      {'id': 'p2', 'fileId': 'drive', 'shotDate': d.toIso8601String().substring(0, 10)},
+    final day = d.toIso8601String().substring(0, 10);
+    final a = await shift(d, [
+      {'id': 'p1', 'local': blob, 'shotDate': day},
+      {'id': 'p2', 'fileId': 'drive', 'shotDate': day},
     ]);
+    await shift(d, const []);
     await shift(DateTime(now.year, now.month - 3), [
       {'id': 'p3', 'local': blob},
     ]);
     final svc = ReportService(db);
-    const p = ExportPeriod(ExportPeriodKind.month);
-    final r = await svc.build(period: p, seasons: const [], now: now);
-    expect(r.photos.map((x) => x.code), ['A001', 'A002']);
+    Future<ReportDoc> build({bool images = true}) => svc.build(
+        section: ReportSection.shifts,
+        period: month,
+        seasons: const [],
+        now: now,
+        images: images);
+    final r = await build();
+    expect(r.parts.map((p) => p.photos.length), unorderedEquals([2, 0]));
     expect(r.photos.where((x) => x.blobId == null), hasLength(1));
     expect((await svc.missingRange(r))!.$1, d);
-    final files = await svc.files(r, markdown: true, excel: true);
-    expect(files.map((f) => f.name.split('.').last), ['md', 'xlsx', 'pdf']);
-    expect(latin1.decode(files.last.bytes), contains('/Count 1'));
+    final f = await svc.file(r);
+    expect(f.name, startsWith('farm-diary_ca-lam_'));
+    expect(f.name, endsWith('.pdf'));
+    expect(PdfText(f.bytes).images, 1);
+    final o = await svc.options(
+        section: ReportSection.shifts, span: month.span(now, const []));
+    expect(o.firstWhere((x) => x.id == a).detail, contains('2 ảnh'));
 
-    final none =
-        await svc.build(period: p, seasons: const [], now: now, images: false);
+    final none = await build(images: false);
     expect(none.photos, isEmpty);
-    expect(await svc.files(none, markdown: true, excel: false), hasLength(1));
+    expect(await svc.missingRange(none), isNull);
   });
 
   // Ghi file ra thư mục để xem bằng mắt: --dart-define=OUT=<thư mục>.
@@ -175,16 +232,30 @@ void main() {
     img.fill(src, color: img.ColorRgb8(70, 140, 80));
     img.fillCircle(src, x: 640, y: 480, radius: 200, color: img.ColorRgb8(240, 200, 60));
     final blob = await ImageRepository(db).put(ImageCompress.run(img.encodeJpg(src))!);
+    final tall = await ImageRepository(db).put(ImageCompress.run(
+        img.encodeJpg(img.copyRotate(src, angle: 90)))!);
+    final ids = await db
+        .customSelect("SELECT id FROM shifts WHERE status != 'planned' ORDER BY date")
+        .get();
+    for (final (i, r) in ids.indexed) {
+      final n = const [0, 0, 0, 3, 0, 1, 6, 0, 0, 9, 2, 12, 4][i % 13];
+      final list = [
+        for (var k = 0; k < n; k++)
+          '{"id":"$i-$k","local":"${k.isEven ? blob : tall}"}',
+      ].join(',');
+      await db.customStatement('UPDATE shifts SET images = ? WHERE id = ?',
+          ['[$list]', r.read<String>('id')]);
+    }
     await db.customStatement(
-        "UPDATE shifts SET images = '[{\"id\":\"a\",\"local\":\"$blob\"}]' "
-        'WHERE id IN (SELECT id FROM shifts LIMIT 3)');
+        "UPDATE items SET images = '[{\"id\":\"d\",\"local\":\"$tall\",\"tag\":\"bao_bi\"}]'");
     final svc = ReportService(db);
-    final r = await svc.build(
-        period: const ExportPeriod(ExportPeriodKind.all),
-        seasons: const [],
-        now: now,
-        trees: 415);
-    for (final f in await svc.files(r, markdown: true, excel: true)) {
+    for (final s in ReportSection.values) {
+      final r = await svc.build(
+          section: s,
+          period: const ExportPeriod(ExportPeriodKind.all),
+          seasons: const [],
+          now: now);
+      final f = await svc.file(r);
       File('$outDir/${f.name}').writeAsBytesSync(f.bytes);
     }
   }, skip: outDir.isEmpty);

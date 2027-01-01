@@ -46,6 +46,13 @@ class SettingsRepository {
         return v is T ? v : null;
       });
 
+  /// Mọi khóa bắt đầu bằng [prefix]: khóa → giá trị JSON.
+  Stream<Map<String, Object?>> watchPrefix(String prefix) =>
+      (db.select(db.settings)
+            ..where((s) => s.id.like('$prefix%') & s.deleted.equals(false)))
+          .watch()
+          .map((rows) => {for (final r in rows) r.id: _decode(r.value)});
+
   Future<void> set(String key, Object? value) => db.transaction(() async {
         if (value == null) {
           // Xóa mềm để đồng bộ việc xóa.

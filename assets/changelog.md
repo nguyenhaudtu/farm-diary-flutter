@@ -1,3 +1,9 @@
+## 2.35.0 (85)
+- Nhắc tưới: đến hạn thì dòng nhắc hiện ở đầu Ca dự kiến và trang Ca làm, bấm vào là mở form Thêm ca điền sẵn số phút, ngày hôm nay.
+- Cài đặt › Vườn › Nhắc tưới: đặt số ngày và số phút cho từng giai đoạn, tự chọn giai đoạn hiện tại, bật hoặc tắt dòng nhắc.
+- Xuất dữ liệu ra PDF theo từng mục: Ca làm, Phân thuốc, hoặc Chi phí và công. Chọn được từng ca, từng mặt hàng; ảnh nằm ngay trong ca hay mặt hàng đó.
+- File PDF dàn trang gọn: nhiều ảnh thì trang xoay ngang, chữ một bên, ảnh một bên; ca không ảnh thì xếp chung trang. Thay cho file Markdown và Excel.
+- Bản web trên iPhone: sửa lỗi xuất lần hai báo mất kết nối; tạo file xong mới bấm Chia sẻ / Lưu để chọn nơi cất.
 ## 2.34.0 (84)
 - Xuất dữ liệu (Cài đặt › Vườn, hoặc giữ nút + ở Thống kê › Tổng chi): gom toàn bộ dữ liệu theo Tuần, Tháng, Năm, Vụ, Tất cả hoặc khoảng ngày tự chọn thành file Markdown và Excel để đưa cho Gemini phân tích.
 - Kèm ảnh: ảnh ca làm, phân thuốc, vật tư trong kỳ gom vào file PDF, có mã khớp với bảng Ảnh.

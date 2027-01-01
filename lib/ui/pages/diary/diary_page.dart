@@ -32,6 +32,8 @@ import '../../widgets/float_button.dart';
 import '../../widgets/function_strip.dart' show StripAction;
 import '../../widgets/pill_segmented.dart';
 import '../../widgets/shift_tile.dart';
+import '../../widgets/water_reminder_tile.dart';
+import '../../../state/today_data.dart';
 import '../../../domain/services/money_rules.dart' show MoneyPeriod, MoneyPeriodKind;
 import '../../../state/settings/app_settings.dart';
 import '../money/period_bar.dart';
@@ -1152,6 +1154,11 @@ class _ShiftListView extends ConsumerWidget {
     final shifts = shiftsInSpan(ref.watch(shiftsProvider), span,
         ref.watch(shiftStatusFilterProvider));
     final total = shifts.fold<int>(0, (s, e) => s + e.totalCost);
+    // Nhắc tưới là việc của hôm nay: xem kỳ khác hoặc tắt Chưa làm thì ẩn.
+    final water = span.contains(DateTime.now()) &&
+            ref.watch(shiftStatusFilterProvider).contains(ShiftStatus.planned)
+        ? ref.watch(waterReminderProvider)
+        : null;
     return LayoutBuilder(builder: (context, c) {
       final cols = c.maxWidth >= 1100 ? 3 : (c.maxWidth >= 720 ? 2 : 1);
       return CustomScrollView(
@@ -1166,6 +1173,14 @@ class _ShiftListView extends ConsumerWidget {
               ),
             ),
           ),
+          if (water != null)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: SizedBox(
+                    height: 64, child: WaterReminderTile(advice: water)),
+              ),
+            ),
           if (shifts.isEmpty)
             SliverFillRemaining(
               hasScrollBody: false,

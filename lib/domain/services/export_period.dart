@@ -42,24 +42,6 @@ class ExportPeriod {
   DateSpan span(DateTime now, List<MoneySeason> seasons) =>
       _span(now, seasons, back);
 
-  /// Kỳ liền trước để so sánh; Tùy chỉnh: cùng số ngày ngay trước đó.
-  DateSpan? previous(DateTime now, List<MoneySeason> seasons) {
-    switch (kind) {
-      case ExportPeriodKind.all:
-        return null;
-      case ExportPeriodKind.season:
-        return back + 1 < seasons.length ? _span(now, seasons, back + 1) : null;
-      case ExportPeriodKind.custom:
-        final s = span(now, seasons);
-        final days = Day.diff(s.from, s.to) + 1;
-        return DateSpan(Day.add(s.from, -days), Day.add(s.from, -1), '');
-      case ExportPeriodKind.week ||
-            ExportPeriodKind.month ||
-            ExportPeriodKind.year:
-        return _span(now, seasons, back + 1);
-    }
-  }
-
   DateSpan _span(DateTime now, List<MoneySeason> seasons, int back) {
     switch (kind) {
       case ExportPeriodKind.week:

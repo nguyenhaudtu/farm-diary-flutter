@@ -51,15 +51,20 @@ Từ 2.18.0 bỏ nút chuyển Tiền chi / Tổng kết mùa; Tổng kết mùa
   - **Hạng A**, **Hạng B**, **Hạng C**, **Hạng Dạt**, **Hạng Kem**.
 - **Tổng hợp lợi nhuận vụ:** Tổng sản lượng thu hoạch, tổng doanh thu, tổng chi phí toàn vụ (phân thuốc + vật tư + công + chi phí khác) và **Lợi nhuận ròng** của vụ.
 
-## 4. Xuất dữ liệu cho AI phân tích (2.34.0, thay xuất CSV)
+## 4. Xuất dữ liệu ra PDF (2.35.0, thay Markdown và Excel của 2.34.0)
 - Mở từ *Cài đặt › Vườn › Xuất dữ liệu* hoặc giữ nút + ở Thống kê › Tổng chi (`ui/forms/export_dialog.dart`). Nhớ lựa chọn cuối (`ui.export.*`).
-- **Kỳ** (`ExportPeriod`): Tuần, Tháng, Năm, Vụ (◀ ▶ để lùi / tiến), Tất cả, Tùy chỉnh (từ ngày, đến ngày). Có so với kỳ trước; Tùy chỉnh so với cùng số ngày ngay trước đó.
-- **File:** Markdown và / hoặc Excel, cùng nội dung; mỗi phần là một bảng ở Markdown, một trang tính ở Excel (số, ngày đúng kiểu, lọc được). Gồm: tổng quan, thu chi theo tháng, lô, vụ và chu kỳ, ca làm, phân thuốc theo ca, công, trả công, công nợ, phiếu kho, tồn kho, chi phí khác, thu hoạch, thời tiết, công thức, ảnh. Mã ca (C001…) nối các bảng với nhau.
-- Chi phí ghi **cả hai cách tính** (đã mua, đã dùng), không cộng chung. Ca Chưa làm có trong danh sách nhưng không tính tiền. Tồn kho và công nợ là số tại ngày xuất.
-- **Kèm ảnh:** gom vào file PDF, 2 ảnh một trang, dưới ảnh có mã A001… khớp bảng *Ảnh*. Lấy ảnh ca trong kỳ và ảnh mặt hàng có dùng / nhập xuất trong kỳ. Ảnh chỉ còn trên Drive thì tải về trước (bấm *Bỏ qua tải ảnh* để dừng). Tổng ảnh gốc quá 60 MB: ảnh cũ hơn dùng ảnh nhỏ; mỗi PDF tối đa khoảng 30 MB, quá thì tách phần.
-- **Ẩn tên người làm:** thay bằng Người 1, Người 2… ở mọi bảng, kể cả ghi chú.
-- Không đưa vào file: vị trí vườn, địa chỉ Web App, mã khóa đồng bộ. Nội dung file luôn bằng tiếng Việt.
-- *Chia sẻ* mở bảng chia sẻ của máy; *Lưu về máy* hỏi nơi lưu từng file (web: tải xuống).
+- **Kỳ** (`ExportPeriod`): sáu nút trên một hàng: Tuần, Tháng, Năm, Vụ (◀ ▶ để lùi / tiến), Tất cả, Tùy chỉnh (từ ngày, đến ngày).
+- **Mỗi lần xuất một mục, ra một file PDF** (`ReportSection`), không gộp chung:
+  - **Ca làm:** tick từng ca (mở ra chọn sẵn hết). Mỗi ca gồm: giờ, loại việc, lô, giai đoạn, thời tiết; phân thuốc theo thứ tự pha, công thức, nước pha; công làm; tổng chi; ghi chú; ảnh của ca.
+  - **Phân thuốc** (gồm vật tư): tick từng mặt hàng có dùng hoặc có phiếu kho trong kỳ (kỳ Tất cả: mọi mặt hàng). Mỗi mặt hàng: thành phần, liều, cách ly, tồn, các ca đã dùng, phiếu nhập / xuất / kiểm kê, ảnh.
+  - **Chi phí, công:** tổng chi, chi phí khác, tiền mua phân thuốc / vật tư, công nợ từng người, công theo ngày, các lần trả.
+- Tổng chi tính theo **đã mua**, số đã dùng ghi ở dòng chú thích, không cộng chung. Ca Chưa làm ghi *Dự kiến chi*. Ca chỉ dùng phần còn lại của ca trước không tính tiền phân thuốc. Tồn kho, còn nợ là số tại ngày xuất.
+- **Dàn trang cho gọn** (`ReportPdf`, Ca làm và Phân thuốc): từ 2 ảnh thì **trang ngang**, chữ trái, ảnh phải, lưới 1–3 cột tự chọn cho ảnh to nhất, tối đa 9 ảnh cạnh chữ, dư sang trang sau; 1 ảnh thì trang dọc, ảnh co theo chỗ trống; không ảnh thì nhiều ca chung một trang dọc, ca không đủ chỗ chuyển nguyên sang trang sau. Chữ dài quá nửa trái thì nối sang trang sau. Thứ tự theo ngày giữ nguyên.
+- **Kèm ảnh:** ảnh nằm ngay trong ca / mặt hàng. Ảnh chỉ còn trên Drive thì tải về trước (bấm *Bỏ qua tải ảnh* để dừng). Tổng ảnh gốc quá 40 MB: ảnh cũ hơn dùng ảnh nhỏ.
+- **Ẩn tên người làm:** thay bằng Người 1, Người 2…, kể cả trong ghi chú.
+- Chữ trong PDF là chữ thật (nhúng phông Roboto ở `assets/fonts/`) nên chép, tìm và đưa cho Gemini đọc được; nội dung luôn bằng tiếng Việt. Không đưa vào: vị trí vườn, địa chỉ Web App, mã khóa đồng bộ.
+- *Chia sẻ PDF* mở bảng chia sẻ của máy; *Lưu về máy* hỏi nơi lưu (web: tải xuống).
+- **Bản web (2.35.0):** hai bước, bấm *Tạo file PDF* rồi mới *Chia sẻ* / *Lưu về máy* (trình duyệt chỉ cho mở bảng chia sẻ ngay khi vừa bấm). iPhone / iPad chỉ có *Chia sẻ / Lưu*, chọn "Lưu vào Tệp" để cất file; không dùng tải xuống vì iOS mở file ngay trong khung app và làm mất kết nối CSDL.
 
 ## Thống kê › Tổng kết (2.17.0, đổi 2.18.0)
 - Theo kỳ chung Tuần / Tháng / Vụ (bỏ Năm, bỏ Tùy chỉnh). So với **kỳ trước** (`MoneyPeriod.previous`): 7 ngày ngay trước / 1 tháng trước (cùng ngày đầu) / vụ cũ hơn; vụ đầu tiên không có kỳ trước.

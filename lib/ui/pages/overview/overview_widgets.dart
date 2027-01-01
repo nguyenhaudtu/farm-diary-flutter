@@ -31,6 +31,7 @@ import '../../details/master_detail.dart';
 import '../../../state/weather_state.dart';
 import '../../widgets/common.dart';
 import '../../widgets/shift_tile.dart';
+import '../../widgets/water_reminder_tile.dart';
 import 'overview_kit.dart';
 import '../../widgets/app_date_picker.dart';
 
@@ -463,6 +464,7 @@ class _UpcomingW extends ConsumerWidget {
           highlight: 0,
         );
     final running = up.where((s) => s.status == ShiftStatus.inProgress).length;
+    final water = ref.watch(waterReminderProvider);
 
     Widget body;
     if (size == OvSize.s) {
@@ -480,7 +482,25 @@ class _UpcomingW extends ConsumerWidget {
           OvText(running > 0 ? '{0} đang làm'.trf([running]) : 'đang chờ'.tr,
               color: running > 0 ? app.inProgress : null, strong: running > 0),
           _fill(64, chart),
-          if (shown.isEmpty)
+          if (water != null)
+            InkWell(
+              onTap: () => openWaterReminder(context, ref, water),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: [
+                    Icon(Icons.water_drop_outlined,
+                        size: 14, color: app.inProgress),
+                    const SizedBox(width: 4),
+                    Expanded(
+                        child: OvText(water.title, strong: true, size: 12.5)),
+                  ]),
+                  const SizedBox(height: 2),
+                  OvText(water.dueLabel),
+                ],
+              ),
+            )
+          else if (shown.isEmpty)
             OvText('Không có ca nào đang chờ.'.tr)
           else ...[
             OvText(shown.first.displayName, strong: true, size: 12.5),
@@ -489,18 +509,23 @@ class _UpcomingW extends ConsumerWidget {
           ],
         ],
       );
-    } else if (shown.isEmpty) {
+    } else if (shown.isEmpty && water == null) {
       body = OvEmpty('Không có ca nào đang chờ.'.tr,
           icon: Icons.event_available_outlined);
     } else {
       // Nhiều ca: ô ca giãn đều cho kín. Ít ca: phần còn lại là số ca 7 ngày tới.
       body = LayoutBuilder(builder: (context, c) {
         const tileH = 56.0, gap = 8.0;
-        final n = math.min(
-            shown.length, math.max(1, (c.maxHeight + gap) ~/ (tileH + gap)));
+        final lead = water == null ? 0 : 1;
+        final n = math.min(shown.length + lead,
+            math.max(1, (c.maxHeight + gap) ~/ (tileH + gap)));
         final free = c.maxHeight - n * (tileH + gap);
-        final withChart = free >= 52 && perDay.any((v) => v > 0);
-        Widget tile(int i) => ShiftTile(shift: shown[i], compact: true);
+        final bars = free >= 52 && perDay.any((v) => v > 0);
+        // Chỉ có dòng nhắc tưới: để ô đúng cỡ, không kéo cao hết khung.
+        final withChart = bars || shown.isEmpty;
+        Widget tile(int i) => i < lead
+            ? WaterReminderTile(advice: water!, compact: true)
+            : ShiftTile(shift: shown[i - lead], compact: true);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -513,11 +538,15 @@ class _UpcomingW extends ConsumerWidget {
             ],
             if (withChart) ...[
               const SizedBox(height: gap),
-              if (free >= 90) ...[
+              if (free >= 90 && bars) ...[
                 OvText('7 ngày tới'.tr, strong: true),
                 const SizedBox(height: 4),
               ],
-              Expanded(child: chart()),
+              Expanded(
+                  child: bars
+                      ? chart()
+                      : OvEmpty('Không có ca nào đang chờ.'.tr,
+                          icon: Icons.event_available_outlined)),
             ],
           ],
         );

@@ -31,7 +31,7 @@ Sổ nhật ký vườn điện tử **miễn phí, mã nguồn mở**, làm cho
 - **Nhật ký:** ca làm theo tuần / tháng / vụ; ca nhiều ngày, công thức pha, chu kỳ ra hoa – đậu trái, trạng thái Chưa làm / Đang làm / Đã làm.
 - **Kho:** phân thuốc và vật tư, nhập – xuất – tồn theo giá bình quân gia quyền, cảnh báo sắp hết.
 - **Tiền:** tiền công từng người, trả công, còn nợ, chi phí khác.
-- **Thống kê & tổng kết:** chi phí theo kỳ, so với kỳ trước, tổng kết vụ, thu hoạch theo hạng, xuất dữ liệu ra Markdown, Excel và PDF ảnh.
+- **Thống kê & tổng kết:** chi phí theo kỳ, so với kỳ trước, tổng kết vụ, thu hoạch theo hạng, xuất từng mục ra PDF kèm ảnh.
 - **Thư viện ảnh** của ca làm và mặt hàng.
 - **Widget màn hình chính (Android):** thống kê tháng, thêm nhanh, thời tiết + ca hôm nay.
 - Giao diện Sáng / Tối, điện thoại – máy tính bảng – máy tính, tiếng Việt / English.

@@ -122,6 +122,15 @@ void main() {
     await repo.setWaterDays('nuoi_trai', null);
     expect(await s.get<num>('garden.waterDays.nuoi_trai'), isNull);
     await expectLater(repo.setWaterDays('x', 99), throwsA(isA<GardenException>()));
+    await repo.setWaterMinutes('nuoi_trai', 40);
+    await repo.setWaterStage('nuoi_trai');
+    await repo.setWaterRemind(false);
+    expect(await s.watchPrefix('garden.water').first, {
+      'garden.waterMin.nuoi_trai': 40,
+      'garden.waterStage': 'nuoi_trai',
+      'garden.waterRemind': false,
+    });
+    await expectLater(repo.setWaterMinutes('x', 0), throwsA(isA<GardenException>()));
 
     await repo.setMatureAge(4);
     expect(await s.get<num>('garden.matureAge'), 4);

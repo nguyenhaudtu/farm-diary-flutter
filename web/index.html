@@ -72,6 +72,32 @@
       if (window.visualViewport) window.visualViewport.addEventListener('resize', sync);
     })();
   </script>
+  <!-- Trang bị tạm dừng (iOS mở file, bộ nhớ quay lại trang) thì trình duyệt nhả mọi khóa của trang,
+       kết nối CSDL đóng theo và không tự nối lại. Giữ một khóa làm dấu: quay lại mà mất khóa
+       thì tải lại trang, tránh để app chạy mà không ghi được. -->
+  <script>
+    (function () {
+      var lm = navigator.locks;
+      if (!lm || !lm.query) return;
+      var name = 'farmdiary-alive-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+      var held = false;
+      lm.request(name, function () {
+        held = true;
+        return new Promise(function () {});
+      }).catch(function () {});
+      function check() {
+        if (!held || document.visibilityState !== 'visible') return;
+        lm.query().then(function (s) {
+          if (s.held.some(function (l) { return l.name === name; })) return;
+          held = false;
+          location.reload();
+        }).catch(function () {});
+      }
+      window.addEventListener('pageshow', check);
+      window.addEventListener('focus', check);
+      document.addEventListener('visibilitychange', check);
+    })();
+  </script>
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #f8faf0; }
     /* !important để thắng kiểu Flutter gắn thẳng lên body. */

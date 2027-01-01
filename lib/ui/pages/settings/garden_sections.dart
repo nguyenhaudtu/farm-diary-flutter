@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -11,6 +12,7 @@ import '../../../state/item_groups.dart';
 import '../../../domain/services/today_rules.dart';
 import '../../../domain/services/plot_rows.dart';
 import '../../../domain/services/tree_rules.dart';
+import '../../../state/data_providers.dart';
 import '../../../state/db_providers.dart';
 import '../../../state/today_data.dart';
 import '../../forms/export_dialog.dart';
@@ -462,80 +464,177 @@ class WaterSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final set = ref.watch(waterSettingsProvider).value;
+    if (set == null) return const SizedBox(height: 120);
+    final repo = ref.read(gardenRepositoryProvider);
+    final auto = ref.watch(currentStageProvider).value;
+    final now = set.stage ?? auto;
+    final theme = Theme.of(context);
+    Widget head(String t) => SizedBox(
+        width: _WaterRowState.fieldWidth,
+        child: Text(t,
+            textAlign: TextAlign.center, style: theme.textTheme.labelMedium));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text('Hiện dòng nhắc tưới'.tr),
+          subtitle: Text('Ở đầu Ca dự kiến và trang Ca làm, từ trước hạn 1 ngày.'.tr),
+          value: set.remind,
+          onChanged: repo.setWaterRemind,
+        ),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<GrowthStage?>(
+          key: ValueKey(set.stage),
+          initialValue: set.stage,
+          isExpanded: true,
+          decoration: InputDecoration(labelText: 'Giai đoạn hiện tại'.tr),
+          items: [
+            DropdownMenuItem<GrowthStage?>(
+              child: Text(
+                  auto == null
+                      ? 'Tự động'.tr
+                      : 'Tự động ({0})'.trf([auto.label]),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis),
+            ),
+            for (final s in GrowthStage.values)
+              DropdownMenuItem<GrowthStage?>(value: s, child: Text(s.label)),
+          ],
+          onChanged: (s) => repo.setWaterStage(s?.code),
+        ),
+        const SizedBox(height: 16),
         _sub(context,
-            'Số ngày giữa hai lần tưới theo từng giai đoạn. Để trống = dùng mặc định.'.tr),
-        for (final s in GrowthStage.values) _WaterRow(stage: s),
+            'Số ngày giữa hai lần tưới và số phút mỗi lần, theo từng giai đoạn. Để trống = dùng số gợi ý.'.tr),
+        Row(children: [
+          const Spacer(),
+          head('Số ngày'.tr),
+          const SizedBox(width: 8),
+          head('Số phút'.tr),
+        ]),
+        for (final s in GrowthStage.values)
+          _WaterRow(stage: s, current: s == now),
       ],
     );
   }
 }
 
 class _WaterRow extends ConsumerStatefulWidget {
-  const _WaterRow({required this.stage});
+  const _WaterRow({required this.stage, required this.current});
   final GrowthStage stage;
+
+  /// Giai đoạn đang áp dụng: tên in đậm.
+  final bool current;
 
   @override
   ConsumerState<_WaterRow> createState() => _WaterRowState();
 }
 
 class _WaterRowState extends ConsumerState<_WaterRow> {
-  final _c = TextEditingController();
-  bool _loaded = false;
+  static const fieldWidth = 72.0;
+
+  final _days = TextEditingController();
+  final _minutes = TextEditingController();
+  int? _savedDays, _savedMinutes;
+
+  @override
+  void initState() {
+    super.initState();
+    final set = ref.read(waterSettingsProvider).value;
+    _savedDays = set?.days[widget.stage];
+    _savedMinutes = set?.minutes[widget.stage];
+    _days.text = _savedDays?.toString() ?? '';
+    _minutes.text = _savedMinutes?.toString() ?? '';
+  }
 
   @override
   void dispose() {
-    _c.dispose();
+    _days.dispose();
+    _minutes.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
     final messenger = ScaffoldMessenger.of(context);
-    final text = _c.text.trim();
+    final repo = ref.read(gardenRepositoryProvider);
+    final code = widget.stage.code;
+    final d = int.tryParse(_days.text.trim());
+    final m = int.tryParse(_minutes.text.trim());
+    if (d == _savedDays && m == _savedMinutes) return;
     try {
-      await ref
-          .read(gardenRepositoryProvider)
-          .setWaterDays(widget.stage.code, text.isEmpty ? null : int.tryParse(text));
-      ref.invalidate(waterIntervalProvider(widget.stage));
-      showToast(messenger, 'Đã lưu chu kỳ tưới "{0}"'.trf([widget.stage.label]));
+      if (d != _savedDays) {
+        await repo.setWaterDays(code, d);
+        _savedDays = d;
+      }
+      if (m != _savedMinutes) {
+        await repo.setWaterMinutes(code, m);
+        _savedMinutes = m;
+      }
+      showToast(
+          messenger, 'Đã lưu nhắc tưới "{0}"'.trf([widget.stage.label]));
     } on GardenException catch (e) {
       showToast(messenger, e.message);
     }
   }
 
+  Widget _field(TextEditingController c, int hint, String label) => SizedBox(
+        width: fieldWidth,
+        child: Semantics(
+          label: '$label ${widget.stage.label}',
+          child: TextField(
+            controller: c,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            textAlign: TextAlign.center,
+            decoration: InputDecoration(isDense: true, hintText: '$hint'),
+            onEditingComplete: () {
+              FocusScope.of(context).unfocus();
+              _save();
+            },
+            onTapOutside: (_) => _save(),
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
-    final saved = ref.watch(waterIntervalProvider(widget.stage));
-    if (!_loaded && !saved.isLoading) {
-      _loaded = true;
-      _c.text = saved.value?.toString() ?? '';
-    }
-    final def = Watering.defaultInterval(widget.stage);
+    // Máy khác vừa đổi (đồng bộ về): cập nhật ô nếu ở đây chưa sửa dở.
+    ref.listen(waterSettingsProvider, (_, next) {
+      final set = next.value;
+      if (set == null) return;
+      final d = set.days[widget.stage], m = set.minutes[widget.stage];
+      if (d != _savedDays && _days.text == (_savedDays?.toString() ?? '')) {
+        _savedDays = d;
+        _days.text = d?.toString() ?? '';
+      }
+      if (m != _savedMinutes &&
+          _minutes.text == (_savedMinutes?.toString() ?? '')) {
+        _savedMinutes = m;
+        _minutes.text = m?.toString() ?? '';
+      }
+    });
+    final minutes = Watering.defaultMinutes(ref.watch(shiftsProvider));
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         children: [
           Expanded(
-              child: Text(widget.stage.label,
-                  maxLines: 1, overflow: TextOverflow.ellipsis)),
-          SizedBox(
-            width: 120,
-            child: TextField(
-              controller: _c,
-              keyboardType: TextInputType.number,
-              textAlign: TextAlign.end,
-              decoration: InputDecoration(
-                isDense: true,
-                hintText: '$def',
-                suffixText: 'ngày'.tr,
-              ),
-              onSubmitted: (_) => _save(),
-              onEditingComplete: _save,
-              onTapOutside: (_) => _save(),
+            child: Text(
+              widget.stage.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: widget.current
+                  ? TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: Theme.of(context).colorScheme.primary)
+                  : null,
             ),
           ),
+          const SizedBox(width: 8),
+          _field(_days, Watering.defaultInterval(widget.stage), 'Số ngày'.tr),
+          const SizedBox(width: 8),
+          _field(_minutes, minutes, 'Số phút'.tr),
         ],
       ),
     );
@@ -763,12 +862,12 @@ class ExportSettingsSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _sub(context,
-              'Gom toàn bộ dữ liệu theo kỳ (ca làm, phân thuốc, công, kho, chi phí, thu hoạch, thời tiết, ảnh) thành file Markdown, Excel và PDF ảnh để đưa cho Gemini phân tích.'.tr),
+              'Xuất từng mục (ca làm, phân thuốc, chi phí và công) của kỳ đã chọn ra file PDF kèm ảnh, để lưu hoặc đưa cho Gemini phân tích.'.tr),
           Align(
             alignment: Alignment.centerLeft,
             child: FilledButton.tonalIcon(
               onPressed: () => showExportDialog(context),
-              icon: const Icon(Icons.table_chart_outlined),
+              icon: const Icon(Icons.picture_as_pdf_outlined),
               label: Text('Chọn kỳ và xuất'.tr),
             ),
           ),

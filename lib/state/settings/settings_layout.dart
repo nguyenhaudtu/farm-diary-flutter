@@ -98,7 +98,7 @@ const settingsEntries = <SettingsEntry>[
       'công thức pha phân thuốc liều lượng nước thanh công cụ'),
   SettingsEntry('csv', SettingsTab.garden, 'Xuất dữ liệu',
       Icons.table_chart_outlined,
-      'excel xlsx markdown md pdf ảnh gemini ai phân tích xuất thống kê bảng số liệu chia sẻ'),
+      'pdf ảnh gemini ai phân tích xuất thống kê bảng số liệu chia sẻ'),
 ];
 
 /// Ẩn / hiện và thứ tự các mục của từng tab (lưu cục bộ theo từng máy).

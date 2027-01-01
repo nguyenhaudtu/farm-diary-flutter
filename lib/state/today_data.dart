@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/local/app_database.dart';
+import '../data/repositories/garden_repository.dart';
 import '../domain/models/farm_enums.dart';
 import '../domain/services/day.dart';
 import '../domain/services/sun_times.dart';
@@ -109,12 +110,69 @@ final currentStageProvider = FutureProvider.autoDispose<GrowthStage?>((ref) {
   return ref.watch(shiftRepositoryProvider).suggestStage(DateTime.now());
 });
 
-/// Chu kỳ tưới tùy chỉnh theo giai đoạn (`garden.waterDays.<mã>`), nếu có.
-final waterIntervalProvider =
-    FutureProvider.autoDispose.family<int?, GrowthStage?>((ref, stage) async {
-  if (stage == null) return null;
-  final v = await ref
-      .watch(settingsRepositoryProvider)
-      .get<num>('garden.waterDays.${stage.code}');
-  return v?.toInt();
+/// Cài đặt Nhắc tưới (`garden.water*`): số ngày, số phút từng giai đoạn, giai
+/// đoạn tự chọn, bật / tắt dòng nhắc.
+class WaterSettings {
+  const WaterSettings({
+    this.days = const {},
+    this.minutes = const {},
+    this.stage,
+    this.remind = true,
+  });
+
+  final Map<GrowthStage, int> days;
+  final Map<GrowthStage, int> minutes;
+
+  /// Giai đoạn tự chọn; null = tự động theo vụ và chu kỳ hoa.
+  final GrowthStage? stage;
+  final bool remind;
+}
+
+final waterSettingsProvider = StreamProvider<WaterSettings>((ref) =>
+    ref.watch(settingsRepositoryProvider).watchPrefix('garden.water').map((m) {
+      Map<GrowthStage, int> ints(String prefix) => {
+            for (final s in GrowthStage.values)
+              if (m['$prefix${s.code}'] case final num v when v >= 1)
+                s: v.toInt(),
+          };
+      return WaterSettings(
+        days: ints(GardenRepository.kWaterDays),
+        minutes: ints(GardenRepository.kWaterMinutes),
+        stage: GrowthStage.values
+            .where((s) => s.code == m[GardenRepository.kWaterStage])
+            .firstOrNull,
+        remind: m[GardenRepository.kWaterRemind] != false,
+      );
+    }));
+
+/// Tình hình tưới hôm nay: dùng chung cho ô Lịch tưới và dòng nhắc.
+final waterAdviceProvider = Provider.autoDispose<WaterAdvice>((ref) {
+  final now = DateTime.now();
+  final set = ref.watch(waterSettingsProvider).value ?? const WaterSettings();
+  final stage = set.stage ?? ref.watch(currentStageProvider).value;
+  final shifts = ref.watch(shiftsProvider);
+  final tomorrow = Day.add(now, 1);
+  var rain = 0.0;
+  for (final r in ref.watch(weatherRowsProvider).value ??
+      const <WeatherDailyRow>[]) {
+    if (!Day.same(r.date, now) && !Day.same(r.date, tomorrow)) continue;
+    if ((r.rain ?? 0) > rain) rain = r.rain!;
+  }
+  return Watering.advise(
+    stage: stage,
+    now: now,
+    lastWater: Watering.lastWatering(shifts, now),
+    rainMm: rain,
+    intervalOverride: set.days[stage],
+    minutes: set.minutes[stage] ?? Watering.defaultMinutes(shifts),
+  );
+});
+
+/// Dòng nhắc tưới; null khi đã tắt, chưa tới hạn, hoặc lịch đã có ca Tưới.
+final waterReminderProvider = Provider.autoDispose<WaterAdvice?>((ref) {
+  final set = ref.watch(waterSettingsProvider).value;
+  if (set == null || !set.remind) return null;
+  if (Watering.hasPending(ref.watch(shiftsProvider))) return null;
+  final a = ref.watch(waterAdviceProvider);
+  return a.shouldRemind ? a : null;
 });

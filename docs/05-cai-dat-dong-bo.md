@@ -43,9 +43,9 @@
 - **Vị trí vườn:** Tọa độ GPS (vĩ độ, kinh độ) phục vụ dự báo thời tiết và giờ nắng/mưa chính xác. Nút **Mở Google Maps** (2.22.0): có tọa độ thì ghim đúng chỗ, chưa có thì tìm theo tên nơi / mở bản đồ để lấy tọa độ (`mapsUrl`).
 - **Số lượng cây theo tuổi:** Phân loại số cây kinh doanh / cây tơ để tính chi phí bình quân/cây.
 - **Chu kỳ ra hoa & Ngưỡng tuổi trái (`cycles`):** Khai báo ngày làm bông (`bloomStartDate`), ngày xổ nhụy (`pollinationDate`), mốc thu hoạch dự kiến (105–120 ngày).
-- **Nhắc tưới:** Thiết lập chu kỳ ngày tưới mặc định theo từng giai đoạn sinh trưởng.
+- **Nhắc tưới (2.35.0: số phút, giai đoạn, bật / tắt):** mỗi giai đoạn có *số ngày* và *số phút*, để trống thì dùng số gợi ý (phút: theo ca tưới gần nhất, chưa có thì 30). *Giai đoạn hiện tại*: Tự động hoặc tự chọn. Công tắc *Hiện dòng nhắc tưới*. Đồng bộ giữa các máy (`garden.water*`).
 - **Vụ mùa (`seasons`):** Danh sách vụ mùa, tạo vụ mới, sửa ngày bắt đầu/kết thúc vụ.
-- **Xuất dữ liệu (2.34.0):** gom dữ liệu theo kỳ thành file Markdown, Excel và PDF ảnh, xem `docs/04-chi-phi-thong-ke.md` mục 4.
+- **Xuất dữ liệu (2.35.0):** xuất từng mục (ca làm, phân thuốc, chi phí và công) của một kỳ ra file PDF kèm ảnh, xem `docs/04-chi-phi-thong-ke.md` mục 4.
 
 ## 2. Cơ chế Đồng bộ Google Sheets & Drive (`Code12.gs`)
 - **Giao thức:** Gửi `POST` JSON dạng `text/plain` `{key, action, ...}` tới URL Apps Script. Client Dart **bắt buộc tự xử lý HTTP `302` redirect** bằng cách `GET` theo header `location`.

@@ -197,6 +197,49 @@ void main() {
           'Chưa có ca tưới nào');
     });
 
+    test('dòng nhắc: từ trước hạn 1 ngày, nhãn hạn và số phút', () {
+      WaterAdvice at(int day, {double? rain}) => Watering.advise(
+          stage: GrowthStage.nuoiTrai,
+          now: now,
+          lastWater: DateTime(2026, 11, day),
+          rainMm: rain ?? 0,
+          minutes: 40);
+      expect(at(26).shouldRemind, isFalse);
+      expect(at(25).shouldRemind, isTrue);
+      expect(at(25).dueLabel, 'Ngày mai');
+      expect(at(24).dueLabel, 'Hôm nay');
+      expect(at(22).dueLabel, 'Quá hạn 2 ngày');
+      expect(at(24).title, 'Tưới 40p');
+      expect(at(24, rain: 15).detail, 'Có mưa 15 mm, có thể hoãn tưới');
+      // Chưa từng ghi ca tưới: không biết hạn nên không nhắc.
+      expect(
+          Watering.advise(stage: GrowthStage.nuoiTrai, now: now).shouldRemind,
+          isFalse);
+    });
+
+    test('số phút mặc định theo ca tưới gần nhất; đã có ca Tưới chờ làm', () {
+      Shift w(String id, int day, ShiftStatus st, int? min) => Shift(
+          id: id,
+          name: 'Tưới',
+          date: DateTime(2026, 11, day),
+          status: st,
+          workType: 'Tưới',
+          plot: '',
+          workCodes: const ['tuoi'],
+          waterMin: min);
+      final done = [
+        w('1', 20, ShiftStatus.done, 25),
+        w('2', 22, ShiftStatus.done, 45),
+        w('3', 23, ShiftStatus.done, null),
+      ];
+      expect(Watering.defaultMinutes(const []), 30);
+      expect(Watering.defaultMinutes(done), 45);
+      expect(Watering.hasPending(done), isFalse);
+      final plan = [...done, w('4', 27, ShiftStatus.planned, 90)];
+      expect(Watering.defaultMinutes(plan), 45);
+      expect(Watering.hasPending(plan), isTrue);
+    });
+
     test('mưa lớn → hoãn; chu kỳ tùy chỉnh', () {
       final a = Watering.advise(
           stage: GrowthStage.tichTru,

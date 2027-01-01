@@ -672,25 +672,11 @@ class _WaterCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final now = DateTime.now();
-    final stage = ref.watch(currentStageProvider).value;
-    final override = ref.watch(waterIntervalProvider(stage)).value;
-    final rows = ref.watch(weatherRowsProvider).value ?? const [];
-    final rain = [
-      _weatherOn(rows, now)?.rain ?? 0,
-      _weatherOn(rows, Day.add(now, 1))?.rain ?? 0,
-    ].reduce((a, b) => a > b ? a : b);
-    final advice = Watering.advise(
-      stage: stage,
-      now: now,
-      lastWater: Watering.lastWatering(ref.watch(shiftsProvider), now),
-      rainMm: rain,
-      intervalOverride: override,
-    );
+    final advice = ref.watch(waterAdviceProvider);
     final overdue = (advice.dueIn ?? 1) <= 0 && !advice.rainHold;
     return DashCard(
       title: 'Lịch tưới'.tr,
-      trailing: stage?.label,
+      trailing: advice.stage?.label,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -708,6 +694,7 @@ class _WaterCard extends ConsumerWidget {
           Text(
             [
               'Chu kỳ {0} ngày'.trf([advice.intervalDays]),
+              '{0} phút'.trf([advice.minutes]),
               advice.lastWater == null
                   ? 'chưa tưới'.tr
                   : 'tưới gần nhất {0}'.trf([VnFormat.dayMonth(advice.lastWater!)]),

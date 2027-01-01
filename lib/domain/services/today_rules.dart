@@ -1,6 +1,7 @@
 import '../models/farm_enums.dart';
 import '../models/shift.dart';
 import 'day.dart';
+import '../../core/format/vn_format.dart';
 import '../../core/i18n/i18n.dart';
 
 /// Quy tắc cho các khối ở trang Hôm nay (thuần, có test).
@@ -132,10 +133,14 @@ class WaterAdvice {
     required this.dueIn,
     required this.rainHold,
     required this.rainMm,
+    this.minutes = Watering.fallbackMinutes,
   });
 
   final GrowthStage? stage;
   final int intervalDays;
+
+  /// Số phút tưới đặt sẵn cho giai đoạn này.
+  final int minutes;
   final DateTime? lastWater;
 
   /// Số ngày tới hạn tưới; âm = quá hạn; null = chưa từng tưới.
@@ -144,6 +149,28 @@ class WaterAdvice {
   /// Có mưa đủ lớn → nên hoãn tưới.
   final bool rainHold;
   final double rainMm;
+
+  /// Đến lúc nhắc: từ trước hạn 1 ngày. Chưa từng ghi ca tưới thì không nhắc.
+  bool get shouldRemind => dueIn != null && dueIn! <= 1;
+
+  /// Tên dòng nhắc, vd "Tưới 40p".
+  String get title => '{0} {1}p'.trf([WorkType.tuoi.label, minutes]);
+
+  /// Hạn ngắn gọn ở cuối dòng nhắc.
+  String get dueLabel {
+    final d = dueIn ?? 0;
+    if (d < 0) return 'Quá hạn {0} ngày'.trf([-d]);
+    return d == 0 ? 'Hôm nay'.tr : 'Ngày mai'.tr;
+  }
+
+  /// Dòng phụ của dòng nhắc.
+  String get detail => rainHold
+      ? 'Có mưa {0} mm, có thể hoãn tưới'.trf([rainMm.round()])
+      : [
+          'Nhắc tưới'.tr,
+          if (lastWater != null)
+            'lần trước {0}'.trf([VnFormat.dayMonth(lastWater!)]),
+        ].join(' · ');
 
   /// Dòng chính.
   String get headline {
@@ -159,6 +186,27 @@ class WaterAdvice {
 abstract final class Watering {
   /// Mưa từ ngưỡng này (mm/ngày) coi như đủ nước.
   static const rainHoldMm = 10.0;
+
+  /// Số phút tưới khi chưa đặt và chưa có ca tưới nào.
+  static const fallbackMinutes = 30;
+
+  /// Số phút của ca tưới gần nhất có ghi phút (không tính ca Chưa làm).
+  static int defaultMinutes(List<Shift> shifts) {
+    Shift? best;
+    for (final s in shifts) {
+      if (s.status == ShiftStatus.planned ||
+          (s.waterMin ?? 0) <= 0 ||
+          !s.workCodes.contains(WorkType.tuoi.code)) {
+        continue;
+      }
+      if (best == null || s.date.isAfter(best.date)) best = s;
+    }
+    return best?.waterMin ?? fallbackMinutes;
+  }
+
+  /// Đã có ca Tưới Chưa làm / Đang làm trong lịch (không cần nhắc nữa).
+  static bool hasPending(List<Shift> shifts) => shifts.any((s) =>
+      s.status.isPending && s.workCodes.contains(WorkType.tuoi.code));
 
   /// Chu kỳ tưới mặc định theo giai đoạn (ngày), có thể đổi ở Cài đặt vườn
   /// (`garden.waterDays.<mã giai đoạn>`).
@@ -178,6 +226,7 @@ abstract final class Watering {
     DateTime? lastWater,
     double rainMm = 0,
     int? intervalOverride,
+    int minutes = fallbackMinutes,
   }) {
     final interval = intervalOverride ?? defaultInterval(stage);
     int? due;
@@ -192,6 +241,7 @@ abstract final class Watering {
       dueIn: due,
       rainHold: rainMm >= rainHoldMm,
       rainMm: rainMm,
+      minutes: minutes,
     );
   }
 

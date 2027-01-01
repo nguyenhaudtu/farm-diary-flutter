@@ -195,6 +195,20 @@ const Map<String, String> enR1 = {
       'Fetches the 7-day forecast, sunshine hours, UV and rain windows from Open-Meteo for your orchard coordinates. Data is cached on the device for 40 minutes for offline use.',
   'Lịch sử': 'History',
   'Lịch tưới': 'Watering schedule',
+  'Hiện dòng nhắc tưới': 'Show watering reminder',
+  'Ở đầu Ca dự kiến và trang Ca làm, từ trước hạn 1 ngày.':
+      'On top of Upcoming shifts and the Shifts page, from 1 day before it is due.',
+  'Giai đoạn hiện tại': 'Current stage',
+  'Tự động': 'Automatic',
+  'Số phút': 'Minutes',
+  'lần trước {0}': 'last {0}',
+  'Tự động ({0})': 'Automatic ({0})',
+  'Số ngày giữa hai lần tưới và số phút mỗi lần, theo từng giai đoạn. Để trống = dùng số gợi ý.':
+      'Days between waterings and minutes each time, per stage. Leave blank to use the suggested number.',
+  'Đã lưu nhắc tưới "{0}"': 'Watering reminder "{0}" saved',
+  'Có mưa {0} mm, có thể hoãn tưới': '{0} mm of rain, watering can wait',
+  '{0} {1}p': '{0} {1} min',
+  'Số phút tưới từ 1 đến 600.': 'Watering minutes must be between 1 and 600.',
   'Lời chào & thời tiết': 'Greeting & weather',
   'Màu giao diện': 'Theme color',
   'Màu tùy chỉnh': 'Custom color',
@@ -254,8 +268,6 @@ const Map<String, String> enR1 = {
   'Sẽ xóa {0} dòng dữ liệu mẫu (lô, kho, ca, chi phí…). Dữ liệu bạn tự nhập không bị ảnh hưởng.':
       'This will delete {0} rows of sample data (plots, stock, shifts, expenses…). Data you entered yourself is not affected.',
   'Số cây': 'Tree count',
-  'Số ngày giữa hai lần tưới theo từng giai đoạn. Để trống = dùng mặc định.':
-      'Days between two waterings for each growth stage. Leave empty = use the default.',
   'Sổ nhật ký điện tử cho vườn của bạn: ghi **ca làm**, **phân thuốc**, **chi phí**, **công thợ** — kể cả khi không có mạng.':
       'A digital diary for your orchard: log **shifts**, **fertilizers & pesticides**, **expenses** and **labor** — even without internet.',
   'Sửa chu kỳ ra hoa': 'Edit flowering cycle',
@@ -412,7 +424,6 @@ const Map<String, String> enR1 = {
   'Đã khôi phục {0} bản ghi.': 'Restored {0} records.',
   'Đã làm': 'Done',
   'Đã lưu chu kỳ ra hoa': 'Flowering cycle saved',
-  'Đã lưu chu kỳ tưới "{0}"': 'Watering cycle "{0}" saved',
   'Đã lưu lô': 'Plot saved',
   'Đã lưu vị trí vườn': 'Orchard location saved',
   'Đã lưu vụ': 'Season saved',

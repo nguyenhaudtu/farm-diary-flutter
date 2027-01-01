@@ -61,6 +61,7 @@
   - **2.28.0 (màn lớn đặt ngang):** nút của Tuần và Ca làm (kỳ, trạng thái) là nút nổi góc dưới (`FloatArea`), không còn trong thanh điều hướng hay đầu trang.
   - **Ca làm (2.19.0):** thanh kỳ **Tuần / Tháng / Vụ** dùng chung `PeriodBar` (kỳ riêng `shiftPeriodProvider`; bỏ Tất cả và Tùy chỉnh; bấm lại để chọn ngày đầu / vụ). 3 ô lọc trạng thái **Đã làm (gồm Kết thúc sớm) / Đang làm / Chưa làm** (màu trạng thái + số ca trong kỳ) chuyển vào khu thanh lọc, nằm phía nội dung: dưới hàng kỳ khi thanh tab ở trên, trên hàng kỳ khi thanh tab ở dưới. **Mặc định tắt Đã làm.** Ô "Ca làm dự kiến · Xem tất cả" ở Hôm nay mở Ca làm với Đang làm + Chưa làm, kỳ từ hôm nay tới hết 1 tháng.
 - **Lịch tưới (Hôm nay):** ngày tưới gần nhất chỉ tính ca có loại việc **Tưới** (`tuoi`) Đã làm / Đang làm; **Tưới phân** là bón phân, không tính (sửa ở 2.15.0).
+- **Dòng nhắc tưới (2.35.0):** đứng đầu widget *Ca dự kiến* và trang *Ca làm* (khi kỳ đang xem có hôm nay và đang bật Chưa làm), từ trước hạn 1 ngày tới khi tưới. Chạm mở form Thêm ca điền sẵn Tưới, số phút, hôm nay. Chỉ là lời nhắc, không tính vào số ca. Ẩn khi đã có ca Tưới Chưa làm / Đang làm, hoặc chưa từng ghi ca tưới. Mưa từ 10 mm: báo có thể hoãn tưới.
   - **Thống kê công việc** (từ 2.17.0 nằm ở tab **Thống kê › Việc**): Thẻ *Thời gian tưới* (số lần, tổng phút/giờ, trung bình/lần) và thẻ *Số lần làm* theo từng loại việc (bấm vào từng loại mở danh sách các ca tương ứng).
 - **Trang thông tin chi tiết ca:**
   - Bấm vào ca bất kỳ (kể cả ca dự kiến ở Hôm nay) luôn mở trang thông tin chi tiết trước.

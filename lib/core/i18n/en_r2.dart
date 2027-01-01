@@ -665,21 +665,41 @@ const Map<String, String> enR2 = {
   'Đã xong': 'Done',
   'Xuất dữ liệu': 'Export data',
   'Chọn kỳ và xuất': 'Choose period and export',
-  'Gom toàn bộ dữ liệu theo kỳ (ca làm, phân thuốc, công, kho, chi phí, thu hoạch, thời tiết, ảnh) thành file Markdown, Excel và PDF ảnh để đưa cho Gemini phân tích.':
-      'Collects all data for a period (shifts, agrochemicals, labor, stock, expenses, harvest, weather, photos) into Markdown, Excel and photo PDF files for Gemini to analyze.',
+  'Xuất từng mục (ca làm, phân thuốc, chi phí và công) của kỳ đã chọn ra file PDF kèm ảnh, để lưu hoặc đưa cho Gemini phân tích.':
+      'Export one section (shifts, agrochemicals, expenses and labor) for the chosen period as a PDF with photos, to keep or hand to Gemini.',
   'Chia sẻ': 'Share',
+  'Mục cần xuất': 'Section to export',
+  'Chi phí, công': 'Expenses, labor',
+  'Gồm tổng chi, chi phí khác, tiền mua phân thuốc, công từng người, đã trả và còn nợ.':
+      'Total spend, other expenses, agrochemical purchases, labor per worker, paid and owed.',
+  'Không có ca nào trong kỳ này.': 'No shifts in this period.',
+  'Không có phân thuốc nào được dùng hay nhập trong kỳ này.':
+      'No agrochemicals were used or stocked in this period.',
+  'Đã chọn {0} / {1} ca': '{0} of {1} shifts selected',
+  'Đã chọn {0} / {1} mặt hàng': '{0} of {1} items selected',
+  'Bỏ chọn hết': 'Clear all',
+  'Ảnh nằm ngay trong từng ca.': 'Photos are placed inside each shift.',
+  'Ảnh nằm ngay trong từng mặt hàng.': 'Photos are placed inside each item.',
+  'Chia sẻ PDF': 'Share PDF',
+  'Tạo file PDF': 'Create PDF',
+  'Đã tạo file PDF': 'PDF created',
+  'Đã xuất file PDF': 'PDF exported',
+  'Không có ảnh': 'No photos',
   'Đang xuất…': 'Exporting…',
   'Đang gom dữ liệu…': 'Collecting data…',
   'Đang tải ảnh từ Drive…': 'Downloading photos from Drive…',
   'Đang tạo file…': 'Creating files…',
   'Bỏ qua tải ảnh': 'Skip photos',
-  'Đã xuất {0} file': 'Exported {0} files',
+  'Chia sẻ / Lưu': 'Share / Save',
+  'Chọn lại': 'Change options',
+  'Bấm Chia sẻ / Lưu rồi chọn Gemini, hoặc chọn "Lưu vào Tệp" để tự chọn thư mục cất file.':
+      'Tap Share / Save, then pick Gemini, or "Save to Files" to choose a folder.',
+  'Chia sẻ để gửi sang ứng dụng khác, hoặc lưu vào thư mục Tải xuống.':
+      'Share to another app, or save to your Downloads folder.',
+  'Mất kết nối với dữ liệu trên máy. Đóng hẳn app, mở lại rồi xuất lại.':
+      'Lost the connection to local data. Close the app, reopen it and export again.',
   '{0} ảnh chưa có trên máy': '{0} photos not on this device',
-  '{0} ca làm trong kỳ': '{0} shifts in this period',
-  'Dạng file': 'File types',
   'Kèm ảnh': 'Include photos',
-  'Gom ảnh vào file PDF, mã ảnh khớp với bảng Ảnh.':
-      'Photos go into a PDF; codes match the photo table.',
   'Ẩn tên người làm': 'Hide worker names',
   'Thay bằng Người 1, Người 2…': 'Replaced with Người 1, Người 2…',
   'Từ {0} đến nay': 'From {0} to now',

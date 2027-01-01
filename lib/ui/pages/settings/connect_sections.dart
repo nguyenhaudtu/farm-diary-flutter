@@ -28,6 +28,7 @@ import '../../forms/form_kit.dart';
 import '../../shell/update_dialog.dart';
 import '../library/library_page.dart';
 import '../../onboarding/onboarding_page.dart';
+import '../../../core/platform/ios_web.dart';
 import '../../../core/i18n/i18n.dart';
 import '../../widgets/app_popups.dart';
 import '../../widgets/choice.dart';
@@ -720,6 +721,7 @@ Future<void> _shareBackup(String fileName, String content) async {
     ],
     fileNameOverrides: [fileName],
     subject: fileName,
+    downloadFallbackEnabled: !iosWeb,
   ));
 }
 

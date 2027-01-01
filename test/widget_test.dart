@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:farm_diary/ui/widgets/float_button.dart';
 import 'package:farm_diary/ui/widgets/share_pie.dart';
@@ -24,7 +23,7 @@ import 'package:farm_diary/domain/models/item_image.dart';
 import 'package:farm_diary/domain/services/image_compress.dart';
 import 'package:farm_diary/ui/forms/photo_save.dart';
 import 'package:farm_diary/ui/forms/export_dialog.dart';
-import 'package:farm_diary/domain/models/export_report.dart';
+import 'package:farm_diary/domain/models/report_doc.dart';
 import 'package:farm_diary/ui/pages/library/photo_viewer.dart';
 import 'package:farm_diary/ui/pages/misc/guide_page.dart';
 
@@ -91,7 +90,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:farm_diary/ui/widgets/water_reminder_tile.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'helpers/pdf_text.dart';
 
 void main() {
   setUpAll(() => initializeDateFormatting('vi'));
@@ -868,6 +870,54 @@ void main() {
       expect(RecipeLine.listFrom(row.lines).map((l) => l.itemId),
           [items[1].id, items[0].id]);
       expect(find.text('1. ${items[1].name}'), findsOneWidget);
+      await teardown(tester);
+    });
+
+    testWidgets('nhắc tưới: hiện ở trang Ca làm, bấm ra form điền sẵn, lưu xong thì ẩn',
+        (tester) async {
+      await sized(tester, const Size(1280, 800));
+      await pumpApp(tester);
+      final c = ProviderScope.containerOf(
+          tester.element(find.byType(FarmDiaryApp)));
+      final garden = c.read(gardenRepositoryProvider);
+      await drive(tester, garden.setWaterStage('nuoi_trai'));
+      await drive(tester, garden.setWaterMinutes('nuoi_trai', 40));
+      await drive(
+          tester,
+          c.read(shiftRepositoryProvider).create(ShiftInput(
+              workTypes: const [WorkType.tuoi],
+              date: Day.add(Day.of(DateTime.now()), -4),
+              waterMin: 25,
+              status: ShiftStatus.done)));
+      await settle(tester);
+      // Widget Ca dự kiến ở Tổng quan.
+      expect(find.byType(WaterReminderTile, skipOffstage: false), findsWidgets);
+      await goTab(tester, 'Nhật ký');
+      await tester.tap(find.text('Ca làm').first);
+      await settle(tester);
+      final tile = find.byType(WaterReminderTile);
+      expect(tile, findsOneWidget);
+      expect(find.descendant(of: tile, matching: find.text('Tưới 40p')),
+          findsOneWidget);
+      expect(find.descendant(of: tile, matching: find.text('Quá hạn 2 ngày')),
+          findsOneWidget);
+
+      await drive(tester, garden.setWaterRemind(false));
+      await settle(tester);
+      expect(tile, findsNothing);
+      await drive(tester, garden.setWaterRemind(true));
+      await settle(tester);
+
+      await tester.tap(tile);
+      await settle(tester);
+      expect(find.text('Thêm ca làm'), findsOneWidget);
+      final save = find.widgetWithText(FilledButton, 'Thêm ca');
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await settle(tester);
+      final s = c.read(shiftsProvider).firstWhere((s) => s.name == 'Tưới 40p');
+      expect(Day.same(s.date, DateTime.now()), isTrue);
+      expect(find.byType(WaterReminderTile, skipOffstage: false), findsNothing);
       await teardown(tester);
     });
 
@@ -1754,11 +1804,15 @@ void main() {
           (tester) async {
         await sized(tester, const Size(1280, 800));
         final sent = <ExportFile>[];
+        var twoStep = false;
+        bool Function() result = () => true;
         await pumpApp(tester, extraOverrides: [
           exportShareProvider.overrideWithValue((files) async {
             sent.addAll(files);
-            return true;
+            return result();
           }),
+          exportTwoStepProvider.overrideWith((_) => twoStep),
+          exportShareOnlyProvider.overrideWithValue(true),
         ]);
         await twoWorkShifts(tester);
         await goTab(tester, 'Thống kê');
@@ -1794,30 +1848,68 @@ void main() {
         expect(inExport('Từ ngày'), findsOneWidget);
         await tester.tap(inExport('Năm'));
         await settle(tester);
-        await tester.tap(inExport('Excel (.xlsx)'));
-        await tester.tap(inExport('Markdown (.md)'));
+        // Mở ra chọn sẵn hết các ca; bỏ hết thì không xuất được.
+        expect(inExport('Đã chọn 2 / 2 ca'), findsOneWidget);
+        await tester.tap(inExport('Bỏ chọn hết'));
         await settle(tester);
-        // Chưa chọn dạng file nào thì không xuất được.
         expect(
             tester
                 .widget<FilledButton>(find.ancestor(
-                    of: inExport('Chia sẻ'),
+                    of: inExport('Chia sẻ PDF'),
                     matching: find.byType(FilledButton)))
                 .onPressed,
             isNull);
-        await tester.tap(inExport('Markdown (.md)'));
+        await tester.tap(find
+            .descendant(of: find.byType(Dialog), matching: find.byType(Checkbox))
+            .first);
         await settle(tester);
-        await tester.tap(inExport('Chia sẻ'));
+        expect(inExport('Đã chọn 1 / 2 ca'), findsOneWidget);
+        await tester.tap(inExport('Chia sẻ PDF'));
         for (var i = 0; i < 60 && sent.isEmpty; i++) {
           await settle(tester);
         }
         await settle(tester);
         expect(tester.takeException(), isNull);
-        expect(sent.map((f) => f.name.split('.').last), ['md']);
-        expect(utf8.decode(sent.single.bytes), contains('## Ca làm'));
+        expect(sent.single.name, startsWith('farm-diary_ca-lam_'));
+        expect(PdfText(sent.single.bytes).pages, 1);
         expect(find.byType(Dialog), findsNothing);
         expect((await SharedPreferences.getInstance()).getString('ui.export.kind'),
             'year');
+        await tester.pump(const Duration(seconds: 5));
+        await settle(tester);
+
+        // Web: tạo file trước, bấm Chia sẻ sau; hủy hay lỗi thì file vẫn còn.
+        twoStep = true;
+        ProviderScope.containerOf(tester.element(find.byType(QuickAddButton).first))
+            .invalidate(exportTwoStepProvider);
+        sent.clear();
+        await tester.longPress(find.byType(QuickAddButton).first);
+        await settle(tester);
+        await tester.tap(find.text('Xuất dữ liệu'));
+        await settle(tester);
+        expect(inExport('Lưu về máy'), findsNothing);
+        await tester.tap(inExport('Chi phí, công'));
+        await settle(tester);
+        expect(inExport('Kèm ảnh'), findsNothing);
+        await tester.tap(inExport('Tạo file PDF'));
+        for (var i = 0; i < 60 && inExport('Đã tạo file PDF').evaluate().isEmpty; i++) {
+          await settle(tester);
+        }
+        expect(sent, isEmpty);
+        result = () => throw StateError('connection was closed!');
+        await tester.tap(inExport('Chia sẻ / Lưu'));
+        await settle(tester);
+        expect(find.textContaining('Mất kết nối với dữ liệu'), findsOneWidget);
+        result = () => false;
+        await tester.tap(inExport('Chia sẻ / Lưu'));
+        await settle(tester);
+        expect(inExport('Đã tạo file PDF'), findsOneWidget);
+        expect(inExport(sent.last.name), findsOneWidget);
+        result = () => true;
+        await tester.tap(inExport('Chia sẻ / Lưu'));
+        await settle(tester);
+        expect(sent, hasLength(3));
+        expect(find.byType(Dialog), findsNothing);
         await tester.pump(const Duration(seconds: 5));
         await settle(tester);
 
