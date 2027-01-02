@@ -92,6 +92,7 @@ class ChoicePlate extends StatelessWidget {
     required this.selected,
     required this.onTap,
     required this.child,
+    this.onDoubleTap,
     this.height,
     this.padding = EdgeInsets.zero,
     this.bare = false,
@@ -106,6 +107,9 @@ class ChoicePlate extends StatelessWidget {
 
   final bool selected;
   final VoidCallback? onTap;
+
+  /// Bấm nhanh 2 lần (có thì bấm 1 lần chậm khoảng 0,3 giây để phân biệt).
+  final VoidCallback? onDoubleTap;
   final Widget child;
   final double? height;
   final EdgeInsetsGeometry padding;
@@ -128,6 +132,7 @@ class ChoicePlate extends StatelessWidget {
       child: InkWell(
         customBorder: shape,
         onTap: onTap,
+        onDoubleTap: onDoubleTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
           height: height,

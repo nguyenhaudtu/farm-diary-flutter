@@ -1012,6 +1012,9 @@ const Map<String, String> enR2 = {
       'Use leftover agrochemicals and supplies from the previous shift',
   'Xem thêm {0} loại': 'Show {0} more',
   'Tồn {0} {1}': 'In stock: {0} {1}',
+  'Quá hạn {0}': 'Overdue {0}',
+  '{0} ca quá hạn · mọi ngày': '{0} overdue shifts · all dates',
+  'T{0}/{1}': '{0}/{1}',
   'Biểu đồ tròn': 'Pie chart',
   'Danh sách': 'List',
 };

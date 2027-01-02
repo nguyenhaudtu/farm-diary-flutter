@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show immutable;
 
 import '../../core/format/vn_text.dart';
 import '../../core/i18n/i18n.dart';
+import 'photo.dart' show PhotoDates;
 
 /// Nhãn ảnh mặt hàng: 5 nhãn có sẵn + nhãn do chủ vườn tự thêm
 /// (Cài đặt → Kết nối → Hình ảnh; nhãn tự thêm dùng chính tên làm mã).
@@ -58,7 +59,8 @@ class ItemImage {
   /// Tên file, ví dụ `lan-van-dien_bao-bi_27112026_1.jpg`.
   final String name;
   final ImageTag tag;
-  final DateTime shotDate;
+  /// Ngày thêm ảnh; null nếu dữ liệu cũ không ghi (không tự đặt ngày giả).
+  final DateTime? shotDate;
 
   /// Id dữ liệu ảnh trên máy (bảng `image_blobs`).
   final String? local;
@@ -70,8 +72,7 @@ class ItemImage {
         id: '${j['id'] ?? ''}',
         name: '${j['name'] ?? ''}',
         tag: ImageTag.fromCode(j['tag']),
-        shotDate:
-            DateTime.tryParse('${j['shotDate'] ?? ''}') ?? DateTime(2000),
+        shotDate: PhotoDates.parse(j['shotDate']),
         local: j['local'] as String?,
         extra: {
           for (final e in j.entries)
@@ -84,7 +85,7 @@ class ItemImage {
         'id': id,
         'name': name,
         'tag': tag.code,
-        'shotDate': _ymd(shotDate),
+        if (shotDate case final d?) 'shotDate': _ymd(d),
         if (local != null) 'local': local,
       };
 

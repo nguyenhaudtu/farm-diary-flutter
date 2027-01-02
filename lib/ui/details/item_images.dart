@@ -536,7 +536,8 @@ class _ImageViewerState extends ConsumerState<_ImageViewer> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text('Chụp {0}'.trf([VnFormat.date(widget.image.shotDate)]),
+                    if (widget.image.shotDate case final d?)
+                      Text('Chụp {0}'.trf([VnFormat.date(d)]),
                         style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant)),
                     const SizedBox(height: 8),

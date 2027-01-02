@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Nền màn hình chờ: trùng nền app mặc định (Vườn xanh, Kính) nên nối liền màn hình khởi động. -->
+    <color name="launch_background">#D9E3D6</color>
+</resources>

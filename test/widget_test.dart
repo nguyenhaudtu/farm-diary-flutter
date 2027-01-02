@@ -1,3 +1,6 @@
+import 'package:farm_diary/state/diary_range.dart';
+import 'package:farm_diary/state/diary_view.dart';
+import 'package:farm_diary/ui/widgets/app_logo.dart';
 import 'dart:async';
 
 import 'package:farm_diary/ui/widgets/float_button.dart';
@@ -82,6 +85,7 @@ import 'package:farm_diary/ui/shell/donate.dart';
 import 'package:farm_diary/ui/shell/pill_nav_bar.dart';
 import 'package:farm_diary/ui/shell/quick_add.dart';
 import 'package:farm_diary/ui/shell/side_rail.dart';
+import 'package:farm_diary/ui/shell/splash.dart';
 import 'package:farm_diary/ui/shell/today_icon.dart';
 import 'package:farm_diary/ui/widgets/common.dart';
 import 'package:farm_diary/ui/widgets/shift_tile.dart';
@@ -132,6 +136,8 @@ void main() {
         {Map<String, Object> initialPrefs = const {},
         bool onboarding = false,
         bool notifications = false,
+        bool splash = false,
+        bool settled = true,
         List<Override> extraOverrides = const []}) async {
       driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
       db = AppDatabase(DatabaseConnection(
@@ -151,13 +157,14 @@ void main() {
           systemNotificationsEnabledProvider.overrideWithValue(notifications),
           otaAutoCheckProvider.overrideWithValue(false),
           onboardingAutoProvider.overrideWithValue(onboarding),
+          splashEnabledProvider.overrideWithValue(splash),
           systemLanguageProvider.overrideWithValue('vi'),
           startTabProvider.overrideWithValue(AppTab.values[(initialPrefs['ui.view.tab'] as int?) ?? 0]),
           ...extraOverrides,
         ],
         child: const FarmDiaryApp(),
       ));
-      await settle(tester);
+      if (settled) await settle(tester);
     }
 
     /// Gỡ cây widget (hủy stream, hẹn giờ 23h) rồi đóng DB.
@@ -740,6 +747,129 @@ void main() {
       // Đổi trang rồi quay lại: khung chi tiết vẫn còn mở.
       await goTab(tester, 'Kho');
       expect(find.text('Lịch sử phiếu'), findsOneWidget);
+      await teardown(tester);
+    });
+
+    testWidgets('màn hình khởi động: logo trước, tên sau, 1 giây rồi vào app',
+        (tester) async {
+      await sized(tester, const Size(412, 900));
+      await pumpApp(tester, splash: true, settled: false);
+      final logo = find.descendant(
+          of: find.byType(SplashView), matching: find.byType(AppLogoView));
+      expect(logo, findsOneWidget);
+      Future<void> run(int ms) async {
+        for (var i = 0; i < ms; i += 10) {
+          await tester.pump(const Duration(milliseconds: 10));
+        }
+      }
+
+      await tester.pump();
+      // Một khung hình treo 2 giây không làm mất chuyển động.
+      await tester.pump(const Duration(seconds: 2));
+      expect(tester.getCenter(logo).dx, moreOrLessEquals(206, epsilon: 2));
+      await run(320);
+      expect(tester.getCenter(logo).dx, moreOrLessEquals(206, epsilon: 2));
+      expect(find.byType(OverviewPage), findsNothing);
+      await run(440);
+      final name = find.descendant(
+          of: find.byType(SplashView), matching: find.text('Farm Diary'));
+      expect(tester.getCenter(logo).dx, lessThan(150));
+      expect(tester.getRect(name).left, greaterThan(tester.getRect(logo).right));
+      expect(tester.getCenter(name).dy,
+          moreOrLessEquals(tester.getCenter(logo).dy, epsilon: 1));
+      await run(250);
+      expect(find.byType(SplashView), findsNothing);
+      expect(find.byType(OverviewPage), findsOneWidget);
+      await teardown(tester);
+    });
+
+    testWidgets('Ca làm: đủ 3 trạng thái chia mục, lọc quá hạn; bấm 2 lần Tháng / Tuần',
+        (tester) async {
+      await sized(tester, const Size(412, 900));
+      await pumpApp(tester);
+      final c = ProviderScope.containerOf(
+          tester.element(find.byType(FarmDiaryApp)));
+      final now = Day.of(DateTime.now());
+      final repo = c.read(shiftRepositoryProvider);
+      for (final (i, st) in const [
+        (-40, ShiftStatus.planned),
+        (0, ShiftStatus.planned),
+        (0, ShiftStatus.done),
+      ]) {
+        await drive(
+            tester,
+            repo.create(ShiftInput(
+                workTypes: const [WorkType.tiaCanh],
+                date: Day.add(now, i),
+                status: st)));
+      }
+      goToSubTab(c.read, AppTab.diary, 2);
+      await settle(tester);
+      expect(c.read(shiftStatusFilterProvider).length, 3);
+      await tester.tap(find.text('Quá hạn 1'));
+      await settle(tester);
+      expect(find.text('1 ca quá hạn · mọi ngày'), findsOneWidget);
+
+      Future<void> twice(String label) async {
+        final f = find
+            .descendant(of: find.byType(DiaryPage), matching: find.text(label))
+            .first;
+        await tester.tap(f);
+        await tester.pump(const Duration(milliseconds: 90));
+        await tester.tap(f);
+        await settle(tester);
+      }
+
+      goToSubTab(c.read, AppTab.diary, 1);
+      c.read(diaryMonthProvider.notifier).move(-1);
+      await settle(tester);
+      expect(find.text('Về tháng này'), findsNothing);
+      await twice('Tháng');
+      expect(c.read(diaryMonthProvider), DateTime(now.year, now.month));
+
+      goToSubTab(c.read, AppTab.diary, 0);
+      await settle(tester);
+      final week = c.read(diaryWeekProvider).start;
+      c.read(diaryWeekProvider.notifier).move(-1);
+      await settle(tester);
+      expect(c.read(diaryWeekProvider).start, isNot(week));
+      await twice('Tuần');
+      expect(c.read(diaryWeekProvider).start, week);
+      await teardown(tester);
+    });
+
+    testWidgets('Tổng quan: dừng lướt 1 giây thì ẩn chấm, lướt tiếp ở trang cuối sang Nhật ký',
+        (tester) async {
+      await sized(tester, const Size(412, 900));
+      await pumpApp(tester);
+      await seed(tester);
+      final c = ProviderScope.containerOf(
+          tester.element(find.byType(FarmDiaryApp)));
+      final pages = find
+          .descendant(
+              of: find.byType(OverviewPage), matching: find.byType(PageView))
+          .first;
+      double dots() => tester
+          .widget<AnimatedOpacity>(find
+              .descendant(
+                  of: find.byType(OverviewPage),
+                  matching: find.byType(AnimatedOpacity))
+              .last)
+          .opacity;
+      await tester.fling(pages, const Offset(-250, 0), 1200);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(dots(), 1);
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(dots(), 0);
+      final pc = tester.widget<PageView>(pages).controller!;
+      expect(pc.position.extentAfter, 0);
+      expect(c.read(navControllerProvider).currentTab, AppTab.today);
+      await tester.drag(pages, const Offset(-300, 0));
+      await settle(tester);
+      await settle(tester);
+      expect(c.read(navControllerProvider).currentTab, AppTab.diary);
       await teardown(tester);
     });
 

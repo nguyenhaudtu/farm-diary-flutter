@@ -32,6 +32,7 @@ import '../../widgets/float_button.dart';
 import '../../widgets/function_strip.dart' show StripAction;
 import '../../widgets/pill_segmented.dart';
 import '../../widgets/shift_tile.dart';
+import '../../widgets/tap_twice.dart';
 import '../../widgets/water_reminder_tile.dart';
 import '../../../state/today_data.dart';
 import '../../../domain/services/money_rules.dart' show MoneyPeriod, MoneyPeriodKind;
@@ -98,8 +99,30 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
     ];
   }
 
+  final _tap = TapTwice();
+
+  @override
+  void dispose() {
+    _tap.dispose();
+    super.dispose();
+  }
+
+  /// Ô Tuần / Tháng / Ca làm: bấm 1 lần sang mục đó (đang chọn thì mở chọn ngày
+  /// đầu); bấm nhanh 2 lần vào Tuần / Tháng thì về tuần này / tháng này.
+  void _tapMode(int i) {
+    final again = i == subTab;
+    if (!again) setSubTab(i);
+    if (i > 1) return;
+    _tap.tap(i, twice: () => _goNow(i), once: again ? () => _reselect(i) : null);
+  }
+
+  void _goNow(int i) => i == 0
+      ? ref.read(diaryWeekProvider.notifier).today()
+      : ref.read(diaryMonthProvider.notifier).today();
+
   /// Bấm lại Tuần / Tháng đang chọn: chọn ngày đầu (7 ngày / 1 tháng).
   Future<void> _reselect(int i) async {
+    if (!mounted) return;
     if (i == 0) {
       final d = await pickPeriodStart(
           context, MoneyPeriodKind.week, ref.read(diaryWeekProvider).start);
@@ -130,15 +153,15 @@ class _DiaryPageState extends ConsumerState<DiaryPage>
               Icons.event_note_outlined,
             ][i],
             l.tr,
-            () => i == subTab ? _reselect(i) : setSubTab(i),
+            () => _tapMode(i),
             on: i == subTab,
           ),
       ],
       bar: PillSegmented(
         labels: ['Tuần'.tr, 'Tháng'.tr, 'Ca làm'.tr],
         index: subTab,
-        onChanged: setSubTab,
-        onReselect: _reselect,
+        onChanged: _tapMode,
+        onReselect: _tapMode,
       ),
       child: FloatArea(
         page: subTab,
@@ -481,7 +504,8 @@ class _DayMasonry extends StatelessWidget {
   }
 }
 
-/// Đầu trang Tuần: khoảng ngày + số ca (bấm để chọn ngày đầu), về tuần này.
+/// Đầu trang Tuần: khoảng ngày + số ca (bấm để chọn ngày đầu, bấm 2 lần về
+/// tuần này).
 /// Đổi tuần: vuốt ngang hoặc bấm lại Tuần.
 class _WeekHeader extends ConsumerWidget {
   const _WeekHeader();
@@ -529,6 +553,7 @@ class _WeekHeader extends ConsumerWidget {
                     context, MoneyPeriodKind.week, week);
                 if (d != null) ctrl.pick(d);
               },
+              onDoubleTap: ctrl.today,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                 child: Column(
@@ -560,8 +585,6 @@ class _WeekHeader extends ConsumerWidget {
             ),
             ),
           ),
-          if (!isThisWeek)
-            small('Về tuần này'.tr, Icons.today_outlined, ctrl.today),
           // Màn lớn: 3 nút này là nút nổi hoặc nằm trên thanh chức năng.
           if (!_weekWide(context))
             for (final t in _weekTools(context, ref))
@@ -791,9 +814,6 @@ class _MonthHeader extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final from = ref.watch(diaryMonthProvider);
     final ctrl = ref.read(diaryMonthProvider.notifier);
-    final now = DateTime.now();
-    final isThisMonth =
-        from.day == 1 && from.year == now.year && from.month == now.month;
     final to = MoneyPeriod.monthEnd(from);
     return Container(
       height: _monthHeadH,
@@ -809,6 +829,7 @@ class _MonthHeader extends ConsumerWidget {
                       context, MoneyPeriodKind.month, from);
                   if (d != null) ctrl.pick(d);
                 },
+                onDoubleTap: ctrl.today,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 6),
                   child: Center(
@@ -828,12 +849,6 @@ class _MonthHeader extends ConsumerWidget {
               ),
             ),
           ),
-          if (!isThisMonth)
-            IconButton(
-              tooltip: 'Về tháng này'.tr,
-              onPressed: ctrl.today,
-              icon: const Icon(Icons.today_outlined),
-            ),
         ],
       ),
     );
@@ -1145,17 +1160,31 @@ class _StatusRow extends ConsumerWidget {
   }
 }
 
-class _ShiftListView extends ConsumerWidget {
+class _ShiftListView extends ConsumerStatefulWidget {
   const _ShiftListView();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_ShiftListView> createState() => _ShiftListViewState();
+}
+
+class _ShiftListViewState extends ConsumerState<_ShiftListView> {
+  /// Nút Quá hạn đang bật: chỉ hiện ca quá hạn, kể cả ngoài kỳ đang xem.
+  bool _lateOnly = false;
+
+  @override
+  Widget build(BuildContext context) {
     final span = ref.watch(shiftSpanProvider);
-    final shifts = shiftsInSpan(ref.watch(shiftsProvider), span,
-        ref.watch(shiftStatusFilterProvider));
+    final statuses = ref.watch(shiftStatusFilterProvider);
+    final all = ref.watch(shiftsProvider);
+    final late = statuses.contains(ShiftStatus.planned)
+        ? overdueShifts(all, DateTime.now())
+        : const <Shift>[];
+    final lateOnly = _lateOnly && late.isNotEmpty;
+    final shifts = lateOnly ? late : shiftsInSpan(all, span, statuses);
+    final groups = groupByStatus(shifts);
     final total = shifts.fold<int>(0, (s, e) => s + e.totalCost);
     // Nhắc tưới là việc của hôm nay: xem kỳ khác hoặc tắt Chưa làm thì ẩn.
-    final water = span.contains(DateTime.now()) &&
+    final water = !lateOnly && span.contains(DateTime.now()) &&
             ref.watch(shiftStatusFilterProvider).contains(ShiftStatus.planned)
         ? ref.watch(waterReminderProvider)
         : null;
@@ -1168,7 +1197,9 @@ class _ShiftListView extends ConsumerWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: GroupHeader(
-                '{0} ca · {1}'.trf([shifts.length, span.label]),
+                lateOnly
+                    ? '{0} ca quá hạn · mọi ngày'.trf([shifts.length])
+                    : '{0} ca · {1}'.trf([shifts.length, span.label]),
                 trailing: 'Tổng chi {0}'.trf([VnFormat.moneyCompact(total)]),
               ),
             ),
@@ -1181,15 +1212,46 @@ class _ShiftListView extends ConsumerWidget {
                     height: 64, child: WaterReminderTile(advice: water)),
               ),
             ),
+          if (shifts.isEmpty && late.isNotEmpty)
+            SliverToBoxAdapter(
+              child: _StatusHeader(
+                status: ShiftStatus.planned,
+                count: 0,
+                late: late.length,
+                lateOnly: lateOnly,
+                onLate: () => setState(() => _lateOnly = !lateOnly),
+              ),
+            ),
           if (shifts.isEmpty)
             SliverFillRemaining(
               hasScrollBody: false,
               child: EmptyHint('Chưa có ca nào trong khoảng này.'.tr,
                   icon: Icons.event_note_outlined),
             )
-          else
+          else ...[
+            // Còn ca quá hạn ngoài kỳ: mục Chưa làm vẫn hiện để có nút Quá hạn.
+            if (late.isNotEmpty && !groups.containsKey(ShiftStatus.planned))
+              SliverToBoxAdapter(
+                child: _StatusHeader(
+                  status: ShiftStatus.planned,
+                  count: 0,
+                  late: late.length,
+                  lateOnly: lateOnly,
+                  onLate: () => setState(() => _lateOnly = !lateOnly),
+                ),
+              ),
+            for (final MapEntry(key: st, value: list) in groups.entries) ...[
+            SliverToBoxAdapter(
+              child: _StatusHeader(
+                status: st,
+                count: list.length,
+                late: st == ShiftStatus.planned ? late.length : 0,
+                lateOnly: lateOnly,
+                onLate: () => setState(() => _lateOnly = !lateOnly),
+              ),
+            ),
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, 8 + MediaQuery.paddingOf(context).bottom),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
               sliver: SliverGrid.builder(
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: cols,
@@ -1197,13 +1259,95 @@ class _ShiftListView extends ConsumerWidget {
                   crossAxisSpacing: 8,
                   mainAxisSpacing: 8,
                 ),
-                itemCount: shifts.length,
-                itemBuilder: (context, i) => ShiftTile(shift: shifts[i]),
+                itemCount: list.length,
+                itemBuilder: (context, i) => ShiftTile(
+                    key: ValueKey(list[i].id), shift: list[i]),
               ),
             ),
+            ],
+            SliverToBoxAdapter(
+              child: SizedBox(
+                  height: 8 + MediaQuery.paddingOf(context).bottom),
+            ),
+          ],
         ],
       );
     });
+  }
+}
+
+/// Đầu mục Chưa làm / Đang làm / Đã làm kèm số ca; mục Chưa làm có nút Quá hạn.
+class _StatusHeader extends StatelessWidget {
+  const _StatusHeader({
+    required this.status,
+    required this.count,
+    required this.late,
+    required this.lateOnly,
+    required this.onLate,
+  });
+
+  final ShiftStatus status;
+  final int count;
+  final int late;
+  final bool lateOnly;
+  final VoidCallback onLate;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = _filterColor(context, status);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: SizedBox(
+        height: 44,
+        child: Row(children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              '${status.label} · $count',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context)
+                  .textTheme
+                  .titleSmall
+                  ?.copyWith(fontWeight: FontWeight.w700, color: c),
+            ),
+          ),
+          if (late > 0)
+            Material(
+              color: Colors.transparent,
+              // Phẳng: ô chưa bật không có nền, thêm viền cho ra nút.
+              shape: StadiumBorder(
+                side: ChoiceStyle.of(context).glass
+                    ? BorderSide.none
+                    : BorderSide(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .error
+                            .withValues(alpha: 0.45)),
+              ),
+              child: ChoicePlate(
+                selected: lateOnly,
+                round: true,
+                height: 32,
+                tint: Theme.of(context).colorScheme.error,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                onTap: onLate,
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(lateOnly ? Icons.close_rounded : Icons.schedule_rounded,
+                      size: 16),
+                  const SizedBox(width: 6),
+                  Text('Quá hạn {0}'.trf([late]), maxLines: 1),
+                ]),
+              ),
+            ),
+        ]),
+      ),
+    );
   }
 }
 

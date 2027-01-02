@@ -35,6 +35,29 @@ void main() {
         ['a']);
   });
 
+  test('ngày ảnh mặt hàng theo phiếu nhập', () {
+    final a = DateTime(2026, 11, 23), b = DateTime(2026, 12, 20);
+    final edited = DateTime(2027, 1, 1, 9);
+    DateTime at(DateTime? added, [List<DateTime>? r]) =>
+        PhotoDates.ofItem(added, r ?? [b, a], edited);
+    expect(at(DateTime(2026, 11, 25)), a);
+    expect(at(b), b);
+    expect(at(DateTime(2026, 11, 1)), a, reason: 'thêm trước mọi phiếu');
+    expect(at(null), a, reason: 'không rõ ngày thêm');
+    expect(at(DateTime(2026, 11, 25), []), DateTime(2026, 11, 25));
+    expect(at(null, []), DateTime(2027, 1, 1));
+  });
+
+  test('đọc ngày ghi trong ảnh, bỏ ngày giả năm 2000', () {
+    expect(PhotoDates.added({'shotDate': '2026-11-25'}), DateTime(2026, 11, 25));
+    expect(PhotoDates.added({'shotDate': '25/11/2026'}), DateTime(2026, 11, 25));
+    expect(PhotoDates.added({'shotDate': '2000-01-01'}), isNull);
+    expect(PhotoDates.added({}), isNull);
+    final ts = DateTime(2026, 12, 4, 15).millisecondsSinceEpoch;
+    expect(PhotoDates.added({'shotDate': '2000-01-01', 'ts': ts}),
+        DateTime(2026, 12, 4));
+  });
+
   test('danh sách nhãn đang có, không rỗng, không trùng', () {
     expect(PhotoRules.tags(photos), ['Bao bì', 'Hóa đơn', 'Nhãn sau']);
   });

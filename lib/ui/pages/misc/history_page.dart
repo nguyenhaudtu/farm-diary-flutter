@@ -194,17 +194,22 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ChipGroup(children: [
+        // Các mốc bằng nhau trên một hàng, chữ co cho vừa ô.
+        ChoiceBar<int>(
+          segments: [
             for (final (i, p) in points.indexed)
-              ChoiceChip(
-                label: Text(p.label),
-                selected: i == tab,
-                onSelected: (_) => setState(() {
-                  _tab = i;
-                  _offset = 0;
-                }),
+              ButtonSegment(
+                value: i,
+                label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(p.label, maxLines: 1, softWrap: false)),
               ),
           ],
+          selected: {tab},
+          onSelectionChanged: (s) => setState(() {
+            _tab = s.first;
+            _offset = 0;
+          }),
         ),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -567,18 +572,11 @@ class _RecentTile extends StatelessWidget {
         children: [
           Divider(height: 1, color: scheme.outlineVariant),
           const SizedBox(height: 8),
-          ChipGroup(children: [
-              Chip(
-                visualDensity: VisualDensity.compact,
-                label: Text('Tổng {0} lần'.trf([work.shifts.length])),
-              ),
-              for (final (m, n) in months.take(6))
-                Chip(
-                  visualDensity: VisualDensity.compact,
-                  label: Text('${VnFormat.monthYear(m)}: $n'),
-                ),
-            ],
-          ),
+          _CountGrid(labels: [
+            'Tổng {0} lần'.trf([work.shifts.length]),
+            for (final (m, n) in months.take(5))
+              '${'T{0}/{1}'.trf([m.month, m.year])}: $n',
+          ]),
           const SizedBox(height: 8),
           for (final s in work.shifts.take(30))
             Padding(
@@ -591,6 +589,43 @@ class _RecentTile extends StatelessWidget {
                 style: TextStyle(color: scheme.outline, fontSize: 12)),
         ],
       ),
+    );
+  }
+}
+
+/// Số lần theo tháng: 3 ô bằng nhau mỗi hàng, thẳng cột.
+class _CountGrid extends StatelessWidget {
+  const _CountGrid({required this.labels});
+
+  final List<String> labels;
+
+  @override
+  Widget build(BuildContext context) {
+    final gap = ChoiceStyle.of(context).glass ? 8.0 : 3.0;
+    return ChoiceTray(
+      child: Column(spacing: gap, children: [
+        for (var r = 0; r < labels.length; r += 3)
+          Row(spacing: gap, children: [
+            for (var i = r; i < r + 3; i++)
+              Expanded(
+                child: i < labels.length
+                    ? ChoicePlate(
+                        selected: false,
+                        action: true,
+                        onTap: null,
+                        height: 36,
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: Center(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(labels[i], maxLines: 1),
+                          ),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+          ]),
+      ]),
     );
   }
 }

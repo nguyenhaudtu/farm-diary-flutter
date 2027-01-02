@@ -1,3 +1,10 @@
+## 2.36.0 (86)
+- Màn hình khởi động mới, 1 giây: logo nổi lên rồi trượt sang trái, tên ứng dụng trượt từ dưới logo ra bên phải, có đổ bóng.
+- Tổng quan: ở trang cuối lướt tiếp thì sang Nhật ký; dừng lướt 1 giây thì chấm vị trí trang tự ẩn.
+- Nhật ký › Ca làm: hiện đủ Chưa làm, Đang làm, Đã làm, chia thành từng mục; Chưa làm đứng đầu kèm nút Quá hạn.
+- Nhật ký › Tháng, Tuần: bỏ nút về tháng này, tuần này; bấm nhanh 2 lần vào Tháng hoặc Tuần để quay về.
+- Thư viện: ảnh ca làm xếp theo ngày ca, ảnh phân thuốc và vật tư xếp theo ngày nhập, hết nhảy ngày.
+- Lịch sử: số lần theo tháng thẳng hàng đều nhau, các mốc nằm trên một hàng.
 ## 2.35.0 (85)
 - Nhắc tưới: đến hạn thì dòng nhắc hiện ở đầu Ca dự kiến và trang Ca làm, bấm vào là mở form Thêm ca điền sẵn số phút, ngày hôm nay.
 - Cài đặt › Vườn › Nhắc tưới: đặt số ngày và số phút cho từng giai đoạn, tự chọn giai đoạn hiện tại, bật hoặc tắt dòng nhắc.

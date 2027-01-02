@@ -15,6 +15,7 @@ import 'state/settings/app_settings.dart';
 import 'ui/onboarding/onboarding_page.dart';
 import 'ui/shell/app_shell.dart';
 import 'ui/shell/route_depth.dart';
+import 'ui/shell/splash.dart';
 import 'ui/widgets/keyboard_guard.dart';
 import 'ui/widgets/keyboard_scope.dart';
 import 'ui/shell/day_reminder.dart';
@@ -79,8 +80,9 @@ class FarmDiaryApp extends ConsumerWidget {
             child: DateFormatRefresh(
               child: KeyboardGuard(
                 child: KeyboardScope(
-                    child:
-                        AppBackdrop(child: child ?? const SizedBox.shrink())),
+                    child: SplashHost(
+                        child: AppBackdrop(
+                            child: child ?? const SizedBox.shrink()))),
               ),
             ),
           ),

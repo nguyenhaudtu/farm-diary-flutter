@@ -437,31 +437,43 @@ class FarmQueries {
           "  s.id AS sid, NULL AS iid, 'shift' AS k "
           'FROM shifts s, json_each(s.images) j WHERE s.deleted = 0 '
           'UNION ALL '
-          // updated_at đồng bộ giữa các máy (created_at chỉ là giờ tải về
-          // máy này → mỗi máy một ngày, ảnh xếp lộn xộn).
+          // Chỉ dùng khi mặt hàng không có phiếu nhập và ảnh không ghi ngày.
           'SELECT j.value, i.updated_at, i.name, '
           '  NULL, i.id, i.kind '
           'FROM items i, json_each(i.images) j WHERE i.deleted = 0',
-          readsFrom: {db.shifts, db.items},
+          readsFrom: {db.shifts, db.items, db.stockMoves},
         )
         .watch()
-        .map((rows) {
+        .asyncMap((rows) async {
+      final receipts = <String, List<DateTime>>{};
+      final moves = await (db.select(db.stockMoves)
+            ..where((m) =>
+                m.deleted.equals(false) & m.type.equalsValue(StockMoveType.nhap)))
+          .get();
+      for (final m in moves) {
+        (receipts[m.itemId] ??= []).add(m.date);
+      }
       final list = <Photo>[];
       for (final r in rows) {
         final raw = r.readNullable<String>('img');
         final img = raw == null ? null : jsonDecode(raw);
         if (img is! Map) continue;
         final id = '${img['id'] ?? ''}';
-        final (day, ts) = PhotoDates.of(img, r.read<DateTime>('d'));
+        final itemId = r.readNullable<String>('iid');
+        final d = r.read<DateTime>('d');
+        final day = itemId == null
+            ? DateTime(d.year, d.month, d.day)
+            : PhotoDates.ofItem(
+                PhotoDates.added(img), receipts[itemId] ?? const [], d);
         list.add(Photo(
           id: id,
           date: day,
-          ts: ts,
+          ts: PhotoDates.ts(img['ts']),
           label: (img['label'] as String?) ?? r.read<String>('lbl'),
           colorValue: _placeholderColor(id),
           localPath: img['local'] as String?,
           shiftId: r.readNullable<String>('sid'),
-          itemId: r.readNullable<String>('iid'),
+          itemId: itemId,
           source: switch (r.read<String>('k')) {
             'phan_thuoc' => PhotoSource.pesticide,
             'vat_tu' => PhotoSource.supply,

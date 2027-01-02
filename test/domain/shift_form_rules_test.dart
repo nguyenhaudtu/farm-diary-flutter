@@ -143,6 +143,21 @@ void main() {
               {ShiftStatus.inProgress, ShiftStatus.planned}).map((e) => e.id),
           ['d']);
     });
+    test('chia mục theo trạng thái; ca quá hạn ở mọi kỳ', () {
+      final shifts = [
+        s('a', DateTime(2026, 11, 23), ShiftStatus.done, ['tuoi']),
+        s('b', DateTime(2026, 11, 24), ShiftStatus.endedEarly, ['tuoi']),
+        s('c', DateTime(2026, 11, 30), ShiftStatus.planned, ['tuoi']),
+        s('d', DateTime(2026, 11, 24), ShiftStatus.planned, ['tuoi']),
+        s('e', DateTime(2026, 9, 1), ShiftStatus.planned, ['tuoi']),
+        s('f', now, ShiftStatus.planned, ['tuoi']),
+      ];
+      final g = groupByStatus(shifts);
+      expect(g.keys, [ShiftStatus.planned, ShiftStatus.done]);
+      expect(g[ShiftStatus.planned]!.map((e) => e.id), ['e', 'd', 'f', 'c']);
+      expect(g[ShiftStatus.done]!.map((e) => e.id), ['b', 'a']);
+      expect(overdueShifts(shifts, now).map((e) => e.id), ['e', 'd']);
+    });
     test('thống kê: chỉ ca đã làm; ca nhiều việc tính cho từng loại; tưới', () {
       final shifts = [
         s('a', DateTime(2026, 11, 3), ShiftStatus.done, ['tuoi'], water: 30),

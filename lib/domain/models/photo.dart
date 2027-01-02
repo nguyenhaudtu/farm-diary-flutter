@@ -10,21 +10,47 @@ enum PhotoSource {
   String get label => _label.tr;
 }
 
-/// Ngày của ảnh, giống nhau trên mọi máy: `shotDate` (YYYY-MM-DD, ISO — giờ
-/// UTC đổi về giờ máy — hoặc dd/mm/yyyy) → `ts` (ms) → [fallback] (ngày ca /
-/// ngày sửa mặt hàng, cũng đồng bộ).
+/// Ngày của ảnh, giống nhau trên mọi máy. Ảnh ca theo ngày ca; ảnh phân thuốc /
+/// vật tư theo phiếu nhập ([ofItem]).
 abstract final class PhotoDates {
-  static (DateTime, int?) of(Map<Object?, Object?> img, DateTime fallback) {
-    final ts = _ts(img['ts']);
-    final raw = '${img['shotDate'] ?? ''}'.trim();
-    var shot = DateTime.tryParse(raw) ?? _dmy(raw);
-    if (shot != null && shot.isUtc) shot = shot.toLocal();
-    final base = shot ??
-        (ts != null ? DateTime.fromMillisecondsSinceEpoch(ts) : fallback);
-    return (DateTime(base.year, base.month, base.day), ts);
+  /// Ngày thêm ảnh ghi trong ảnh: `shotDate` (YYYY-MM-DD, ISO — giờ UTC đổi về
+  /// giờ máy — hoặc dd/mm/yyyy) → `ts` (ms); không có thì null.
+  static DateTime? added(Map<Object?, Object?> img) {
+    final ts = PhotoDates.ts(img['ts']);
+    final d = parse(img['shotDate']) ??
+        (ts == null ? null : DateTime.fromMillisecondsSinceEpoch(ts));
+    return d == null ? null : DateTime(d.year, d.month, d.day);
   }
 
-  static int? _ts(Object? v) {
+  /// Ngày của ảnh mặt hàng: phiếu nhập gần nhất trước hoặc đúng ngày thêm ảnh
+  /// ([added]); không rõ ngày thêm, hoặc thêm trước mọi phiếu, thì phiếu đầu
+  /// tiên; chưa có phiếu nhập thì ngày thêm ảnh, cuối cùng mới tới [fallback].
+  static DateTime ofItem(
+      DateTime? added, Iterable<DateTime> receipts, DateTime fallback) {
+    DateTime? first, near;
+    for (final r in receipts) {
+      final d = DateTime(r.year, r.month, r.day);
+      if (first == null || d.isBefore(first)) first = d;
+      if (added != null &&
+          !d.isAfter(added) &&
+          (near == null || d.isAfter(near))) {
+        near = d;
+      }
+    }
+    final d = near ?? first ?? added ?? fallback;
+    return DateTime(d.year, d.month, d.day);
+  }
+
+  /// Đọc `shotDate`. Năm 2000 trở về trước là ngày giả do bản cũ ghi khi ảnh
+  /// thiếu ngày: coi như không có.
+  static DateTime? parse(Object? v) {
+    final raw = '${v ?? ''}'.trim();
+    var d = DateTime.tryParse(raw) ?? _dmy(raw);
+    if (d != null && d.isUtc) d = d.toLocal();
+    return d == null || d.year <= 2000 ? null : d;
+  }
+
+  static int? ts(Object? v) {
     final n = switch (v) {
       num x => x,
       String s => num.tryParse(s.trim()),

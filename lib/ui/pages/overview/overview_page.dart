@@ -11,6 +11,8 @@ import '../../../state/data_providers.dart';
 import '../../../state/layout/dash_layout.dart' show layoutEditingProvider;
 import '../../../state/layout/overview_layout.dart';
 import '../../../state/navigation/app_tab.dart';
+import '../../../state/navigation/nav_controller.dart';
+import '../../../state/settings/app_settings.dart';
 import '../../../state/sync_state.dart';
 import '../../details/master_detail.dart';
 import '../../forms/form_kit.dart' show showToast;
@@ -101,10 +103,82 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
     ref.read(ovEditHandlersProvider)
       ..addWidget = _addWidgetSheet
       ..done = _done;
+    _showDots();
+  }
+
+  /// Cụm chấm vị trí: hiện khi lướt, dừng 1 giây thì mờ đi.
+  final _dots = ValueNotifier<bool>(true);
+  Timer? _dotsTimer;
+
+  void _showDots({bool hold = false}) {
+    _dotsTimer?.cancel();
+    _dots.value = true;
+    if (!hold) {
+      _dotsTimer = Timer(const Duration(seconds: 1), () => _dots.value = false);
+    }
+  }
+
+  /// Trang đã dừng: tính giờ ẩn một lần cho mỗi lượt lướt.
+  bool _resting = false;
+  void _rest() {
+    if (_resting) return;
+    _resting = true;
+    _showDots();
+  }
+
+  /// Kéo tiếp ở trang cuối: chuyển phần kéo thừa cho khung trang chính để sang
+  /// Nhật ký, trang đi theo ngón tay như vuốt giữa các trang khác.
+  Drag? _outer;
+
+  bool _onPages(ScrollNotification n) {
+    if (n.depth != 0 || n.metrics.axis != Axis.horizontal) return false;
+    // Tín hiệu đổi hướng còn tới sau khi đã dừng: bỏ qua, không thì chấm hiện lại.
+    if (n is UserScrollNotification) return false;
+    if (n is ScrollEndNotification) {
+      _rest();
+      _outer?.end(n.dragDetails ?? DragEndDetails(primaryVelocity: 0));
+      _outer = null;
+      return false;
+    }
+    // Trang trôi về chỗ gần như đứng yên thì tính giờ luôn, không đợi lò xo tắt hẳn.
+    final still = n is ScrollUpdateNotification &&
+        n.dragDetails == null &&
+        (n.scrollDelta ?? 0).abs() < 0.5;
+    if (still) {
+      _rest();
+    } else {
+      _resting = false;
+      _showDots(hold: true);
+    }
+    if (n is OverscrollNotification &&
+        n.dragDetails != null &&
+        n.overscroll > 0 &&
+        !ref.read(ovEditingProvider) &&
+        ref.read(appSettingsProvider).swipeBetweenPages) {
+      final d = n.dragDetails!;
+      final pc = ref.read(navControllerProvider).pageController;
+      if (!pc.hasClients) return false;
+      _outer ??= pc.position.drag(
+          DragStartDetails(globalPosition: d.globalPosition),
+          () => _outer = null);
+      _outer?.update(d);
+    } else if (n is ScrollUpdateNotification &&
+        n.dragDetails != null &&
+        _outer != null) {
+      // Đổi ý kéo ngược lại: trả khung chính về trước, trang cuối đứng yên.
+      _outer?.update(n.dragDetails!);
+      n.metrics is ScrollPosition
+          ? (n.metrics as ScrollPosition)
+              .correctPixels(n.metrics.maxScrollExtent)
+          : _pc.position.correctPixels(_pc.position.maxScrollExtent);
+    }
+    return false;
   }
 
   @override
   void dispose() {
+    _dotsTimer?.cancel();
+    _dots.dispose();
     _tick?.cancel();
     _pc.dispose();
     for (final s in _scrolls) {
@@ -535,14 +609,18 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
                   padding: EdgeInsets.only(bottom: _merged
                           ? _gridBottom - _tail(st, editing) + _safe
                           : 0),
+                  child: NotificationListener<ScrollNotification>(
+                  onNotification: _onPages,
                   child: PageView.builder(
                   controller: _pc,
                   itemCount: count,
                   physics: _dragId != null
                       ? const NeverScrollableScrollPhysics()
-                      : const PageScrollPhysics(),
+                      : const PageScrollPhysics(
+                          parent: ClampingScrollPhysics()),
                   onPageChanged: (i) => setState(() => _page = i),
                   itemBuilder: (context, p) => _screen(p, st, editing),
+                  ),
                   ),
                 ),
                 if (_dragChild != null)
@@ -582,6 +660,13 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
                       if (count > 1 || editing)
                         IgnorePointer(
                           child: Center(
+                            child: ValueListenableBuilder<bool>(
+                            valueListenable: _dots,
+                            builder: (context, on, child) => AnimatedOpacity(
+                              opacity: on || editing ? 1 : 0,
+                              duration: const Duration(milliseconds: 300),
+                              child: child,
+                            ),
                             child: Container(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 8, vertical: 5),
@@ -610,6 +695,7 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
                                         ),
                                       ),
                                   ]),
+                            ),
                             ),
                           ),
                         ),
