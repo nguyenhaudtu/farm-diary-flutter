@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/sync/device_registry.dart';
 import '../data/sync/sync_engine.dart';
+import 'app_lock.dart';
 import 'device_identity.dart';
 import '../data/system/backup_service.dart';
 import 'day_reminder_scheduler.dart' show notificationPortProvider;
@@ -76,7 +77,8 @@ class SyncStatus {
 /// Tạo kênh gọi Apps Script; test ghi đè để dùng máy chủ giả.
 final syncTransportFactoryProvider =
     Provider<SyncTransport Function(SyncConfig)>(
-  (ref) => (c) => HttpSyncTransport(url: c.url, key: c.key),
+  (ref) => (c) => HttpSyncTransport(
+      url: c.url, key: c.key, extra: ref.read(appGateProvider).body),
 );
 
 /// Điều phối đồng bộ nền: khi mở app, khi quay lại app, sau khi lưu dữ liệu
@@ -214,6 +216,11 @@ class SyncService extends Notifier<SyncStatus> with WidgetsBindingObserver {
       // Muốn có ảnh thì tải tay ở Cài đặt › Hình ảnh.
       final r = await engine.sync(
           autoDownload: kIsWeb || mode == 'online' ? 0 : 20);
+      if (r.minBuild case final min?) {
+        ref.read(appLockProvider.notifier).requireByServer(min);
+      } else if (r.ok) {
+        ref.read(appLockProvider.notifier).requireByServer(0);
+      }
       if (r.wipeRequested) {
         // Chủ vườn ra lệnh xóa máy này từ máy khác: thay đổi chưa đồng bộ đã
         // được đẩy lên Sheet ở trên; xóa sạch sau khi lần đồng bộ này kết thúc.

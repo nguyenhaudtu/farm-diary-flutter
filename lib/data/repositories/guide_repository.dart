@@ -48,14 +48,18 @@ class GuideRepository {
       .watch()
       .map((rows) => [for (final r in rows) toEntry(r)]);
 
+  Future<bool> isEmpty() async =>
+      (await (db.select(db.stageGuides)..limit(1)).get()).isEmpty;
+
   /// Nạp mẫu khi bảng còn trống hoàn toàn (kể cả mục đã xóa → không nạp lại).
   /// Trả số mục đã thêm.
   Future<int> seedIfEmpty() async {
     final any = await (db.select(db.stageGuides)..limit(1)).get();
     if (any.isNotEmpty) return 0;
     await writes.run((w) async {
-      for (final d in GuideRules.defaults) {
-        final id = _newId();
+      for (final (i, d) in GuideRules.defaults.indexed) {
+        // Mã cố định: hai máy cùng nạp mẫu thì trùng dòng, không nhân đôi.
+        final id = 'sg_app_${'${i + 1}'.padLeft(2, '0')}';
         await w.upsert(
           db.stageGuides,
           id,

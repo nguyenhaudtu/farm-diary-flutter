@@ -103,6 +103,7 @@ class _LaborRow {
     this.kind = PayType.ngay,
     double units = 1,
     int price = 0,
+    this.note,
   })  : worker = TextEditingController(text: worker),
         task = TextEditingController(text: task),
         units = TextEditingController(text: qtyText(units)),
@@ -113,6 +114,9 @@ class _LaborRow {
   final TextEditingController units;
   final TextEditingController price;
   PayType kind;
+
+  /// Ghi chú của dòng công: không sửa ở form, chỉ giữ lại khi lưu.
+  final String? note;
 
   bool get isEmpty =>
       worker.text.trim().isEmpty && (VnFormat.parseMoney(price.text) ?? 0) == 0;
@@ -246,6 +250,7 @@ class _ShiftFormState extends ConsumerState<ShiftForm> {
             kind: l.kind,
             units: l.units,
             price: l.unitPrice,
+            note: l.note,
           ),
       ]);
   }
@@ -391,6 +396,7 @@ class _ShiftFormState extends ConsumerState<ShiftForm> {
         kind: l.kind,
         units: units,
         unitPrice: price,
+        note: l.note,
       ));
     }
     var days = 1;

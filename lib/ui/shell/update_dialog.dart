@@ -5,11 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../state/settings/app_settings.dart' show sharedPreferencesProvider;
+import '../../state/app_lock.dart';
 import '../../state/update_state.dart';
 import '../onboarding/onboarding_page.dart' show kOnboardedKey;
 import '../pages/misc/changelog_page.dart';
 import '../../core/i18n/i18n.dart';
 import '../widgets/release_window.dart';
+import 'old_app_bar.dart';
 
 /// Bao quanh khung app: sau khi khởi động 3 giây đọc `version.json`; có bản
 /// mới hơn thì mở hộp thoại thông báo thay đổi → tải APK có thanh tiến trình
@@ -76,7 +78,21 @@ class _UpdateHostState extends ConsumerState<UpdateHost> {
     ref.listen(updateControllerProvider.select((s) => s.prompt), (a, b) {
       if (b > (a ?? 0)) showUpdateDialog(context);
     });
-    return widget.child;
+    // Bấm gì cũng bị chặn ghi: nói rõ lý do kèm nút cập nhật.
+    ref.listen(appLockProvider.select((s) => s.attempts), (a, b) {
+      if (b <= (a ?? 0)) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          persist: false,
+          content: Text('Đã có bản mới, cập nhật ứng dụng để ghi tiếp.'.tr),
+          action: SnackBarAction(
+            label: 'Cập nhật'.tr,
+            onPressed: () => startAppUpdate(context, ref),
+          ),
+        ));
+    });
+    return OldAppBar(child: widget.child);
   }
 }
 
@@ -111,7 +127,13 @@ class UpdateDialog extends ConsumerWidget {
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Text(
-                s.error.isNotEmpty ? s.error : 'Bạn đang dùng bản mới nhất.'.tr,
+                s.checking
+                    ? 'Đang kiểm tra…'.tr
+                    : s.error.isNotEmpty
+                        ? s.error
+                        : ref.watch(appLockProvider).locked
+                            ? 'Chưa lấy được bản mới. Thử lại sau ít phút.'.tr
+                            : 'Bạn đang dùng bản mới nhất.'.tr,
                 textAlign: TextAlign.center),
           ),
         ),

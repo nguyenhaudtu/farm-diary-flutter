@@ -24,7 +24,15 @@ class SyncReport {
     this.offline = false,
     this.problems = const [],
     this.wipeRequested = false,
+    this.rowsFailed = false,
+    this.minBuild,
   });
+
+  /// Sheet từ chối vì app là bản cũ: số bản thấp nhất được đồng bộ.
+  final int? minBuild;
+
+  /// Có dòng tải về không ghi được xuống máy: dữ liệu trên máy còn thiếu.
+  final bool rowsFailed;
 
   /// Sheet báo máy này đã bị chủ vườn ra lệnh xóa dữ liệu (Apps Script ≥ 1.16).
   final bool wipeRequested;
@@ -146,6 +154,15 @@ class SyncEngine {
 
   static const kCursor = 'sys.sync.cursor';
 
+  /// Đã đẩy cờ "đã trả công" và phần trả nợ có sẵn trên máy lên Sheet.
+  static const kPaidSynced = 'sys.sync.paidSynced';
+
+  /// Bản Apps Script đầu tiên lưu `labor.paidBy` và `payments.debt`.
+  static const minPaidScript = '1.18.0';
+
+  /// Ảnh trên Drive không tải được (đã xóa…): bỏ qua tới khi mở lại app.
+  static final _badImages = <String>{};
+
   /// Bản Apps Script đầu tiên lưu trạng thái ca (cột shifts.status).
   static const minStatusScript = '1.15.0';
 
@@ -171,6 +188,9 @@ class SyncEngine {
   /// Dòng Sheet từ chối khi đẩy (lần đồng bộ hiện tại).
   final _rejected = <String>[];
 
+  /// Ảnh không đẩy / tải được (lần đồng bộ hiện tại).
+  final _imageErrors = <String>[];
+
   /// Phiên bản Apps Script khi nó cũ hơn [minStatusScript] (null = đủ mới).
   String? _legacyScript;
 
@@ -181,11 +201,14 @@ class SyncEngine {
   Future<SyncReport> sync({bool pushImages = true, int autoDownload = 0}) async {
     codec.failures.clear();
     _rejected.clear();
+    _imageErrors.clear();
     _legacyScript = null;
     _wipe = false;
     try {
+      codec.paidSynced = await _settings.get<bool>(kPaidSynced) == true;
       final pushed = await _push();
       final pulled = await _pull();
+      await _sharePaid();
       // Máy bị ra lệnh xóa: đã đẩy hết thay đổi chưa đồng bộ, dừng ở đây.
       if (_wipe) {
         return SyncReport(
@@ -195,7 +218,8 @@ class SyncEngine {
       if (pushImages) up = await uploadPendingImages();
       var down = 0;
       if (autoDownload > 0) {
-        down = await downloadMissingImages(max: autoDownload);
+        down = await downloadMissingImages(
+            max: autoDownload, skipKnownBad: true);
       }
       return SyncReport(
         pushed: pushed.$1,
@@ -203,6 +227,7 @@ class SyncEngine {
         pulled: pulled,
         imagesUp: up,
         imagesDown: down,
+        rowsFailed: codec.failures.isNotEmpty,
         problems: [
           if (_legacyScript != null)
             'Apps Script bản cũ (${_legacyScript!.isEmpty ? '?' : _legacyScript}) '
@@ -210,13 +235,45 @@ class SyncEngine {
           if (await _rowsNeedNewScript())
             'Apps Script bản cũ (${_scriptVersion.isEmpty ? '?' : _scriptVersion}) '
                 'chưa lưu sơ đồ hàng của lô — dán lại Code.gs bản $minRowsScript',
+          if (await _paidNeedsNewScript())
+            'Apps Script bản cũ (${_scriptVersion.isEmpty ? '?' : _scriptVersion}) '
+                'chưa lưu đánh dấu đã trả công — dán lại Code.gs bản $minPaidScript',
           ..._rejected,
           ...codec.failures,
+          ..._imageErrors,
         ],
+      );
+    } on OldAppException catch (e) {
+      return SyncReport(
+        error: e.message,
+        minBuild: e.minBuild,
+        wipeRequested: await _wipeOrdered(),
       );
     } on SyncException catch (e) {
       return SyncReport(error: e.message, offline: e.offline);
     }
+  }
+
+  /// App bản cũ bị từ chối ngay lúc đẩy nên chưa hỏi tới lệnh xóa từ xa.
+  Future<bool> _wipeOrdered() async {
+    if (device == null) return false;
+    try {
+      final res = await transport.call(
+          'pull', {'since': await _settings.get<Object>(kCursor) ?? 0, 'device': device});
+      return switch (res['device']) { {'wipe': true} => true, _ => false };
+    } on SyncException {
+      return false;
+    }
+  }
+
+  /// Có công đã trả mà Apps Script chưa đủ mới để lưu đánh dấu này.
+  Future<bool> _paidNeedsNewScript() async {
+    if (atLeast(_scriptVersion, minPaidScript)) return false;
+    final n = await db
+        .customSelect("SELECT 1 AS x FROM labor WHERE deleted = 0 "
+            "AND COALESCE(paid_by, '') <> '' LIMIT 1")
+        .get();
+    return n.isNotEmpty;
   }
 
   /// Có lô dùng sơ đồ hàng mà Apps Script chưa đủ mới để lưu cột này.
@@ -227,6 +284,36 @@ class SyncEngine {
           ..limit(1))
         .get();
     return n.isNotEmpty;
+  }
+
+  /// Một lần khi Sheet bắt đầu lưu được "đã trả công" và phần trả nợ: đưa các
+  /// dòng có sẵn trên máy vào hàng đợi để máy khác cũng thấy.
+  Future<void> _sharePaid() async {
+    if (codec.paidSynced || !atLeast(_scriptVersion, minPaidScript)) return;
+    await db.transaction(() async {
+      final now = SyncCodec.iso(_clock());
+      for (final (table, where) in const [
+        ('labor', "COALESCE(paid_by, '') <> ''"),
+        ('payments', 'debt <> 0'),
+      ]) {
+        final ids = await db
+            .customSelect('SELECT id FROM "$table" WHERE deleted = 0 AND $where')
+            .map((r) => r.read<String>('id'))
+            .get();
+        for (final id in ids) {
+          await db.customUpdate(
+            'UPDATE "$table" SET updated_at = ?, synced_at = NULL WHERE id = ?',
+            variables: [Variable.withString(now), Variable.withString(id)],
+          );
+          await db.into(db.outbox).insert(
+                OutboxCompanion.insert(targetTable: table, rowId: id),
+                mode: InsertMode.insertOrReplace,
+              );
+        }
+      }
+      await _settings.set(kPaidSynced, true);
+    });
+    codec.paidSynced = true;
   }
 
   // ======================================== Đẩy máy này làm bản gốc
@@ -281,14 +368,14 @@ class SyncEngine {
         final rec = await codec.read(t, id);
         if (rec == null) continue;
         final s = srv[id];
+        // Đã xóa trên máy và Sheet đã dọn dòng đó: không phải lệch.
+        if (s == null && rec['deleted'] == true) continue;
         var same = s != null;
         if (s != null) {
           for (final e in rec.entries) {
             if (e.key == 'updatedAt' || e.key == 'syncedAt') continue;
-            // Sheet chưa có cột status (Apps Script cũ): không tính là lệch.
-            if (t == 'shifts' && e.key == 'status' && !s.containsKey('status')) {
-              continue;
-            }
+            // Sheet chưa có cột này (Apps Script cũ): không tính là lệch.
+            if (!s.containsKey(e.key)) continue;
             if (_norm(e.value) != _norm(s[e.key])) {
               same = false;
               break;
@@ -353,16 +440,22 @@ class SyncEngine {
   Future<(int, int)> _push() async {
     var pushed = 0;
     var stale = 0;
+    var lastSeq = 0;
     for (var round = 0; round < 100; round++) {
       final queue = await (db.select(db.outbox)
+            ..where((o) => o.seq.isBiggerThanValue(lastSeq))
             ..orderBy([(o) => OrderingTerm.asc(o.seq)])
             ..limit(batchSize))
           .get();
       if (queue.isEmpty) break;
+      lastSeq = queue.last.seq;
 
       final ops = <Map<String, Object?>>[];
       final sent = <OutboxRow>[];
       final gone = <int>[];
+      // Dòng / bảng Sheet từ chối: giữ trong hàng đợi để lần sau gửi lại.
+      final refused = <String>{};
+      final sentAt = <String, Object?>{};
       for (final o in queue) {
         final rec = await codec.read(o.targetTable, o.rowId);
         if (rec == null) {
@@ -370,6 +463,7 @@ class SyncEngine {
         } else {
           ops.add({'table': o.targetTable, 'record': rec});
           sent.add(o);
+          sentAt['${o.targetTable}/${o.rowId}'] = rec['updatedAt'];
         }
       }
       if (ops.isNotEmpty) {
@@ -377,6 +471,10 @@ class SyncEngine {
         final rejected = res['rejected'];
         if (rejected is List) {
           for (final r in rejected) {
+            if (r is Map && r['table'] != null) {
+              refused.add(
+                  r['id'] == null ? '${r['table']}' : '${r['table']}/${r['id']}');
+            }
             _rejected.add(r is Map
                 ? 'Sheet từ chối ${r['table'] ?? ''}${r['id'] == null ? '' : '/${r['id']}'}'
                     ': ${r['reason'] ?? ''}'
@@ -386,11 +484,19 @@ class SyncEngine {
         final staleRecs = _records(res['stale']);
         final staleKeys = {for (final r in staleRecs) '${r.$1}/${r.$2['id']}'};
         for (final r in staleRecs) {
-          await codec.apply(r.$1, r.$2, force: true, now: _clock());
+          // Vừa sửa tiếp trong lúc gửi: giữ bản mới hơn trên máy.
+          final mine = await codec.read(r.$1, '${r.$2['id']}');
+          final key = '${r.$1}/${r.$2['id']}';
+          await codec.apply(r.$1, r.$2,
+              force: mine == null || mine['updatedAt'] == sentAt[key],
+              now: _clock());
           await _afterApply({r.$1: {'${r.$2['id']}'}});
         }
         stale += staleRecs.length;
         final now = SyncCodec.iso(_clock());
+        sent.removeWhere((o) =>
+            refused.contains(o.targetTable) ||
+            refused.contains('${o.targetTable}/${o.rowId}'));
         for (final o in sent) {
           if (staleKeys.contains('${o.targetTable}/${o.rowId}')) continue;
           await db.customUpdate(
@@ -402,7 +508,9 @@ class SyncEngine {
       }
       // Chỉ xóa đúng dòng đã đọc (hàng sửa lại giữa chừng có seq mới).
       final done = [...gone, for (final o in sent) o.seq];
-      await (db.delete(db.outbox)..where((o) => o.seq.isIn(done))).go();
+      if (done.isNotEmpty) {
+        await (db.delete(db.outbox)..where((o) => o.seq.isIn(done))).go();
+      }
       if (queue.length < batchSize) break;
     }
     return (pushed, stale);
@@ -428,21 +536,30 @@ class SyncEngine {
       legacy = !statusOnServer(v);
       _legacyScript = legacy ? v : null;
       _scriptVersion = v;
-      for (final r in _records(res['records'] ??
+      final recs = _records(res['records'] ??
           res['tables'] ??
           res['data'] ??
           res['rows'] ??
-          res['changes'])) {
-        if (await codec.apply(r.$1, r.$2, now: _clock())) {
-          count++;
-          (touched[r.$1] ??= {}).add('${r.$2['id']}');
-        }
+          res['changes']);
+      // Gộp một giao dịch: màn hình chỉ tính lại một lần khi ghi xong, thay vì
+      // sau từng dòng.
+      if (recs.isNotEmpty) {
+        await db.transaction(() async {
+          for (final r in recs) {
+            if (await codec.apply(r.$1, r.$2, now: _clock())) {
+              count++;
+              (touched[r.$1] ??= {}).add('${r.$2['id']}');
+            }
+          }
+        });
       }
       final next = res['cursor'] ?? res['next'] ?? res['serverTime'];
       if (next != null) cursor = next;
       if (res['more'] != true && res['hasMore'] != true) break;
     }
-    await _afterApply(touched, legacy: legacy);
+    if (touched.isNotEmpty || codec.statusMissing.isNotEmpty) {
+      await db.transaction(() => _afterApply(touched, legacy: legacy));
+    }
     // Có dòng ghi xuống máy lỗi: GIỮ mốc cũ để lần sau tải lại, không bỏ sót.
     final failed = codec.failures.length > failedBefore;
     if (!failed && cursor != null && cursor != saved) {
@@ -543,6 +660,12 @@ class SyncEngine {
           ..where((m) => m.itemId.equals(id) & m.deleted.equals(false)))
         .get();
     final r = StockLedger.compute(moves.map(StockRepository.toLedgerMove));
+    final old = await (db.select(db.items)..where((i) => i.id.equals(id)))
+        .getSingleOrNull();
+    if (old == null ||
+        (old.qtyOnHand == r.quantity && old.avgCost == r.avgCost)) {
+      return;
+    }
     await (db.update(db.items)..where((i) => i.id.equals(id))).write(
       ItemsCompanion(
         qtyOnHand: Value(r.quantity),
@@ -564,13 +687,16 @@ class SyncEngine {
       readsFrom: {db.imageBlobs},
     ).get();
     var done = 0;
+    var failed = 0;
     for (final r in rows) {
       final blobId = r.read<String>('id');
       final owners = await _imageOwners(blobId);
       if (owners.isEmpty) continue; // ảnh mồ côi: chưa biết tên / chủ
       final entry = owners.first.entries
           .firstWhere((e) => e['local'] == blobId);
-      final res = await transport.call('uploadImage', {
+      final Map<String, Object?> res;
+      try {
+        res = await transport.call('uploadImage', {
         'id': '${entry['id'] ?? blobId}',
         'name': '${entry['name'] ?? '$blobId.jpg'}',
         'mime': 'image/jpeg',
@@ -578,11 +704,18 @@ class SyncEngine {
         'shotDate': entry['shotDate'],
         'dataBase64': base64Encode(r.read<Uint8List>('f')),
         'thumbBase64': base64Encode(r.read<Uint8List>('t')),
-      });
-      final fileId = '${res['fileId'] ?? ''}';
-      if (fileId.isEmpty) {
-        throw SyncException('Máy chủ không trả mã ảnh trên Drive.');
+        });
+        if ('${res['fileId'] ?? ''}'.isEmpty) {
+          throw SyncException('Máy chủ không trả mã ảnh trên Drive.');
+        }
+      } on SyncException catch (e) {
+        // Mất mạng thì dừng; riêng ảnh này lỗi thì vẫn đẩy các ảnh còn lại.
+        if (e.offline) rethrow;
+        _imageErrors.add('Ảnh ${entry['name'] ?? blobId}: ${e.message}');
+        if (++failed >= 3) break;
+        continue;
       }
+      final fileId = '${res['fileId']}';
       final thumbId = res['thumbId'] ?? res['thumbnailId'];
       final now = _clock();
       await db.customUpdate(
@@ -595,15 +728,18 @@ class SyncEngine {
         updates: {db.imageBlobs},
         updateKind: UpdateKind.update,
       );
-      for (final o in owners) {
-        for (final e in o.entries) {
-          if (e['local'] == blobId) {
-            e['fileId'] = fileId;
-            if (thumbId != null) e['thumbId'] = '$thumbId';
+      // Đọc lại danh sách ảnh: trong lúc đẩy có thể vừa thêm / xóa ảnh.
+      await db.transaction(() async {
+        for (final o in await _imageOwners(blobId)) {
+          for (final e in o.entries) {
+            if (e['local'] == blobId) {
+              e['fileId'] = fileId;
+              if (thumbId != null) e['thumbId'] = '$thumbId';
+            }
           }
+          await o.save(db, now, enqueue: true);
         }
-        await o.save(db, now, enqueue: true);
-      }
+      });
       done++;
     }
     return done;
@@ -616,6 +752,7 @@ class SyncEngine {
     DateTime? to,
     int parallel = 3,
     int? max,
+    bool skipKnownBad = false,
     bool Function()? isCancelled,
     void Function(int done, int total)? onProgress,
   }) async {
@@ -625,6 +762,7 @@ class SyncEngine {
         for (final e in o.entries) {
           final fileId = e['fileId'];
           if (fileId == null || '$fileId'.isEmpty) continue;
+          if (skipKnownBad && _badImages.contains('$fileId')) continue;
           final shot = DateTime.tryParse('${e['shotDate'] ?? ''}');
           if (from != null && shot != null && shot.isBefore(from)) continue;
           if (to != null && shot != null && shot.isAfter(to)) continue;
@@ -640,7 +778,15 @@ class SyncEngine {
     Future<void> worker() async {
       while (next < list.length && !(isCancelled?.call() ?? false)) {
         final m = list[next++];
-        final res = await transport.call('getImage', {'fileId': m.fileId});
+        final Map<String, Object?> res;
+        try {
+          res = await transport.call('getImage', {'fileId': m.fileId});
+        } on SyncException catch (e) {
+          if (e.offline) rethrow;
+          _badImages.add(m.fileId);
+          _imageErrors.add('Ảnh ${m.entry['name'] ?? m.fileId}: ${e.message}');
+          continue;
+        }
         final data = res['dataBase64'];
         if (data is! String || data.isEmpty) continue;
         final bytes = base64Decode(data);
@@ -655,7 +801,8 @@ class SyncEngine {
           } on SyncException {
             // giữ ảnh gốc làm ảnh nhỏ
           }
-        }        await _storeDownloaded(m, bytes, thumb);
+        }
+        await _storeDownloaded(m, bytes, thumb);
         done++;
         onProgress?.call(done, list.length);
       }
@@ -697,12 +844,21 @@ class SyncEngine {
       return;
     }
     local ??= 'img_dl_${m.fileId}';
-    await db.customInsert(
+    final blobId = local;
+    // Đọc lại danh sách ảnh: trong lúc tải có thể vừa thêm / xóa ảnh.
+    await db.transaction(() async {
+      final owner = await _owner(m.owner.table, m.owner.id);
+      final mine = [
+        for (final e in owner?.entries ?? const <Map<String, Object?>>[])
+          if ('${e['fileId']}' == m.fileId) e,
+      ];
+      if (owner == null || mine.isEmpty) return; // ảnh vừa bị xóa
+      await db.customInsert(
       'INSERT OR REPLACE INTO image_blobs '
       '(id, "full", thumb, width, height, created_at, uploaded_at, drive_id) '
       'VALUES (?, ?, ?, 0, 0, ?, ?, ?)',
       variables: [
-        Variable.withString(local),
+        Variable.withString(blobId),
         Variable.withBlob(full),
         Variable.withBlob(thumb),
         Variable.withString(SyncCodec.iso(_clock())),
@@ -711,9 +867,20 @@ class SyncEngine {
       ],
       updates: {db.imageBlobs},
     );
-    m.entry['local'] = local;
-    // Chỉ cục bộ: không đổi updatedAt, không vào hàng đợi.
-    await m.owner.save(db, _clock(), enqueue: false, touch: false);
+      for (final e in mine) {
+        e['local'] = blobId;
+      }
+      // Chỉ cục bộ: không đổi updatedAt, không vào hàng đợi.
+      await owner.save(db, _clock(), enqueue: false, touch: false);
+    });
+  }
+
+  Future<_ImageOwner?> _owner(String table, String id) async {
+    final r = await db.customSelect(
+      'SELECT images FROM "$table" WHERE id = ?',
+      variables: [Variable.withString(id)],
+    ).getSingleOrNull();
+    return r == null ? null : _ImageOwner.parse(table, id, r.read<String>('images'));
   }
 
   Future<List<_ImageOwner>> _imageOwners(String blobId) async {

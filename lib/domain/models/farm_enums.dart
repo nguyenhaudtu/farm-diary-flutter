@@ -90,13 +90,6 @@ enum WorkType implements Coded {
     return null;
   }
 
-  static WorkType? tryLabel(String label) {
-    for (final v in values) {
-      if (v._label == label || v.label == label) return v;
-    }
-    return null;
-  }
-
   /// Nhãn hiển thị (chủ vườn có thể đổi tên ở Cài đặt).
   String get display => WorkTypeRegistry.renamed[code] ?? label;
 

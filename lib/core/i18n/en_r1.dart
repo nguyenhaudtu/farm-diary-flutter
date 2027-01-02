@@ -1,6 +1,5 @@
 /// Bản dịch tiếng Anh — vòng 1 (khung điều hướng, Hôm nay, Cài đặt, hướng dẫn).
 const Map<String, String> enR1 = {
-  ' · từ {0}': ' · from {0}',
   '**Thực thi bằng:** Tôi. **Ai có quyền truy cập:** Bất kỳ ai.':
       '**Execute as:** Me. **Who has access:** Anyone.',
   '15 ngày': '15 days',
@@ -37,7 +36,6 @@ const Map<String, String> enR1 = {
   'Bắt đầu': 'Start',
   'Bỏ qua': 'Skip',
   'Bộ nhớ đệm': 'Cache',
-  'Ca làm dự kiến': 'Planned shifts',
   'Ca làm': 'Shifts',
   'Chi phí': 'Expenses',
   'Chi tiết': 'Details',
@@ -60,7 +58,6 @@ const Map<String, String> enR1 = {
   'Chưa có lô nào.': 'No plots yet.',
   'Chưa có nhóm nào.': 'No groups yet.',
   'Chưa có vụ nào.': 'No seasons yet.',
-  'Chưa khai báo chu kỳ ra hoa.': 'Flowering cycle not set.',
   'Chưa khai báo số cây.': 'Tree count not set.',
   'Chưa làm hôm nay': 'Not done today',
   'Chưa nhập tọa độ vườn': 'Orchard coordinates not entered',
@@ -77,7 +74,6 @@ const Map<String, String> enR1 = {
   'Chọn hàm **installTriggers**, bấm **Chạy** (để thời tiết tự cập nhật mỗi sáng).':
       'Select the function **installTriggers** and tap **Run** (so the weather updates every morning).',
   'Chọn lô.': 'Choose a plot.',
-  'Chọn màu tùy chỉnh': 'Choose a custom color',
   'Cuộn xuống ẩn luôn thanh điều hướng 4 tab (cùng thanh lọc); cuộn lên hoặc chạm cuối trang thì hiện lại, vừa khít nội dung.':
       'Scrolling down also hides the 4-tab navigation bar (with the filter bar); scrolling up or tapping at the end of the page shows it again, fitting the content.',
   'Cài đè, giữ nguyên toàn bộ dữ liệu trên máy.':
@@ -94,7 +90,6 @@ const Map<String, String> enR1 = {
       '{0} shifts are not finished. Shifts marked "Not done today" will move to tomorrow.',
   'Có bản mới {0} (build {1})': 'New version {0} (build {1})',
   'Có gì mới': 'What is new',
-  'Có phiên bản mới {0}': 'New version {0} available',
   'Công thức': 'Recipes',
   'Cải tiến và sửa lỗi.': 'Improvements and bug fixes.',
   'Cần thêm lô trước': 'Add a plot first',
@@ -121,7 +116,6 @@ const Map<String, String> enR1 = {
   'Dùng riêng trên máy này': 'Use on this device only',
   'Dùng được ngay, không cần tạo tài khoản. Có thể nối với Google Sheets để lưu dự phòng và dùng trên nhiều máy.':
       'Works right away, no account needed. You can link it to Google Sheets for backup and use on several devices.',
-  'Dương lịch & Âm lịch': 'Solar & lunar calendar',
   'Dưới': 'Bottom',
   'Dừng': 'Stop',
   'Dữ liệu được lưu ngay trên máy. Bạn có thể nạp dữ liệu mẫu để thử các trang, rồi xóa ở Cài đặt › Dữ liệu mẫu.':
@@ -209,15 +203,11 @@ const Map<String, String> enR1 = {
   'Có mưa {0} mm, có thể hoãn tưới': '{0} mm of rain, watering can wait',
   '{0} {1}p': '{0} {1} min',
   'Số phút tưới từ 1 đến 600.': 'Watering minutes must be between 1 and 600.',
-  'Lời chào & thời tiết': 'Greeting & weather',
   'Màu giao diện': 'Theme color',
   'Màu tùy chỉnh': 'Custom color',
   'Mã khóa (key)': 'Access key',
   'Mã khóa': 'Access key',
-  'Mưa {0} mm{1}{2}{3}': 'Rain {0} mm{1}{2}{3}',
   'Mặc định': 'Default',
-  'Mặt trời & mưa · Hôm nay': 'Sun & rain · Today',
-  'Mặt trời & mưa · Ngày mai': 'Sun & rain · Tomorrow',
   'Mặt trời & mưa': 'Sun & rain',
   'Mở Google Apps Script': 'Open Google Apps Script',
   'Mở hướng dẫn': 'Open the guide',
@@ -250,7 +240,6 @@ const Map<String, String> enR1 = {
   'Màn hình rộng: giữ sẵn khung chi tiết ở các tab. Tắt thì các ô trải kín và khung chỉ mở khi chạm một ô (Nhật ký luôn giữ khung).':
       'Wide screens: keep the detail pane open on every tab. When off, tiles fill the width and the pane opens only when you tap one (Diary always keeps it).',
   'Năm trồng': 'Planting year',
-  'Năm {0} · tháng {1} · ngày {2}': 'Year {0} · month {1} · day {2}',
   'Nạp dữ liệu mẫu': 'Load sample data',
   'Nắng đỉnh': 'Peak sun',
   'Nếu thấy khó, hãy nhờ người thân rành công nghệ làm giúp:':
@@ -264,7 +253,6 @@ const Map<String, String> enR1 = {
   'Sao chép mã': 'Copy code',
   'Sáng': 'Light',
   'Sắc độ': 'Hue',
-  'Sắp xếp thanh công cụ': 'Arrange the toolbar',
   'Sẽ xóa {0} dòng dữ liệu mẫu (lô, kho, ca, chi phí…). Dữ liệu bạn tự nhập không bị ảnh hưởng.':
       'This will delete {0} rows of sample data (plots, stock, shifts, expenses…). Data you entered yourself is not affected.',
   'Số cây': 'Tree count',
@@ -277,7 +265,6 @@ const Map<String, String> enR1 = {
   'Sửa tên nhóm': 'Rename group',
   'Sửa tên': 'Rename',
   'Sửa vụ': 'Edit season',
-  'TB {0}°C ({1}–{2}) · mưa {3} mm · {4} ngày': 'Avg {0}°C ({1}–{2}) · rain {3} mm · {4} days',
   'Thanh Tuần / Tháng / Ca làm / Thống kê (Nhật ký), Phân thuốc / Vật tư (Kho)… Thanh điều hướng 4 tab luôn nằm dưới.':
       'The Week / Month / Shifts / Stats bar (Diary), Agrochemicals / Supplies (Stock)… The 4-tab navigation bar always stays at the bottom.',
   'Thanh chức năng (điện thoại)': 'Function bar (phone)',
@@ -285,7 +272,6 @@ const Map<String, String> enR1 = {
       'The date and category filter bar sits below the function bar. Scroll up or pull slightly at the top of the page to show it again.',
   'Thay thế dữ liệu': 'Replace data',
   'Theo vụ': 'By season',
-  'Thu hoạch dự kiến {0} – {1}': 'Expected harvest {0} – {1}',
   'Thu hoạch {0}–{1}': 'Harvest {0}–{1}',
   'Thêm ca': 'Add shift',
   'Thêm chu kỳ ra hoa': 'Add flowering cycle',
@@ -307,7 +293,6 @@ const Map<String, String> enR1 = {
       'Test notification: the daily shift reminder works.',
   'Thống kê ca làm': 'Shift statistics',
   'Thời tiết tuần này': "This week's weather",
-  'Thời tiết tuần': 'Weekly weather',
   'Thử kết nối': 'Test connection',
   'Thử lại': 'Retry',
   'Thử ô nhập tiền': 'Try the money input',
@@ -338,11 +323,8 @@ const Map<String, String> enR1 = {
   'Tạo vụ mới': 'Create a new season',
   'Tải lại toàn bộ': 'Reload everything',
   'Tải lại toàn bộ?': 'Reload everything?',
-  'Tải lại tất cả dữ liệu từ Google Sheets. Dữ liệu mới hơn trên máy vẫn được giữ.':
-      'Reloads all data from Google Sheets. Newer data on this device is kept.',
   'Tải lại': 'Reload',
   'Tải tất cả': 'Download all',
-  'Tải và cài đặt': 'Download and install',
   'Tải ảnh theo vụ': 'Download photos by season',
   'Tải ảnh về máy từ Drive': 'Download photos from Drive',
   'Tất cả mục của tab này đang ẩn (nút Tùy chỉnh ở góc trên).':
@@ -374,7 +356,6 @@ const Map<String, String> enR1 = {
   'Xem ca hôm nay': "View today's shifts",
   'Xem lại hướng dẫn này ở **Cài đặt › Kết nối**.':
       'You can see this guide again in **Settings › Connection**.',
-  'Xem thêm ({0})': 'See more ({0})',
   'Xong rồi!': 'All done!',
   'Xuất sao lưu': 'Export backup',
   'Xuất toàn bộ dữ liệu trên máy ra một file JSON, hoặc nhập lại từ file đó. File không chứa mã khóa đồng bộ.':
@@ -398,7 +379,6 @@ const Map<String, String> enR1 = {
   'thực tế': 'actual',
   'tuổi trái {0} ngày': 'fruit age {0} days',
   'tưới gần nhất {0}': 'last watered {0}',
-  '{0} ca · Chi tiết': '{0} shifts · Details',
   '{0} ca · Xem tất cả': '{0} shifts · See all',
   '{0} cây (tính là cây kinh doanh).': '{0} trees (counted as bearing trees).',
   '{0} cây': '{0} trees',
@@ -408,9 +388,7 @@ const Map<String, String> enR1 = {
   '{0} mặt hàng · dùng để lọc theo loại việc': '{0} items · used to filter by task type',
   '{0} mặt hàng': '{0} items',
   '{0} ngày': '{0} days',
-  '{0} {1} (còn {2} ngày)': '{0} {1} ({2} days left)',
   'Áp dụng': 'Apply',
-  'Âm lịch: ngày {0} tháng {1}{2}': 'Lunar: day {0} month {1}{2}',
   'Đang chờ đẩy lên: {0} bản ghi': 'Waiting to upload: {0} records',
   'Đang kiểm tra…': 'Checking…',
   'Đang làm': 'In progress',

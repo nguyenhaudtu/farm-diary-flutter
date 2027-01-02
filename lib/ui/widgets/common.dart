@@ -4,7 +4,6 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/choice_style.dart';
 import '../../domain/models/shift.dart';
 import '../../domain/models/stock_item.dart';
-import '../../core/i18n/i18n.dart';
 
 /// Tiêu đề nhóm trong danh sách.
 class GroupHeader extends StatelessWidget {
@@ -113,18 +112,6 @@ class EmptyHint extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Thông báo tạm cho tính năng của giai đoạn sau.
-void showComingSoon(BuildContext context, String feature) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        content: Text('{0} — sẽ làm ở giai đoạn sau'.trf([feature])),
-        duration: const Duration(milliseconds: 1400),
-      ),
-    );
 }
 
 /// Nhãn thời tiết có mưa (Mưa / Giông bão) cạnh tên ca; không có mưa thì ẩn.

@@ -1,4 +1,3 @@
-import 'dart:convert';
 
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show listEquals;
@@ -161,8 +160,6 @@ class ShiftRepository {
   final DateTime Function() _clock;
   final String Function() _newId;
 
-  static const lastRolloverKey = 'sys.lastRolloverDay';
-
   /// Id nhắc "ca dự kiến" của ca (bản PWA: `rm_<shiftId>_plan`).
   static String planId(String shiftId) => 'rm_${shiftId}_plan';
 
@@ -207,22 +204,6 @@ class ShiftRepository {
         (seriesOf(a)?.i ?? 0).compareTo(seriesOf(b)?.i ?? 0));
     return rows;
   }
-
-  Stream<List<ShiftRow>> watchRange(DateTime from, DateTime to) =>
-      (db.select(db.shifts)
-            ..where((s) =>
-                s.deleted.equals(false) &
-                s.date.isBetweenValues(Day.of(from), Day.of(to)))
-            ..orderBy([(s) => OrderingTerm.asc(s.date)]))
-          .watch();
-
-  /// Ca Chưa làm / Đang làm (khối "Ca làm dự kiến").
-  Stream<List<ShiftRow>> watchOpen() => (db.select(db.shifts)
-        ..where((s) =>
-            s.deleted.equals(false) &
-            s.status.isInValues([ShiftStatus.planned, ShiftStatus.inProgress]))
-        ..orderBy([(s) => OrderingTerm.asc(s.date)]))
-      .watch();
 
   static ShiftSeries? seriesOf(ShiftRow r) => ShiftSeries.fromJson(r.ser);
 
@@ -309,6 +290,7 @@ class ShiftRepository {
             kind: l.kind,
             units: l.units,
             unitPrice: l.unitPrice,
+            note: l.note,
           ),
       ],
     );
@@ -437,7 +419,7 @@ class ShiftRepository {
             updatedAt: Value(DateTime.now()),
           ),
         );
-        await _replaceLabor(w, m.id, input.labor);
+        await _writeLabor(w, m.id, input.labor, keepPaid: true);
         await _afterChange(w, m.id);
       }
     });
@@ -628,7 +610,7 @@ class ShiftRepository {
     );
 
     await _writeLines(w, id, input.materials, keepOld: !isNew);
-    await _replaceLabor(w, id, input.labor);
+    await _writeLabor(w, id, input.labor);
   }
 
   /// Ghi phân thuốc / vật tư của ca. Khi sửa: dòng cùng mặt hàng GIỮ NGUYÊN
@@ -693,15 +675,66 @@ class ShiftRepository {
     }
   }
 
-  /// Thay công của ca (giữ các dòng đã trả công).
-  Future<void> _replaceLabor(
-      DbWriter w, String shiftId, List<LaborInput> rows) async {
-    for (final l in await labor(shiftId)) {
-      if (l.paidBy == null || l.paidBy!.isEmpty) {
-        await w.delete(db.labor, l.id);
+  /// Ghi công của ca. Dòng cũ khớp thì GIỮ NGUYÊN id: hai máy cùng sửa một ca
+  /// không nhân đôi công, dòng đã trả công không bị thêm lần nữa.
+  /// Dòng đã trả chỉ sửa được đầu việc, ghi chú; đổi người, số công, đơn giá
+  /// hoặc bỏ dòng thì báo lỗi ([keepPaid]: giữ nguyên dòng, không báo).
+  Future<void> _writeLabor(DbWriter w, String shiftId, List<LaborInput> rows,
+      {bool keepPaid = false}) async {
+    bool paid(LaborRow l) => (l.paidBy ?? '').isNotEmpty;
+    final unused = [...await labor(shiftId)];
+    final left = [...rows];
+    final pairs = <(LaborRow, LaborInput)>[];
+    void match(bool Function(LaborRow o, LaborInput n) same) {
+      for (final n in [...left]) {
+        final o = unused.where((o) => same(o, n)).firstOrNull;
+        if (o == null) continue;
+        unused.remove(o);
+        left.remove(n);
+        pairs.add((o, n));
       }
     }
-    for (final l in rows) {
+
+    bool money(LaborRow o, LaborInput n) =>
+        o.worker == n.worker &&
+        o.kind == n.kind &&
+        o.units == n.units &&
+        o.unitPrice == n.unitPrice;
+    // Khớp dần từ giống hệt tới chỉ cùng người.
+    match((o, n) => money(o, n) && (o.task ?? '') == (n.task ?? ''));
+    match(money);
+    match((o, n) =>
+        !paid(o) && o.worker == n.worker && (o.task ?? '') == (n.task ?? ''));
+    match((o, n) => !paid(o) && o.worker == n.worker);
+
+    for (final o in unused) {
+      if (!paid(o)) {
+        await w.delete(db.labor, o.id);
+      } else if (!keepPaid) {
+        throw ShiftRuleException(
+            'Công của ${o.worker} đã trả: sửa hoặc xóa phiếu trả công trước.');
+      }
+    }
+    for (final (o, n) in pairs) {
+      if (money(o, n) &&
+          (o.task ?? '') == (n.task ?? '') &&
+          (o.note ?? '') == (n.note ?? '')) {
+        continue;
+      }
+      await w.patch(
+        db.labor,
+        o.id,
+        LaborCompanion(
+          task: Value(n.task),
+          kind: Value(n.kind),
+          units: Value(n.units),
+          unitPrice: Value(n.unitPrice),
+          amount: Value(n.amount),
+          note: Value(n.note),
+        ),
+      );
+    }
+    for (final l in left) {
       final lid = _newId();
       await w.upsert(
         db.labor,
@@ -919,33 +952,7 @@ class ShiftRepository {
     }
   }
 
-  // ================================================================ Mốc 23h
-
-  /// Chốt cuối ngày (gọi khi mở app, khi app trở lại nền trước, và lúc 23h).
-  /// Ca tương lai lỡ ở Đang làm luôn được sửa về Chưa làm (hoàn kho); phần
-  /// chốt ngày chỉ chạy một lần cho mỗi mốc 23h. Trả về số ca đã đổi.
-  Future<int> runDailyRollover() async {
-    final now = _clock();
-    final last = await _readLastRollover();
-    final closed = ShiftRules.lastClosedDay(now);
-    // Máy mới cài / mới kết nối (chưa chốt lần nào): chỉ ghi mốc, không dời
-    // các ca cũ vừa tải về — việc đó máy đang dùng đã làm hằng ngày.
-    final closeDay = last != null && Day.before(last, closed);
-
-    final open = await (db.select(db.shifts)
-          ..where((s) =>
-              s.deleted.equals(false) &
-              s.status.isInValues([ShiftStatus.planned, ShiftStatus.inProgress])))
-        .get();
-    final result = ShiftRules.rollover(
-        shifts: open.map(stateOf), now: now, closeDay: closeDay);
-
-    if (result.ops.isNotEmpty) {
-      await _run(result.ops);
-    }
-    if (closeDay) await _writeLastRollover(closed);
-    return result.ops.length;
-  }
+  // ================================================================ Khớp dữ liệu
 
   /// Trạng thái ca chỉ lưu trên từng máy; máy khác suy ra từ nhắc `ke_hoach`
   /// (đang chờ = Chưa làm). Nếu hai thứ lệch nhau (ca Đã làm mà nhắc vẫn chờ,
@@ -1016,18 +1023,4 @@ class ShiftRepository {
     return fixed;
   }
 
-  Future<DateTime?> _readLastRollover() async {
-    final row = await (db.select(db.settings)
-          ..where((s) => s.id.equals(lastRolloverKey)))
-        .getSingleOrNull();
-    if (row == null) return null;
-    return DateTime.tryParse(jsonDecode(row.value) as String);
-  }
-
-  Future<void> _writeLastRollover(DateTime day) =>
-      db.into(db.settings).insertOnConflictUpdate(SettingsCompanion.insert(
-            id: lastRolloverKey,
-            value: jsonEncode(Day.of(day).toIso8601String().substring(0, 10)),
-            updatedAt: Value(DateTime.now()),
-          ));
 }

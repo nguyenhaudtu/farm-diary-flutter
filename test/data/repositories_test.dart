@@ -336,12 +336,11 @@ void main() {
       expect((await item()).qtyOnHand, 10);
     });
 
-    test('không xuất vượt tồn; lượng dự kiến dùng = tổng các ca Chưa làm',
+    test('không xuất vượt tồn',
         () async {
       await shifts.create(input(day(1), qty: 4));
       await shifts.create(input(day(2), qty: 5));
       await shifts.create(input(day(0), status: ShiftStatus.done, qty: 1));
-      expect((await stock.plannedUsage())[itemId], 9);
       expect((await item()).qtyOnHand, 9);
 
       final big = await shifts.create(input(day(0), qty: 9.5));
@@ -565,11 +564,6 @@ void main() {
       expect(c[1].ser!['i'], 2); // vẫn giữ vị trí trong chuỗi
     });
 
-    /// Máy đã chốt ngày trước đó (máy mới cài thì lần đầu không dời ca cũ).
-    Future<void> rolledOn(String ymd) => db.into(db.settings).insertOnConflictUpdate(
-        SettingsCompanion.insert(
-            id: ShiftRepository.lastRolloverKey, value: '"$ymd"'));
-
     test('ca Đã làm mà nhắc ca dự kiến vẫn chờ → khớp lại thành xong', () async {
       final id = await shifts.create(input(day(0)));
       // Trạng thái trên máy là Đã làm nhưng nhắc vẫn "chờ" (dữ liệu lệch).
@@ -583,65 +577,6 @@ void main() {
       expect(await shifts.reconcilePlans(), 0);
     });
 
-    test('máy mới kết nối: lần chốt đầu không dời ca cũ vừa tải về', () async {
-      final d0 = day(0);
-      final id = await shifts.create(input(d0));
-      now = DateTime(2026, 11, 28, 9);
-      expect(await shifts.runDailyRollover(), 0);
-      expect(Day.same((await shiftRow(id)).date, d0), isTrue);
-    });
-
-    test('23h: dời ca quá hạn kéo theo chuỗi, nhắc dời theo', () async {
-      await rolledOn('2026-11-25');
-      final first = await shifts.create(input(day(0), days: 3, qty: 1));
-      now = DateTime(2026, 11, 27, 23, 10); // ca 26/11 bị lỡ, khép sổ 27/11
-      expect(await shifts.runDailyRollover(), 3);
-      final c = await shifts.members(first);
-      expect([for (final s in c) s.date.day], [28, 29, 30]);
-      final plans = await (db.select(db.reminders)
-            ..where((r) => r.type.equals(ReminderType.keHoach)))
-          .get();
-      expect({for (final r in plans) r.dueDate!.day}, {28, 29, 30});
-    });
-
-    test('ca tương lai lỡ Đang làm (dữ liệu cũ) → Chưa làm và hoàn kho',
-        () async {
-      final id = await shifts
-          .create(input(day(0), status: ShiftStatus.inProgress, qty: 2));
-      expect((await item()).qtyOnHand, 8);
-      // Giả lập dữ liệu cũ: ca Đang làm nằm ở ngày mai.
-      await (db.update(db.shifts)..where((s) => s.id.equals(id)))
-          .write(ShiftsCompanion(date: Value(day(1))));
-      // Lần đầu: chốt ngày + sửa ca tương lai.
-      expect(await shifts.runDailyRollover(), 1);
-      expect((await item()).qtyOnHand, 10);
-      expect(await shifts.runDailyRollover(), 0);
-      // Lỡ bị đặt lại Đang làm: lần mở app sau (đã chốt ngày) vẫn sửa.
-      await (db.update(db.shifts)..where((s) => s.id.equals(id)))
-          .write(ShiftRepository.statusFields(ShiftStatus.inProgress));
-      expect(await shifts.runDailyRollover(), 1);
-      final row = await shiftRow(id);
-      expect(row.status, ShiftStatus.planned);
-      expect(row.doing, isFalse);
-      expect(await movesOf(id), isEmpty);
-      expect((await item()).qtyOnHand, 10);
-    });
-
-    test('23h: Đang làm → Đã làm, Chưa làm dời sang mai; chạy lại không làm gì',
-        () async {
-      await rolledOn('2026-11-25');
-      final single = await shifts.create(input(day(0)));
-      final doing = await shifts
-          .create(input(day(0), status: ShiftStatus.inProgress, qty: 1));
-      expect((await item()).qtyOnHand, 9);
-
-      now = DateTime(2026, 11, 26, 23, 1);
-      expect(await shifts.runDailyRollover(), 2);
-      expect(Day.same((await shiftRow(single)).date, day(1)), isTrue);
-      expect((await shiftRow(doing)).status, ShiftStatus.done);
-      expect((await item()).qtyOnHand, 9);
-      expect(await shifts.runDailyRollover(), 0);
-    });
   });
 
   group('Ghi của hệ thống', () {

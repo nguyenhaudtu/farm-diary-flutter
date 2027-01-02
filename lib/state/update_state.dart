@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../data/system/ota_service.dart';
+import 'app_lock.dart';
 import 'sync_state.dart';
 import '../core/i18n/i18n.dart';
 
@@ -28,12 +29,6 @@ final otaAutoCheckProvider =
 /// Tự hiện "Có gì mới" một lần sau mỗi bản mới: Android và web.
 final whatsNewEnabledProvider =
     Provider<bool>((ref) => kIsWeb || ref.watch(otaAutoCheckProvider));
-
-final updateCheckerProvider = Provider<UpdateChecker>((ref) {
-  final c = http.Client();
-  ref.onDispose(c.close);
-  return UpdateChecker(client: c);
-});
 
 /// Nguồn GitHub Releases (test ghi đè).
 final releaseCheckerProvider = Provider<UpdateSource>((ref) {
@@ -120,6 +115,8 @@ class UpdateController extends Notifier<UpdateState> {
           DriveUpdateChecker(ref.read(syncTransportFactoryProvider)(cfg)),
       ]);
       final info = await source.check(build.build);
+      // Có bản mới cài được ngay → khóa ghi cho tới khi cập nhật.
+      ref.read(appLockProvider.notifier).releaseSeen(info?.build ?? 0);
       state = state.copyWith(
         checking: false,
         info: info,

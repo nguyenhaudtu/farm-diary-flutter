@@ -83,9 +83,12 @@ class SyncCodec {
   static const _localOnly = {
     'items.qtyOnHand',
     'items.avgCost',
-    'labor.paidBy',
-    'payments.debt',
   };
+
+  /// Cờ "đã trả công" (`labor.paidBy`) trên máy đã được đẩy lên Sheet
+  /// (Apps Script ≥ 1.18). Chưa đẩy thì ô trống trên Sheet chưa có nghĩa là
+  /// chưa trả: giữ cờ của máy.
+  bool paidSynced = false;
 
   static SyncKind _kind(Object t) => t == DriftSqlType.dateTime
       ? SyncKind.date
@@ -275,6 +278,10 @@ class SyncCodec {
           v = mergeLocal(v, existing?.data['images'] as String?);
         }
         if (v == null && !c.nullable) continue;
+        if (table == 'labor' && c.field == 'paidBy') {
+          if (v == '') v = null;
+          if (v == null && !paidSynced) continue;
+        }
       }
       names.add(c.sql);
       vars.add(_variable(v));

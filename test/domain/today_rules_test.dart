@@ -111,7 +111,6 @@ void main() {
       expect(up.map((s) => s.id), ['4', '2', '3', '1', '7', '5']);
       final three = TodayRules.distinctByName(up);
       expect(three.map((s) => s.id), ['4', '2', '3']);
-      expect(TodayRules.distinctCount(up), 5);
     });
 
     test('ca trong tuần: Thứ Hai → Chủ Nhật', () {

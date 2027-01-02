@@ -78,23 +78,8 @@ class StockRepository {
 
   // ================================================================ Đọc
 
-  Stream<List<ItemRow>> watchItems(StockKind kind) => (db.select(db.items)
-        ..where((i) => i.kind.equalsValue(kind) & i.deleted.equals(false))
-        ..orderBy([(i) => OrderingTerm.asc(i.name)]))
-      .watch();
-
   Future<ItemRow> item(String id) =>
       (db.select(db.items)..where((i) => i.id.equals(id))).getSingle();
-
-  /// Lịch sử nhập/xuất của mặt hàng (mới nhất trước).
-  Stream<List<StockMoveRow>> watchMoves(String itemId) =>
-      (db.select(db.stockMoves)
-            ..where((m) => m.itemId.equals(itemId) & m.deleted.equals(false))
-            ..orderBy([
-              (m) => OrderingTerm.desc(m.date),
-              (m) => OrderingTerm.desc(m.createdAt),
-            ]))
-          .watch();
 
   /// Tính sổ kho từ phiếu (tùy chọn bỏ qua phiếu của một ca).
   Future<LedgerResult> ledger(String itemId, {String? excludeShiftId}) async {
@@ -458,22 +443,6 @@ class StockRepository {
 
   /// Id phiếu xuất theo ca của một dòng `shift_items` (bản PWA: `sm_<id>`).
   static String shiftMoveId(String shiftItemId) => 'sm_$shiftItemId';
-
-  /// Tổng số lượng nằm trong các ca Chưa làm theo từng mặt hàng
-  /// ("lượng dự kiến dùng", chưa trừ kho).
-  Future<Map<String, double>> plannedUsage() async {
-    final rows = await db.customSelect(
-      'SELECT m.item_id AS item, SUM(m.qty) AS q FROM shift_items m '
-      'JOIN shifts s ON s.id = m.shift_id '
-      "WHERE m.deleted = 0 AND s.deleted = 0 AND s.status = 'planned' "
-      'GROUP BY m.item_id',
-      readsFrom: {db.shiftItems, db.shifts},
-    ).get();
-    return {
-      for (final r in rows)
-        r.read<String>('item'): (r.data['q'] as num).toDouble(),
-    };
-  }
 
   /// Ghi (hoặc khôi phục) phiếu xuất của một dòng phân thuốc / vật tư:
   /// id `sm_<dòng>`, type xuat, source = id ca, giá = unitCostSnap.

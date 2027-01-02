@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,7 +7,9 @@ import '../../../data/repositories/guide_repository.dart';
 import '../../../domain/models/farm_enums.dart';
 import '../../../domain/services/guide_rules.dart';
 import '../../../domain/services/today_rules.dart';
+import '../../../state/app_lock.dart';
 import '../../../state/db_providers.dart';
+import '../../../state/sync_state.dart';
 import '../../../state/today_data.dart';
 import '../../forms/form_kit.dart';
 import '../../../core/i18n/i18n.dart';
@@ -26,7 +30,18 @@ class _GuidePageState extends ConsumerState<GuidePage> {
   @override
   void initState() {
     super.initState();
-    ref.read(guideRepositoryProvider).seedIfEmpty();
+    unawaited(_seed());
+  }
+
+  /// Đã kết nối Sheet: tải về trước, Sheet đã có cẩm nang thì không nạp mẫu.
+  Future<void> _seed() async {
+    if (ref.read(appLockProvider).locked) return;
+    final guides = ref.read(guideRepositoryProvider);
+    final sync = ref.read(syncServiceProvider.notifier);
+    if (await guides.isEmpty() && (await sync.config()).ready) {
+      if (!(await sync.syncNow()).ok) return;
+    }
+    await guides.seedIfEmpty();
   }
 
   Future<void> _edit({GuideEntry? entry, GrowthStage? stage}) async {

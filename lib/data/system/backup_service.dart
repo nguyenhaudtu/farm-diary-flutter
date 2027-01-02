@@ -154,6 +154,7 @@ class BackupService {
   /// giữ nguyên dữ liệu cũ).; mọi bản ghi được xếp vào hàng
   /// đợi để đồng bộ lại (máy chủ so `updatedAt` quyết định bản nào mới hơn).
   Future<RestoreResult> restore(String json) async {
+    db.writeGuard?.call();
     final m = _parse(json);
     final src = (m['tables'] as Map).cast<String, Object?>();
     var rows = 0;

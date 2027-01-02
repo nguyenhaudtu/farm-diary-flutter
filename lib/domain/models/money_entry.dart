@@ -46,16 +46,6 @@ class ExpenseEntry {
     this.categoryCode = 'khac',
   });
 
-  static const categories = [
-    'Điện',
-    'Xăng',
-    'Dầu',
-    'Sửa chữa',
-    'Thuế đất',
-    'Lãi vay',
-    'Khác',
-  ];
-
   final String id;
   final String category;
   final String categoryCode;

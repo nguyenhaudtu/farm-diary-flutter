@@ -217,86 +217,6 @@ abstract final class ShiftRules {
     ];
   }
 
-  // ------------------------------------------------------------ Mốc 23h
-
-  /// Ngày cuối cùng đã "khép sổ" tại thời điểm [now]: sau 23h là hôm nay,
-  /// trước 23h là hôm qua.
-  static DateTime lastClosedDay(DateTime now) => now.hour >= closingHour
-      ? Day.of(now)
-      : Day.add(Day.of(now), -1);
-
-  /// Chốt cuối ngày (dayRoll bản PWA). [shifts]: các ca Chưa làm / Đang làm.
-  ///
-  /// 1. Luôn chạy: ca TƯƠNG LAI lỡ ở Đang làm → Chưa làm (repository hoàn kho).
-  /// 2. Khi [closeDay] (đã qua mốc 23h chưa chốt), với D = [lastClosedDay],
-  ///    xét các ca theo ngày tăng dần:
-  ///    - Đang làm có ngày ≤ D → Đã làm.
-  ///    - Chưa làm có ngày ≤ D → dời sang D+1, KÉO THEO các ca Chưa làm phía
-  ///      sau trong cùng chuỗi (cùng số ngày dời). Mỗi ca chỉ dời một lần.
-  static RolloverResult rollover({
-    required Iterable<ShiftState> shifts,
-    required DateTime now,
-    bool closeDay = true,
-  }) {
-    final today = Day.of(now);
-    final closed = lastClosedDay(now);
-    final next = Day.add(closed, 1);
-
-    // Trạng thái đang tính (id → ca) + ca nào đã đổi.
-    final cur = <String, ShiftState>{
-      for (final s in shifts)
-        if (s.status.isPending) s.id: s,
-    };
-    final changed = <String>{};
-
-    for (final s in cur.values.toList()) {
-      if (s.status == ShiftStatus.inProgress && Day.before(today, s.date)) {
-        cur[s.id] = s.copyWith(status: ShiftStatus.planned);
-        changed.add(s.id);
-      }
-    }
-
-    if (closeDay) {
-      final order = cur.values.toList()
-        ..sort((a, b) {
-          final c = a.date.compareTo(b.date);
-          return c != 0 ? c : (a.series?.i ?? 0).compareTo(b.series?.i ?? 0);
-        });
-      final moved = <String>{};
-      for (final o in order) {
-        final s = cur[o.id]!;
-        if (moved.contains(s.id) || Day.before(closed, s.date)) continue;
-        if (s.status == ShiftStatus.inProgress) {
-          cur[s.id] = s.copyWith(status: ShiftStatus.done);
-          changed.add(s.id);
-          continue;
-        }
-        final k = Day.diff(s.date, next);
-        final ser = s.series;
-        final group = ser == null
-            ? [s]
-            : [
-                for (final m in cur.values)
-                  if (m.series?.id == ser.id &&
-                      (m.series?.i ?? 0) >= ser.i &&
-                      m.status == ShiftStatus.planned &&
-                      !moved.contains(m.id))
-                    m,
-              ];
-        for (final m in group) {
-          cur[m.id] = m.copyWith(date: Day.add(m.date, k));
-          moved.add(m.id);
-          changed.add(m.id);
-        }
-      }
-    }
-
-    return RolloverResult(
-      [for (final id in changed) UpdateShiftOp(cur[id]!)],
-      closed,
-    );
-  }
-
   // ------------------------------------------------------------ Giai đoạn
 
   /// Gợi ý giai đoạn: trái ≥120 ngày từ xổ nhụy → Thu hoạch; còn lại theo
@@ -323,12 +243,3 @@ abstract final class ShiftRules {
   }
 }
 
-/// Kết quả chốt cuối ngày.
-class RolloverResult {
-  const RolloverResult(this.ops, this.processedThrough);
-
-  final List<ShiftOp> ops;
-
-  /// Lưu lại làm mốc đã chốt cho lần sau.
-  final DateTime processedThrough;
-}

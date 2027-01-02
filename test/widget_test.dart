@@ -60,7 +60,9 @@ import 'package:farm_diary/domain/services/shift_weather.dart';
 import 'package:farm_diary/domain/services/work_type_config.dart';
 import 'package:farm_diary/state/day_reminder_scheduler.dart';
 import 'package:farm_diary/state/navigation/bars_visibility.dart';
+import 'package:farm_diary/state/app_lock.dart';
 import 'package:farm_diary/state/update_state.dart';
+import 'package:farm_diary/ui/shell/old_app_bar.dart';
 import 'package:farm_diary/core/i18n/i18n.dart';
 import 'package:farm_diary/ui/onboarding/onboarding_page.dart';
 import 'package:farm_diary/domain/services/money_rules.dart' show MoneyPeriodKind;
@@ -176,6 +178,62 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await drive(tester, db.close());
     }
+
+    for (final (w, h) in const [
+      (360.0, 740.0), (412.0, 915.0), (800.0, 1280.0), (1280.0, 800.0), (1920.0, 1080.0),
+    ]) {
+      testWidgets('Bản cũ bị khóa: dải Cập nhật và form không lưu ${w.toInt()}',
+          (tester) async {
+        tester.view.physicalSize = Size(w, h);
+        tester.view.devicePixelRatio = 1;
+        tester.view.padding = const FakeViewPadding(top: 30);
+        addTearDown(tester.view.reset);
+        await pumpApp(tester, initialPrefs: {
+          AppLock.kServer: 88,
+          if (w == 412 || w == 1920) 'settings.themeMode': ThemeMode.dark.index,
+        }, extraOverrides: [
+          appGateProvider.overrideWithValue(const AppGate(build: 87)),
+          appBuildProvider.overrideWith((ref) async => const AppBuild('2.35.0', 85)),
+          releaseCheckerProvider.overrideWithValue(_FakeRelease()),
+        ]);
+        expect(tester.takeException(), isNull);
+        final bar = find.text('Bản cũ, chỉ xem được');
+        expect(tester.getRect(bar).top, greaterThanOrEqualTo(30));
+        // Khung app nằm dưới dải, không chừa thanh trạng thái hai lần.
+        final shell = tester.element(find.byType(AppShell));
+        expect(tester.getRect(find.byType(AppShell)).top, greaterThan(60));
+        expect(MediaQuery.paddingOf(shell).top, 0);
+        // Ghi trực tiếp: bị chặn, hiện nhắc.
+        final c = ProviderScope.containerOf(shell);
+        Object? err;
+        await drive(tester, c.read(shiftRepositoryProvider)
+            .create(ShiftInput(workTypes: const [], title: 'X', date: DateTime(2026, 12)))
+            .then<void>((_) {}, onError: (Object e) => err = e));
+        await settle(tester);
+        expect(err, isA<OldAppWriteException>());
+        expect(find.text('Đã có bản mới, cập nhật ứng dụng để ghi tiếp.'), findsOneWidget);
+        // Form: nút Lưu thành nút cập nhật.
+        unawaited(showShiftForm(shell));
+        await settle(tester);
+        expect(find.text('Cập nhật để lưu'), findsOneWidget);
+        await tester.tap(find.text('Cập nhật để lưu'));
+        await settle(tester);
+        expect(find.byType(ReleaseLayout), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        Navigator.of(tester.element(find.byType(ReleaseLayout))).pop();
+        await settle(tester);
+        await teardown(tester);
+      });
+    }
+
+    testWidgets('Bản mới nhất: không có dải, khung app giữ nguyên', (tester) async {
+      await pumpApp(tester, initialPrefs: {AppLock.kServer: 88}, extraOverrides: [
+        appGateProvider.overrideWithValue(const AppGate(build: 88)),
+      ]);
+      expect(tester.getRect(find.byType(AppShell)).top, 0);
+      expect(find.descendant(of: find.byType(OldAppBar), matching: find.byIcon(Icons.lock_outline)), findsNothing);
+      await teardown(tester);
+    });
 
     testWidgets('Ngôn ngữ: tiếng Anh theo cài đặt, đổi ngay trong Cài đặt',
         (tester) async {

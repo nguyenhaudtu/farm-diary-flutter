@@ -54,6 +54,7 @@ class SettingsRepository {
           .map((rows) => {for (final r in rows) r.id: _decode(r.value)});
 
   Future<void> set(String key, Object? value) => db.transaction(() async {
+        if (!isLocalOnly(key)) db.writeGuard?.call();
         if (value == null) {
           // Xóa mềm để đồng bộ việc xóa.
           await (db.update(db.settings)..where((s) => s.id.equals(key))).write(

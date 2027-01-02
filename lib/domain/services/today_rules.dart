@@ -48,10 +48,6 @@ abstract final class TodayRules {
     return out;
   }
 
-  /// Số tên ca khác nhau (để biết còn bao nhiêu ca sau "Xem thêm").
-  static int distinctCount(List<Shift> shifts) =>
-      {for (final s in shifts) s.name.trim().toLowerCase()}.length;
-
   /// Ca nằm trong tuần của [now] (Thứ Hai → Chủ Nhật).
   static List<Shift> inWeek(List<Shift> shifts, DateTime now) {
     final start = Day.of(now).subtract(Duration(days: now.weekday - 1));

@@ -13,7 +13,6 @@ import 'form_kit.dart';
 import 'shift_form.dart';
 import '../../core/i18n/i18n.dart';
 import '../widgets/app_popups.dart';
-import '../widgets/app_date_picker.dart';
 
 /// Thêm ca (form) rồi báo kết quả. Trả về id ca (đầu chuỗi) hoặc null.
 Future<String?> addShift(
@@ -76,24 +75,6 @@ Future<String?> duplicateShiftForm(
 
 /// Mã thông báo ổn định theo id ca (không phụ thuộc lần chạy).
 int remindNotificationId(String shiftId) => shiftNotificationId(shiftId);
-
-/// "Nhắc lại": chọn một ca đã làm trước đó → chọn ngày → tạo ca "Chưa làm"
-/// bản sao vào ngày đó và hẹn thông báo của ứng dụng lúc 7h sáng hôm đó.
-Future<String?> remindShiftFlow(BuildContext context, WidgetRef ref) async {
-  final src = await pickShiftToCopy(context, templates: false);
-  if (src == null || !context.mounted) return null;
-  final now = DateTime.now();
-  final today = DateTime(now.year, now.month, now.day);
-  final picked = await showAppDatePicker(
-    context: context,
-    helpText: 'Chọn ngày nhắc lại'.tr,
-    initialDate: today.add(const Duration(days: 1)),
-    firstDate: today,
-    lastDate: today.add(const Duration(days: 365)),
-  );
-  if (picked == null || !context.mounted) return null;
-  return scheduleRemind(context, ref, src, picked);
-}
 
 /// Tạo ca "Chưa làm" bản sao của [src] vào ngày [picked] và hẹn thông báo 7h sáng hôm đó.
 Future<String?> scheduleRemind(

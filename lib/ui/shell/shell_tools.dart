@@ -11,7 +11,6 @@ import '../pages/misc/recipes_page.dart';
 import '../pages/misc/remind_page.dart';
 import '../pages/settings/settings_page.dart';
 import '../../core/i18n/i18n.dart';
-import '../widgets/app_popups.dart';
 import '../widgets/app_backdrop.dart';
 import '../widgets/glass.dart';
 
@@ -193,75 +192,6 @@ class _ToolsRoute extends ConsumerWidget {
     );
   }
 }
-/// Giữ lâu một nút → hộp thoại kéo thả đổi vị trí các nút.
-Future<void> showToolOrderDialog(BuildContext context, WidgetRef ref) {
-  HapticFeedback.mediumImpact();
-  return showAppDialog<void>(
-    context: context,
-    builder: (ctx) => _ToolOrderDialog(
-      initial: ref.read(orderedToolsProvider),
-      onChanged: (l) => ref
-          .read(appSettingsProvider.notifier)
-          .setToolOrder([for (final t in l) t.name]),
-    ),
-  );
-}
-
-class _ToolOrderDialog extends StatefulWidget {
-  const _ToolOrderDialog({required this.initial, required this.onChanged});
-
-  final List<ShellTool> initial;
-  final ValueChanged<List<ShellTool>> onChanged;
-
-  @override
-  State<_ToolOrderDialog> createState() => _ToolOrderDialogState();
-}
-
-class _ToolOrderDialogState extends State<_ToolOrderDialog> {
-  late List<ShellTool> _list = [...widget.initial];
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text('Sắp xếp thanh công cụ'.tr),
-      content: SizedBox(
-        width: 320,
-        child: ReorderableListView(
-          shrinkWrap: true,
-          buildDefaultDragHandles: true,
-          onReorderItem: (o, n) {
-            setState(() => _list.insert(n, _list.removeAt(o)));
-            widget.onChanged(_list);
-          },
-          children: [
-            for (final t in _list)
-              ListTile(
-                key: ValueKey(t),
-                dense: true,
-                leading: Icon(t.icon),
-                title: Text(t.label),
-              ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () {
-            setState(() => _list = orderTools(const [],
-                shown: {for (final t in _list) t.name}));
-            widget.onChanged(_list);
-          },
-          child: Text('Mặc định'.tr),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Xong'),
-        ),
-      ],
-    );
-  }
-}
-
 /// Bọc nút công cụ: nhãn khi rê chuột / giữ lâu = đổi vị trí.
 class ToolHold extends ConsumerStatefulWidget {
   const ToolHold({

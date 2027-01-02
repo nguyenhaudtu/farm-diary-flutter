@@ -55,7 +55,6 @@ class DbWriter {
     await _stamp(db, table, id);
   }
 
-  bool get hasChanges => _touched.isNotEmpty;
 }
 
 /// Chạy các thao tác ghi trong một giao dịch rồi đưa các hàng đã chạm vào
@@ -75,6 +74,7 @@ class DbWrites {
       return body(current);
     }
     return db.transaction(() async {
+      db.writeGuard?.call();
       final w = DbWriter._(db);
       final result = await runZoned(() => body(w), zoneValues: {_zoneKey: w});
       for (final e in w._touched.entries) {

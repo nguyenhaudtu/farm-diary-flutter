@@ -1,8 +1,11 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/format/vn_format.dart';
 import '../../core/layout/breakpoints.dart';
 import '../../core/i18n/i18n.dart';
+import '../../state/app_lock.dart';
+import '../shell/old_app_bar.dart';
 import '../widgets/app_popups.dart';
 import '../widgets/app_date_picker.dart';
 import '../widgets/choice.dart';
@@ -147,12 +150,23 @@ class FormBody extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: FilledButton(
-                  onPressed: saving ? null : onSave,
-                  child: Text(saving
-                      ? (savingLabel ?? 'Đang lưu…'.tr)
-                      : (saveLabel ?? 'Lưu'.tr)),
-                ),
+                child: Consumer(builder: (context, ref, _) {
+                  // Bản cũ: không lưu được, nút thành Cập nhật.
+                  final locked =
+                      ref.watch(appLockProvider.select((s) => s.locked));
+                  return FilledButton(
+                    onPressed: saving
+                        ? null
+                        : locked
+                            ? () => startAppUpdate(context, ref)
+                            : onSave,
+                    child: Text(saving
+                        ? (savingLabel ?? 'Đang lưu…'.tr)
+                        : locked
+                            ? 'Cập nhật để lưu'.tr
+                            : (saveLabel ?? 'Lưu'.tr)),
+                  );
+                }),
               ),
             ],
           ),

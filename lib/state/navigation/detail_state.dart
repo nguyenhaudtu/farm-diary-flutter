@@ -51,13 +51,6 @@ class OpenDetails extends Notifier<Map<AppTab, DetailRef>> {
 
   void open(AppTab tab, DetailRef ref) => state = {...state, tab: ref};
 
-  /// Đổi trang: đóng khung chi tiết của các trang khác (chỉ giữ trang [tab]).
-  void keepOnly(AppTab tab) {
-    final keep = state[tab];
-    final next = keep == null ? <AppTab, DetailRef>{} : {tab: keep};
-    if (next.length != state.length) state = next;
-  }
-
   void close(AppTab tab) {
     if (!state.containsKey(tab)) return;
     state = {...state}..remove(tab);

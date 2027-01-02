@@ -6,12 +6,6 @@ Widget segLabel(String t) => FittedBox(
       child: Text(t, maxLines: 1, softWrap: false),
     );
 
-/// Kiểu gọn cho nút phân đoạn: bớt đệm hai bên để đủ chỗ trên màn hình nhỏ.
-const segStyle = ButtonStyle(
-  padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 4)),
-  visualDensity: VisualDensity.compact,
-);
-
 /// Màn hình hẹp: bỏ icon trong nút phân đoạn để nhãn đủ chỗ trên 1 hàng.
 bool segNarrow(BuildContext context) => MediaQuery.sizeOf(context).width < 420;
 

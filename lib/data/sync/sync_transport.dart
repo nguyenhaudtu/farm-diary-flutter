@@ -16,6 +16,14 @@ class SyncException implements Exception {
   String toString() => message;
 }
 
+/// Apps Script từ chối vì app là bản cũ (Apps Script ≥ 1.19.0).
+class OldAppException extends SyncException {
+  OldAppException(super.message, this.minBuild);
+
+  /// Số bản thấp nhất được đồng bộ.
+  final int minBuild;
+}
+
 /// Gọi một action của Apps Script (`Code12.gs`).
 abstract class SyncTransport {
   Future<Map<String, Object?>> call(String action, [Map<String, Object?> body]);
@@ -28,11 +36,19 @@ class HttpSyncTransport implements SyncTransport {
     required this.url,
     required this.key,
     http.Client? client,
+    this.extra = const {},
     this.timeout = const Duration(seconds: 150),
-  }) : _client = client ?? http.Client();
+  }) : _client = client ?? _shared;
+
+  /// Dùng chung một kết nối: mỗi lần đồng bộ tạo một engine mới, trước đây mở
+  /// thêm kết nối mà không đóng.
+  static final _shared = http.Client();
 
   final String url;
   final String key;
+
+  /// Gửi kèm mọi lần gọi (số bản của app).
+  final Map<String, Object?> extra;
   final Duration timeout;
   final http.Client _client;
 
@@ -51,7 +67,7 @@ class HttpSyncTransport implements SyncTransport {
         // 302 của Apps Script; trên Android/iOS ta tự GET theo `location`.
         ..followRedirects = kIsWeb
         ..headers['Content-Type'] = 'text/plain;charset=utf-8'
-        ..body = jsonEncode({'key': key, 'action': action, ...body});
+        ..body = jsonEncode({'key': key, 'action': action, ...extra, ...body});
       var res = await http.Response.fromStream(
           await _client.send(req).timeout(timeout));
       var hops = 0;
@@ -85,7 +101,11 @@ class HttpSyncTransport implements SyncTransport {
     if (v is! Map) throw SyncException('Phản hồi không đúng định dạng.');
     final m = v.cast<String, Object?>();
     if (m['ok'] == false || (m['ok'] == null && m['error'] != null)) {
-      throw SyncException('${m['error'] ?? m['message'] ?? 'Máy chủ từ chối.'}');
+      final text = '${m['error'] ?? m['message'] ?? 'Máy chủ từ chối.'}';
+      if (m['code'] == 'OLD_APP') {
+        throw OldAppException(text, (m['minBuild'] as num?)?.toInt() ?? 0);
+      }
+      throw SyncException(text);
     }
     // Code12.gs trả {ok: true, data: {...}}: chỉ giữ phần data.
     final d = m['data'];
@@ -93,6 +113,4 @@ class HttpSyncTransport implements SyncTransport {
     if (d != null) return {'data': d};
     return m;
   }
-
-  void close() => _client.close();
 }

@@ -60,6 +60,10 @@ class AppDatabase extends _$AppDatabase {
   @override
   int get schemaVersion => 4;
 
+  /// Gọi trước mọi lần người dùng ghi dữ liệu; ném [OldAppWriteException] khi
+  /// app là bản cũ. Đồng bộ và khóa cục bộ `ui.*` / `sys.*` không đi qua đây.
+  void Function()? writeGuard;
+
   /// Tên SQL của 17 bảng đồng bộ (đúng tên bảng trên Sheets).
   static const syncedTables = {
     'settings',
@@ -123,4 +127,14 @@ class AppDatabase extends _$AppDatabase {
           await customStatement('PRAGMA journal_mode = WAL');
         },
       );
+}
+
+/// App là bản cũ nên không được ghi (xem [AppDatabase.writeGuard]).
+class OldAppWriteException implements Exception {
+  const OldAppWriteException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
 }

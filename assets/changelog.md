@@ -1,3 +1,12 @@
+## 2.37.0 (88)
+- Chỉ bản mới nhất được đồng bộ và ghi dữ liệu. Máy dùng bản cũ chỉ xem được, có nút Cập nhật ở trên cùng; dữ liệu chưa gửi vẫn giữ trên máy.
+- Hết bị nhân đôi công khi sửa ca đã trả công hoặc khi hai máy cùng sửa một ca; ghi chú của công không bị mất.
+- Máy khác thấy được công nào đã trả. Muốn đổi tiền công đã trả thì sửa phiếu trả công trước.
+- Đồng bộ nhanh và mượt hơn: dữ liệu tải về được ghi gộp một lần.
+- Dòng bị Sheet từ chối được giữ lại để gửi lần sau; bản cũ không đè lên bản vừa sửa.
+- Thêm hoặc xóa ảnh lúc đang đồng bộ không còn bị mất hay hiện lại; một ảnh lỗi không chặn các ảnh khác.
+- Cẩm nang không còn bị trùng khi hai máy cùng nạp mẫu.
+
 ## 2.36.1 (87)
 - Cửa sổ cập nhật mới: điện thoại mở gần kín màn hình; màn lớn cao sát cạnh trên dưới, vòng tròn phiên bản bên trái, nội dung bên phải.
 - Vòng tròn và tiêu đề tự to nhỏ theo nội dung: nhiều thay đổi thì nhỏ lại để nhường chỗ.

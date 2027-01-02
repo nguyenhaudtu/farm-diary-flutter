@@ -119,8 +119,6 @@ class AppSettings {
   final String remindChannel;
 
   bool get remindByApp => remindChannel != 'calendar';
-  bool get remindByCalendar => remindChannel != 'app';
-
   /// Thứ tự nút thanh công cụ (tên ShellTool); thiếu thì thêm theo mặc định.
   final List<String> toolOrder;
 

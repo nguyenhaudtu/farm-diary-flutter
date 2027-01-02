@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/services/shift_rules.dart';
+import 'app_lock.dart';
 import 'db_providers.dart';
 import 'sync_state.dart';
 import '../core/i18n/i18n.dart';
@@ -43,8 +44,11 @@ class DailyMaintenance with WidgetsBindingObserver {
       final svc = _ref.read(syncServiceProvider.notifier);
       if ((await svc.config()).ready) {
         final r = await svc.syncNow();
-        if (!r.ok) return;
+        // Còn dòng chưa ghi được xuống máy: chưa đủ dữ liệu để sửa kho.
+        if (!r.ok || r.rowsFailed) return;
       }
+      // Bản cũ: chỉ xem, không tự sửa gì.
+      if (_ref.read(appLockProvider).locked) return;
       final shifts = _ref.read(shiftRepositoryProvider);
       // Khớp nhắc "ca dự kiến" với trạng thái ca trước khi chốt ngày, để máy
       // khác không thấy ca đã làm thành Chưa làm rồi dời sang hôm nay.

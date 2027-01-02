@@ -40,7 +40,7 @@
 
 ## 4. Ca quá hạn (từ 2.14.0 — BỎ tự dời ca lúc 23h)
 - Trạng thái ca (`shifts.status`) đồng bộ thật qua Sheet (Apps Script ≥ 1.15.0); không còn suy ra từ nhắc `rm_<id>_plan` (chỉ dùng cho hàng cũ trên Sheet chưa có cột status).
-- **Không máy nào tự đổi ngày / trạng thái ca** (trước đây chốt 23h dời ca Chưa làm sang hôm sau → mỗi máy dời một kiểu, dồn ca). `runDailyRollover` không còn được gọi.
+- **Không máy nào tự đổi ngày / trạng thái ca** (trước đây chốt 23h dời ca Chưa làm sang hôm sau → mỗi máy dời một kiểu, dồn ca). Mã chốt 23h cũ đã xóa (2.37.0).
 - Ca `Chưa làm` có ngày < hôm nay: ô ca hiện nhãn đỏ **`Quá hạn N ngày`**; chạm nhãn = **Dời sang hôm nay** (`moveToToday` → `ShiftRules.moveTo`): dời ca này và các ca `Chưa làm` phía sau trong chuỗi cùng số ngày. Là thao tác của người dùng nên đồng bộ như mọi lần sửa.
 - Việc hệ thống sau mỗi lần đồng bộ thành công: `reconcilePlans` (khớp nhắc ca dự kiến) + `repairStock` (hoàn kho ca Chưa làm lỡ bị trừ) — ghi qua `DbWrites.run` như mọi lần ghi khác.
 

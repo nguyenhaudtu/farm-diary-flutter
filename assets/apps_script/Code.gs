@@ -19,9 +19,14 @@
  *    stockReport | fetchWeather | resyncCalendar | backupNow | listBackups | getBackup | appUpdate
  *    listDevices | wipeDevice | forgetDevice   (1.16.0: danh sách máy + xóa dữ liệu máy từ xa)
  *  1.17.0: lô thêm cột treeRows (sơ đồ hàng cây, JSON) — tự chèn vào Sheet cũ.
+ *  1.18.0: công thêm cột paidBy (đã trả bởi phiếu nào), trả công thêm cột debt (phần trả nợ);
+ *          ảnh gửi lại không tạo thêm tệp trùng trên Drive;
+ *          cleanupSheet() - chạy tay: sao lưu rồi dọn dòng trống.
+ *  1.19.0: chỉ bản app mới nhất được đồng bộ (bản cũ bị từ chối, mã lỗi OLD_APP);
+ *          allowOldApps() / blockOldApps() - chạy tay: tắt / bật lại việc chặn.
  */
 
-const VERSION = '1.17.0';
+const VERSION = '1.19.0';
 const SOURCE_SHEET_ID = '';   // file nhật ký cũ (để nạp dữ liệu)
 const TZ = 'Asia/Ho_Chi_Minh';
 const ROOT_NAME = 'NhatKyNongNghiep';
@@ -43,16 +48,19 @@ const SCHEMA = {
                     ['plotIds','j'],['weather','s'],['tempManual','n'],['cycleId','s'],['note','s'],['images','j'],
                     ['remindAfterDays','n'],['costSplit','s'],['title','s'],['remind','j'],['waterMin','n'],['recipeId','s'],['tplName','s'],['endDate','s'],['doing','b'],['mix','j'],['ser','j'],['som','b'],['status','s']],
   shift_items:     [['shiftId','s'],['itemId','s'],['qty','n'],['unitCostSnap','n'],['amount','n']],
-  labor:           [['shiftId','s'],['worker','s'],['kind','s'],['units','n'],['unitPrice','n'],['amount','n'],['note','s'],['task','s']],
+  labor:           [['shiftId','s'],['worker','s'],['kind','s'],['units','n'],['unitPrice','n'],['amount','n'],['note','s'],['task','s'],['paidBy','s']],
   reminders:       [['type','s'],['dueDate','s'],['fromShiftId','s'],['status','s'],['content','s'],['calendarEventId','s'],['edited','b']],
   weather_daily:   [['date','s'],['tmin','n'],['tmax','n'],['tmean','n'],['rain','n'],['source','s'],['isForecast','b']],
   harvest_batches: [['seasonId','s'],['batchNo','n'],['date','s'],['cycleId','s'],['note','s']],
   harvest_grades:  [['batchId','s'],['grade','s'],['kg','n'],['pricePerKg','n']],
   stage_guides:    [['stage','s'],['anchor','s'],['fromDay','n'],['toDay','n'],['task','s'],['suggestion','s']],
   recipes:         [['name','s'],['kind','s'],['stage','s'],['lines','j'],['waterL','n'],['method','s'],['note','s']],
-  payments:        [['worker','s'],['type','s'],['date','s'],['amount','n'],['note','s'],['periodFrom','s'],['periodTo','s']],
+  payments:        [['worker','s'],['type','s'],['date','s'],['amount','n'],['note','s'],['periodFrom','s'],['periodTo','s'],['debt','n']],
   expenses:        [['date','s'],['category','s'],['name','s'],['amount','n'],['seasonId','s'],['note','s']]
 };
+
+/** Số dòng trống chừa sẵn ở cuối mỗi tab. */
+const SPARE_ROWS = 200;
 
 const _colsCache = {};
 function cols_(table) {
@@ -76,6 +84,7 @@ function doPost(e) {
     res = { ok: true, data: dispatch_(body) };
   } catch (err) {
     res = { ok: false, error: String(err && err.message ? err.message : err) };
+    if (err && err.code) { res.code = err.code; res.minBuild = err.minBuild; }
   }
   return json_(res);
 }
@@ -84,7 +93,49 @@ function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 
+/* ============================ CHẶN BẢN CŨ ============================
+ * App (từ 2.37.0) gửi kèm `build` ở mọi lần gọi. Số bản cao nhất từng kết nối
+ * lưu ở Script Property 'MIN_BUILD'; máy gửi số thấp hơn (hoặc không gửi) bị từ
+ * chối. Chưa máy nào gửi `build` thì chưa chặn ai. Bản chạy thử gửi `dev: true`:
+ * không bị chặn và không nâng mức. */
+const OPEN_ACTIONS = ['ping', 'listDevices', 'wipeDevice', 'forgetDevice', 'appUpdate'];
+
+/** null = cho qua; khác null = trả luôn kết quả này (máy cũ có lệnh xóa từ xa). */
+function gate_(b) {
+  if (OPEN_ACTIONS.indexOf(b.action) >= 0 || b.dev === true) return null;
+  if (props_().getProperty('ALLOW_OLD') === '1') return null;
+  const build = Math.floor(Number(b.build) || 0);
+  const min = Number(props_().getProperty('MIN_BUILD')) || 0;
+  if (build === min) return null;
+  if (build > min) {
+    withLock_(function () {
+      if (build > (Number(props_().getProperty('MIN_BUILD')) || 0)) props_().setProperty('MIN_BUILD', String(build));
+    });
+    return null;
+  }
+  if (b.action === 'pull' && b.device) {
+    // Vẫn ghi nhận máy, và lệnh xóa dữ liệu từ xa vẫn tới được máy bản cũ.
+    const d = withLock_(function () { return touchDevice_(b.device); });
+    if (d && d.wipe) return { tables: {}, cursor: Number(b.since) || 0, version: VERSION, device: d };
+  }
+  const err = new Error('Bản app trên máy này đã cũ. Cập nhật lên bản mới nhất để đồng bộ tiếp; dữ liệu chưa gửi vẫn còn trên máy.');
+  err.code = 'OLD_APP';
+  err.minBuild = min;
+  throw err;
+}
+
+/** Chạy tay khi bản mới có lỗi: cho mọi bản app đồng bộ lại. */
+function allowOldApps() { props_().setProperty('ALLOW_OLD', '1'); Logger.log('Đã tắt chặn bản cũ.'); }
+
+/** Chạy tay: bật lại việc chặn bản cũ. */
+function blockOldApps() {
+  props_().deleteProperty('ALLOW_OLD');
+  Logger.log('Đang chặn các bản dưới ' + (props_().getProperty('MIN_BUILD') || '(chưa có)') + '.');
+}
+
 function dispatch_(b) {
+  const gated = gate_(b);
+  if (gated) return gated;
   if (b.action !== 'ping') ensureSchema_();
   switch (b.action) {
     case 'ping':           return { pong: true, serverTime: Date.now(), version: VERSION };
@@ -295,7 +346,7 @@ function applyOps_(ops) {
     if (appendRows.length) {
       const start = Math.max(sh.getLastRow(), 1) + 1;
       const need = start + appendRows.length - 1;
-      if (need > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), Math.max(1000, need - sh.getMaxRows()));
+      if (need > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), Math.max(SPARE_ROWS, need - sh.getMaxRows()));
       sh.getRange(start, 1, appendRows.length, cols.length).setValues(appendRows);
     }
   });
@@ -364,6 +415,17 @@ function folderPath_(parts) {
   return f;
 }
 
+/** Tệp cùng tên, cùng dung lượng đã có trong thư mục (lần gửi trước bị mất phản hồi). */
+function putImage_(folder, bytes, mime, name) {
+  const it = folder.getFilesByName(name);
+  while (it.hasNext()) {
+    const f = it.next();
+    if (f.getSize() === bytes.length && !f.isTrashed() &&
+        Utilities.base64Encode(f.getBlob().getBytes()) === Utilities.base64Encode(bytes)) return f;
+  }
+  return folder.createFile(Utilities.newBlob(bytes, mime, name));
+}
+
 function uploadImage_(b) {
   if (!b.dataBase64) throw new Error('Thiếu dữ liệu ảnh');
   const date = /^\d{4}-\d{2}-\d{2}$/.test(b.shotDate || '') ? b.shotDate : Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
@@ -372,12 +434,12 @@ function uploadImage_(b) {
   const bytes = Utilities.base64Decode(b.dataBase64);
   if (bytes.length > MAX_IMAGE_BYTES) throw new Error('Ảnh quá lớn (' + bytes.length + ' byte), cần nén lại');
   const mime = b.mime || 'image/jpeg';
-  const file = folderPath_(['images', y, m]).createFile(Utilities.newBlob(bytes, mime, base + '.jpg'));
+  const file = putImage_(folderPath_(['images', y, m]), bytes, mime, base + '.jpg');
   let thumbId = '';
   if (b.thumbBase64) {
     const tb = Utilities.base64Decode(b.thumbBase64);
     if (tb.length <= MAX_IMAGE_BYTES) {
-      thumbId = folderPath_(['images', 'thumbs', y, m]).createFile(Utilities.newBlob(tb, mime, base + '_t.jpg')).getId();
+      thumbId = putImage_(folderPath_(['images', 'thumbs', y, m]), tb, mime, base + '_t.jpg').getId();
     }
   }
   return { fileId: file.getId(), thumbId: thumbId, size: bytes.length };
@@ -788,4 +850,45 @@ function runEnsureSchema() {
   props_().deleteProperty('SCHEMA_VERSION');
   ensureSchema_();
   Logger.log('Đã cập nhật cấu trúc Sheet theo bản ' + VERSION);
+}
+
+/* ============================ DỌN SHEET ============================
+ * Chạy tay trong trình soạn. Sao lưu Drive trước, rồi với từng tab dữ liệu:
+ *   - xóa dòng trống hẳn và dòng ĐÃ XÓA chỉ còn mã (mọi ô dữ liệu đều trống);
+ *   - cắt dòng / cột trống thừa ở cuối, chừa SPARE_ROWS dòng.
+ * Dòng đã xóa mà còn nội dung được GIỮ: máy khác cần để biết mà xóa theo. */
+function cleanupSheet() {
+  ensureSchema_();
+  const log = withLock_(function () {
+    const bk = backupNow_();
+    return ['Đã sao lưu: ' + bk.name].concat(Object.keys(SCHEMA).map(cleanupTable_));
+  });
+  Logger.log(log.join('\n'));
+}
+
+function cleanupTable_(table) {
+  const sh = ss_().getSheetByName(table);
+  const cols = cols_(table);
+  const last = sh.getLastRow();
+  const vals = last < 2 ? [] : sh.getRange(2, 1, last - 1, cols.length).getValues();
+  const drop = [];
+  vals.forEach(function (row, i) { if (isEmptyRow_(cols, row)) drop.push(i + 2); });
+  for (let k = drop.length - 1; k >= 0; k--) sh.deleteRow(drop[k]);   // từ dưới lên
+  const max = sh.getMaxRows(), keep = Math.max(sh.getLastRow(), 1) + SPARE_ROWS;
+  if (max > keep) sh.deleteRows(keep + 1, max - keep);
+  const maxC = sh.getMaxColumns(), lastC = Math.max(sh.getLastColumn(), cols.length);
+  if (maxC > lastC) sh.deleteColumns(lastC + 1, maxC - lastC);
+  return table + ': ' + vals.length + ' dòng, xóa ' + drop.length +
+    (drop.length ? ' (dòng ' + drop.join(',') + ')' : '') + ', lưới ' + max + 'x' + maxC +
+    ' -> ' + sh.getMaxRows() + 'x' + sh.getMaxColumns();
+}
+
+/** Dòng trống hẳn, hoặc đã xóa mà mọi cột dữ liệu đều trống. */
+function isEmptyRow_(cols, row) {
+  const blank = function (v) { return v === '' || v === null || v === '[]' || v === false; };
+  const data = cols.every(function (c, i) {
+    return ['id', 'updatedAt', 'syncedAt', 'deleted'].indexOf(c[0]) >= 0 || blank(row[i]);
+  });
+  const deleted = row[cols.length - 1] === true || row[cols.length - 1] === 'TRUE';
+  return data && (deleted || row[0] === '' || row[0] === null);
 }

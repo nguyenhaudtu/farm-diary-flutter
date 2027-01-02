@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../data/local/app_database.dart' show OldAppWriteException;
 import '../../core/layout/breakpoints.dart';
 import '../../state/settings/app_settings.dart';
 
@@ -231,6 +232,9 @@ class _ShiftDetailState extends ConsumerState<ShiftDetail> {
       _fail(messenger, e.message);
     } on InsufficientStockException catch (e) {
       _fail(messenger, e.toString());
+    } on OldAppWriteException {
+      // UpdateHost đã nhắc cập nhật kèm nút bấm.
+      if (mounted) _touch(() => _saving = false);
     }
   }
 
