@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/services/changelog.dart';
 import '../../../core/i18n/i18n.dart';
-import '../../widgets/app_popups.dart';
+import '../../widgets/release_window.dart';
 
 /// Nhật ký thay đổi đóng gói trong app (`assets/changelog.md`).
 final changelogProvider = FutureProvider<List<ChangelogEntry>>((ref) async {
@@ -15,83 +15,46 @@ final changelogProvider = FutureProvider<List<ChangelogEntry>>((ref) async {
   }
 });
 
-/// Trang "Có gì mới": [fromBuild] != null chỉ hiện các bản mới hơn bản đó
-/// (sau khi cập nhật); null = hiện toàn bộ.
-class ChangelogPage extends ConsumerWidget {
-  const ChangelogPage({super.key, this.fromBuild, this.currentBuild});
+/// Cửa sổ "Có gì mới" sau khi cập nhật: các bản mới hơn [fromBuild].
+Future<void> showChangelogPopup(
+  BuildContext context, {
+  required int fromBuild,
+  required int currentBuild,
+}) =>
+    showReleaseWindow(context,
+        (_) => WhatsNewView(fromBuild: fromBuild, currentBuild: currentBuild));
 
-  final int? fromBuild;
-  final int? currentBuild;
+class WhatsNewView extends ConsumerWidget {
+  const WhatsNewView(
+      {super.key, required this.fromBuild, required this.currentBuild});
+
+  final int fromBuild;
+  final int currentBuild;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final all = ref.watch(changelogProvider).value ?? const [];
-    final shown = fromBuild == null
-        ? all
-        : Changelog.between(all, fromBuild!, currentBuild ?? 1 << 30);
-    final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(
-          title: Text(fromBuild == null ? 'Nhật ký thay đổi'.tr : 'Có gì mới'.tr)),
-      body: shown.isEmpty
-          ? Center(child: Text('Chưa có nhật ký thay đổi.'.tr))
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-              children: [
-                for (final e in shown)
-                  Card(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Phiên bản {0} (build {1})'.trf([e.version, e.build]),
-                              style: theme.textTheme.titleMedium
-                                  ?.copyWith(fontWeight: FontWeight.w800)),
-                          const SizedBox(height: 8),
-                          for (final l in e.lines)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 6),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Padding(
-                                    padding: EdgeInsets.only(top: 7, right: 8),
-                                    child: Icon(Icons.circle, size: 6),
-                                  ),
-                                  Expanded(child: Text(l)),
-                                ],
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+    final shown = Changelog.between(
+        ref.watch(changelogProvider).value ?? const [], fromBuild, currentBuild);
+    final version = shown.isEmpty ? '' : shown.first.version;
+    return ReleaseLayout(
+      version: version,
+      title: 'Có gì mới trong {0}'.trf([version]),
+      subtitle: 'Đã cập nhật xong'.tr,
+      sections: [
+        for (final e in shown)
+          (title: shown.length > 1 ? e.version : '', lines: e.lines),
+      ],
+      footer: SizedBox(
+        width: double.infinity,
+        child: FilledButton(
+          style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 16)),
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text('Đã hiểu'.tr),
+        ),
+      ),
     );
   }
-}
-/// Nhật ký thay đổi dạng popup giữa màn hình (không mở trang lớn).
-Future<void> showChangelogPopup(
-  BuildContext context, {
-  int? fromBuild,
-  int? currentBuild,
-}) {
-  final size = MediaQuery.sizeOf(context);
-  return showAppDialog<void>(
-    context: context,
-    builder: (_) => Dialog(
-      insetPadding: const EdgeInsets.all(16),
-      clipBehavior: Clip.antiAlias,
-      child: SizedBox(
-        width: 520,
-        height: (size.height * 0.85).clamp(260.0, 560.0),
-        child: ChangelogPage(fromBuild: fromBuild, currentBuild: currentBuild),
-      ),
-    ),
-  );
 }
 
 /// Khối Nhật ký thay đổi hiển thị luôn trong Cài đặt: 2 bản mới nhất; dài thì

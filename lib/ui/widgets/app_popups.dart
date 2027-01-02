@@ -31,6 +31,7 @@ class _GlassDialogRoute<T> extends DialogRoute<T> with _BlurBarrier<T> {
     super.themes,
     super.barrierColor,
     super.barrierDismissible,
+    super.useSafeArea,
   }) : super(traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop);
 
   @override
@@ -61,12 +62,14 @@ Future<T?> showAppDialog<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   bool barrierDismissible = true,
+  bool useSafeArea = true,
 }) {
   final g = GlassStyle.of(context);
   if (!g.on || g.sigma < 0.5) {
     return showDialog<T>(
         context: context,
         builder: builder,
+        useSafeArea: useSafeArea,
         barrierDismissible: barrierDismissible);
   }
   final nav = Navigator.of(context, rootNavigator: true);
@@ -78,6 +81,7 @@ Future<T?> showAppDialog<T>({
     barrierColor:
         Theme.of(context).dialogTheme.barrierColor ?? Colors.black54,
     barrierDismissible: barrierDismissible,
+    useSafeArea: useSafeArea,
   ));
 }
 

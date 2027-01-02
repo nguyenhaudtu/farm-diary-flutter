@@ -15,6 +15,7 @@ class AppUpdateInfo {
     required this.build,
     required this.apk,
     this.notes = '',
+    this.sizeBytes,
   });
 
   final String version;
@@ -23,6 +24,9 @@ class AppUpdateInfo {
   /// Địa chỉ tải APK (đã đổi sang tuyệt đối).
   final String apk;
   final String notes;
+
+  /// Dung lượng APK (null nếu nguồn không báo).
+  final int? sizeBytes;
 
   /// Đọc `{version, build, apk, notes}`; [base] = địa chỉ file JSON để đổi
   /// đường dẫn tương đối của `apk`.
@@ -115,6 +119,7 @@ class GitHubReleaseChecker implements UpdateSource {
           build: int.parse(m.group(1)!),
           apk: link,
           notes: '${j['body'] ?? ''}'.trim(),
+          sizeBytes: (a['size'] as num?)?.toInt(),
         );
       }
       return null;

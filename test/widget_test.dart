@@ -1,3 +1,7 @@
+import 'dart:math' as math;
+import 'package:farm_diary/data/system/ota_service.dart';
+import 'package:farm_diary/ui/shell/update_dialog.dart';
+import 'package:farm_diary/ui/widgets/release_window.dart';
 import 'package:farm_diary/state/diary_range.dart';
 import 'package:farm_diary/state/diary_view.dart';
 import 'package:farm_diary/ui/widgets/app_logo.dart';
@@ -748,6 +752,113 @@ void main() {
       await goTab(tester, 'Kho');
       expect(find.text('Lịch sử phiếu'), findsOneWidget);
       await teardown(tester);
+    });
+
+    for (final (w, h) in const [(360.0, 780.0), (892.0, 412.0), (800.0, 1280.0), (1920.0, 1080.0)]) {
+      testWidgets('cửa sổ cập nhật ${w.toInt()}×${h.toInt()}: kín chiều cao, nút luôn thấy',
+          (tester) async {
+        await sized(tester, Size(w, h));
+        tester.view.padding = FakeViewPadding(top: 30 * tester.view.devicePixelRatio);
+        addTearDown(tester.view.resetPadding);
+        await pumpApp(tester, extraOverrides: [
+          appBuildProvider.overrideWith((ref) async => const AppBuild('2.35.0', 85)),
+          releaseCheckerProvider.overrideWithValue(_FakeRelease()),
+        ]);
+        final ctx = tester.element(find.byType(AppShell));
+        final c = ProviderScope.containerOf(ctx);
+        await drive(tester, c.read(updateControllerProvider.notifier).check());
+        unawaited(showUpdateDialog(ctx));
+        await settle(tester);
+        final box = tester.getRect(find.byType(ReleaseLayout));
+        final wide = w >= 600 && h >= 600;
+        // Thanh trạng thái 30: màn lớn vẫn sát cạnh, điện thoại thì né ra.
+        expect(box.top, wide ? 0 : 34);
+        expect(box.bottom, wide ? h : h - 12);
+        expect(box.width, wide ? math.min(960, w - 48) : w - 24);
+        // Màn lớn: vòng tròn và tiêu đề bên trái, nội dung bên phải.
+        final name = tester.getRect(find.text('Có gì mới trong 2.36.0'));
+        final list = tester.getRect(find.descendant(
+            of: find.byType(ReleaseLayout), matching: find.byType(ListView)));
+        if (wide) {
+          expect(name.right, lessThanOrEqualTo(list.left));
+        } else {
+          expect(name.bottom, lessThanOrEqualTo(list.top));
+        }
+        expect(box.center.dx, w / 2);
+        expect(find.text('Có gì mới trong 2.36.0'), findsOneWidget);
+        expect(find.text('Đang dùng 2.35.0 · 82 MB'), findsOneWidget);
+        expect(find.text('Tổng quan'), findsWidgets);
+        for (final b in ['Để sau', 'Cập nhật']) {
+          final r = tester.getRect(find.text(b).last);
+          expect(box.contains(r.topLeft) && box.contains(r.bottomRight), isTrue);
+        }
+        await tester.tap(find.text('Để sau'));
+        await settle(tester);
+        expect(find.byType(ReleaseLayout), findsNothing);
+        await teardown(tester);
+      });
+    }
+
+    for (final (name, prefs, shown) in const [
+      ('đã dùng bản 85', {'sys.lastSeenBuild': 85, 'sys.onboarded': true}, true),
+      ('web cũ chưa ghi bản đã xem', {'sys.onboarded': true}, true),
+      ('đã xem bản này', {'sys.lastSeenBuild': 86, 'sys.onboarded': true}, false),
+      ('người mới', <String, Object>{}, false),
+    ]) {
+      testWidgets('web tự hiện Có gì mới một lần: $name', (tester) async {
+        await sized(tester, const Size(1280, 800));
+        await pumpApp(tester, initialPrefs: prefs, extraOverrides: [
+          appBuildProvider.overrideWith((ref) async => const AppBuild('2.36.0', 86)),
+          whatsNewEnabledProvider.overrideWithValue(true),
+        ]);
+        await tester.pump(const Duration(milliseconds: 1300));
+        await settle(tester);
+        expect(find.byType(ReleaseLayout), shown ? findsOneWidget : findsNothing);
+        final c = ProviderScope.containerOf(tester.element(find.byType(AppShell)));
+        expect(c.read(sharedPreferencesProvider).getInt('sys.lastSeenBuild'), 86);
+        if (shown) {
+          expect(find.text('Cập nhật'), findsNothing);
+          await tester.tap(find.text('Đã hiểu'));
+          await settle(tester);
+          expect(find.byType(ReleaseLayout), findsNothing);
+        }
+        await teardown(tester);
+      });
+    }
+
+    testWidgets('cửa sổ cập nhật: nhiều thay đổi thì phần đầu nhỏ lại, ít thì to',
+        (tester) async {
+      await sized(tester, const Size(412, 892));
+      Future<(double, double)> head(int lines) async {
+        await tester.pumpWidget(MaterialApp(
+          home: Material(
+            child: ReleaseLayout(
+              version: '2.36.0',
+              title: 'Có gì mới trong 2.36.0',
+              subtitle: 'Đang dùng 2.35.0',
+              sections: [
+                (title: '', lines: [for (var i = 0; i < lines; i++) 'Mục $i: nội dung thay đổi số $i']),
+              ],
+              footer: const SizedBox(height: 52),
+            ),
+          ),
+        ));
+        final list = find.byType(ListView);
+        final pos = tester
+            .state<ScrollableState>(find.descendant(of: list, matching: find.byType(Scrollable)))
+            .position;
+        return (tester.getTopLeft(list).dy, pos.maxScrollExtent);
+      }
+
+      final (few, s1) = await head(2);
+      final (mid, s2) = await head(6);
+      final (many, s3) = await head(20);
+      expect(few, greaterThan(270));
+      expect(many, lessThan(160)); // phông test rộng, tiêu đề xuống 2 dòng
+      expect(mid, inExclusiveRange(many, few));
+      // Còn co được thì vừa khít, chưa phải cuộn.
+      expect([s1, s2], everyElement(0));
+      expect(s3, greaterThan(0));
     });
 
     testWidgets('màn hình khởi động: logo trước, tên sau, 1 giây rồi vào app',
@@ -3900,3 +4011,16 @@ class _FakePort implements NotificationPort {
 
 
 
+
+class _FakeRelease extends GitHubReleaseChecker {
+  @override
+  Future<AppUpdateInfo?> check(int currentBuild) async => const AppUpdateInfo(
+        version: '2.36.0',
+        build: 86,
+        apk: 'https://x/a.apk',
+        sizeBytes: 85486289,
+        notes: '- Màn hình khởi động mới, 1 giây.\n'
+            '- Tổng quan: ở trang cuối lướt tiếp thì sang Nhật ký.\n'
+            '- Lịch sử: số lần theo tháng thẳng hàng đều nhau.',
+      );
+}

@@ -1,3 +1,8 @@
+## 2.36.1 (87)
+- Cửa sổ cập nhật mới: điện thoại mở gần kín màn hình; màn lớn cao sát cạnh trên dưới, vòng tròn phiên bản bên trái, nội dung bên phải.
+- Vòng tròn và tiêu đề tự to nhỏ theo nội dung: nhiều thay đổi thì nhỏ lại để nhường chỗ.
+- Có dung lượng file tải và mỗi thay đổi nằm trong một thẻ riêng, dễ đọc hơn.
+- Bản web: tự hiện Có gì mới một lần sau mỗi phiên bản.
 ## 2.36.0 (86)
 - Màn hình khởi động mới, 1 giây: logo nổi lên rồi trượt sang trái, tên ứng dụng trượt từ dưới logo ra bên phải, có đổ bóng.
 - Tổng quan: ở trang cuối lướt tiếp thì sang Nhật ký; dừng lướt 1 giây thì chấm vị trí trang tự ẩn.

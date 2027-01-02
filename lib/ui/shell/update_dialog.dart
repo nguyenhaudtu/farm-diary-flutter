@@ -6,9 +6,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../state/settings/app_settings.dart' show sharedPreferencesProvider;
 import '../../state/update_state.dart';
+import '../onboarding/onboarding_page.dart' show kOnboardedKey;
 import '../pages/misc/changelog_page.dart';
 import '../../core/i18n/i18n.dart';
-import '../widgets/app_popups.dart';
+import '../widgets/release_window.dart';
 
 /// Bao quanh khung app: sau khi khởi động 3 giây đọc `version.json`; có bản
 /// mới hơn thì mở hộp thoại thông báo thay đổi → tải APK có thanh tiến trình
@@ -31,7 +32,14 @@ class _UpdateHostState extends ConsumerState<UpdateHost> {
     try {
       final build = (await ref.read(appBuildProvider.future)).build;
       final prefs = ref.read(sharedPreferencesProvider);
-      final seen = prefs.getInt(_kSeen);
+      var seen = prefs.getInt(_kSeen);
+      // Web trước 2.36.1 chưa ghi bản đã xem: người đang dùng (đã qua hướng
+      // dẫn đầu) thì hiện bản hiện tại, người mới thì thôi.
+      if (seen == null &&
+          !ref.read(otaAutoCheckProvider) &&
+          (prefs.getBool(kOnboardedKey) ?? false)) {
+        seen = build - 1;
+      }
       await prefs.setInt(_kSeen, build);
       if (seen == null || seen >= build || !mounted) return;
       await showChangelogPopup(context, fromBuild: seen, currentBuild: build);
@@ -43,10 +51,12 @@ class _UpdateHostState extends ConsumerState<UpdateHost> {
   @override
   void initState() {
     super.initState();
-    if (ref.read(otaAutoCheckProvider)) {
+    if (ref.read(whatsNewEnabledProvider)) {
       Timer(const Duration(milliseconds: 1200), () {
         if (mounted) _showWhatsNew();
       });
+    }
+    if (ref.read(otaAutoCheckProvider)) {
       _timer = Timer(const Duration(seconds: 3), () {
         if (mounted) {
           ref.read(updateControllerProvider.notifier).check(auto: true);
@@ -72,26 +82,14 @@ class _UpdateHostState extends ConsumerState<UpdateHost> {
 
 bool _open = false;
 
-/// Trang cập nhật (dùng cả cho nút "Kiểm tra cập nhật"): một trang riêng,
-/// có ghi chú thay đổi, thanh tiến trình và nút cài đặt.
+/// Cửa sổ cập nhật (dùng cả cho nút "Kiểm tra cập nhật"): ghi chú thay đổi,
+/// thanh tiến trình và nút cài đặt.
 Future<void> showUpdateDialog(BuildContext context) async {
   if (_open) return;
   _open = true;
   try {
-    final size = MediaQuery.sizeOf(context);
-    // Cửa sổ popup giữa màn hình (mọi cỡ màn), không mở trang lớn.
-    await showAppDialog<void>(
-      context: context,
-      builder: (_) => Dialog(
-        insetPadding: const EdgeInsets.all(16),
-        clipBehavior: Clip.antiAlias,
-        child: SizedBox(
-          width: 520,
-          height: (size.height * 0.85).clamp(260.0, 560.0),
-          child: const UpdateDialog(),
-        ),
-      ),
-    );  } finally {
+    await showReleaseWindow(context, (_) => const UpdateDialog());
+  } finally {
     _open = false;
   }
 }
@@ -119,119 +117,38 @@ class UpdateDialog extends ConsumerWidget {
         ),
       );
     }
-    final notes = (info.notes.isEmpty ? 'Cải tiến và sửa lỗi.'.tr : info.notes)
-        .split('\n')
-        .map((l) => l.replaceFirst(RegExp(r'^\s*[-*]\s*'), '').trim())
-        .where((l) => l.isNotEmpty)
-        .toList();
     final cur = ref.watch(appBuildProvider).asData?.value;
+    final mb = info.sizeBytes == null
+        ? null
+        : '${(info.sizeBytes! / (1024 * 1024)).round()} MB';
     const stadium = StadiumBorder();
     const btnPad = EdgeInsets.symmetric(vertical: 16);
-    // Mỗi dòng ghi chú: "Tiêu đề: nội dung" → tiêu đề đậm + mô tả; không có
-    // dấu hai chấm thì cả dòng là nội dung.
-    (String?, String) split(String l) {
-      final i = l.indexOf(': ');
-      if (i > 0 && i <= 40) return (l.substring(0, i), l.substring(i + 2));
-      return (null, l);
-    }
-
-    return Material(
-      color: scheme.surface,
-      child: Column(
+    return ReleaseLayout(
+      version: info.version,
+      title: 'Có gì mới trong {0}'.trf([info.version]),
+      subtitle: [
+        if (cur != null) 'Đang dùng {0}'.trf([cur.version]),
+        if (mb != null) mb,
+      ].join(' · '),
+      sections: parseReleaseNotes(
+          info.notes.isEmpty ? 'Cải tiến và sửa lỗi.'.tr : info.notes),
+      tail: [
+        if (s.error.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(s.error, style: TextStyle(color: scheme.error)),
+          ),
+        Text('Cài đè, giữ nguyên toàn bộ dữ liệu trên máy.'.tr,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: scheme.onSurfaceVariant)),
+      ],
+      footer: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          // Đầu: vòng tròn phiên bản, tiêu đề, phiên bản đang dùng.
-          Container(
-            width: double.infinity,
-            color: scheme.primaryContainer.withValues(alpha: 0.45),
-            padding: const EdgeInsets.fromLTRB(20, 24, 20, 18),
-            child: Column(
-              children: [
-                Container(
-                  width: 96,
-                  height: 96,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                        color: scheme.primary.withValues(alpha: 0.18), width: 8),
-                  ),
-                  child: FittedBox(
-                    child: Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: Text(
-                        info.version.split('.').take(2).join('.'),
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            color: scheme.onPrimaryContainer),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Text('Có gì mới trong {0}'.trf([info.version]),
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.titleLarge
-                        ?.copyWith(fontWeight: FontWeight.w800)),
-                if (cur != null) ...[
-                  const SizedBox(height: 4),
-                  Text('Đang dùng {0}'.trf([cur.version]),
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(color: scheme.onSurfaceVariant)),
-                ],
-              ],
-            ),
-          ),
-          // Giữa: mỗi thay đổi là một thẻ bo tròn.
-          Expanded(
-            child: Scrollbar(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-                children: [
-                  for (final l in notes)
-                    Builder(builder: (_) {
-                      final (title, body) = split(l);
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: scheme.surfaceContainerHighest
-                              .withValues(alpha: 0.55),
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (title != null)
-                              Text(title,
-                                  style: theme.textTheme.titleSmall
-                                      ?.copyWith(fontWeight: FontWeight.w800)),
-                            if (title != null) const SizedBox(height: 4),
-                            Text(body,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: title != null
-                                        ? scheme.onSurfaceVariant
-                                        : null)),
-                          ],
-                        ),
-                      );
-                    }),
-                  if (s.error.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Text(s.error,
-                          style: TextStyle(color: scheme.error)),
-                    ),
-                  Text('Cài đè, giữ nguyên toàn bộ dữ liệu trên máy.'.tr,
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(color: scheme.onSurfaceVariant)),
-                ],
-              ),
-            ),
-          ),
           if (s.installing || s.installMessage.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -251,12 +168,7 @@ class UpdateDialog extends ConsumerWidget {
                 ],
               ),
             ),
-          // Đáy: hai nút viên thuốc.
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-              child: Row(
+          Row(
                 children: [
                   if (s.installing)
                     Expanded(
@@ -268,6 +180,7 @@ class UpdateDialog extends ConsumerWidget {
                     )
                   else ...[
                     Expanded(
+                      flex: 2,
                       child: OutlinedButton(
                           style: OutlinedButton.styleFrom(
                               shape: stadium, padding: btnPad),
@@ -276,6 +189,7 @@ class UpdateDialog extends ConsumerWidget {
                     ),
                     const SizedBox(width: 12),
                     Expanded(
+                      flex: 3,
                       child: FilledButton(
                           style: FilledButton.styleFrom(
                               shape: stadium, padding: btnPad),
@@ -287,12 +201,8 @@ class UpdateDialog extends ConsumerWidget {
                   ],
                 ],
               ),
-            ),
-          ),
         ],
       ),
     );
   }
 }
-
-

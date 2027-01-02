@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
@@ -23,6 +24,10 @@ final appBuildProvider = FutureProvider<AppBuild>((ref) async {
 /// Tự kiểm tra cập nhật sau khi khởi động 3 giây (chỉ Android).
 final otaAutoCheckProvider =
     Provider<bool>((ref) => PluginOtaInstaller.supported);
+
+/// Tự hiện "Có gì mới" một lần sau mỗi bản mới: Android và web.
+final whatsNewEnabledProvider =
+    Provider<bool>((ref) => kIsWeb || ref.watch(otaAutoCheckProvider));
 
 final updateCheckerProvider = Provider<UpdateChecker>((ref) {
   final c = http.Client();

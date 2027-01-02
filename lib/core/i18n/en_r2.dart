@@ -886,6 +886,7 @@ const Map<String, String> enR2 = {
       'Also changes the home-screen icon; the launcher may take a few seconds to update.',
   'Có gì mới trong {0}': "What's new in {0}",
   'Đang dùng {0}': 'Current {0}',
+  'Đã cập nhật xong': 'Update complete',
   'Cập nhật': 'Update',
   'Ca dự kiến': 'Upcoming shifts',
   'Chi': 'Spent',

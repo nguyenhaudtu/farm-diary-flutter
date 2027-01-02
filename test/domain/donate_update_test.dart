@@ -51,11 +51,12 @@ void main() {
       final i = GitHubReleaseChecker.parse('''
 {"tag_name":"v2.21.0","body":"- Mới","assets":[
  {"name":"farmdiary-66.apk.sha256","browser_download_url":"https://x/s"},
- {"name":"farmdiary-66.apk","browser_download_url":"https://x/a.apk"}]}''');
+ {"name":"farmdiary-66.apk","size":85486289,"browser_download_url":"https://x/a.apk"}]}''');
       expect(i!.build, 66);
       expect(i.version, '2.21.0');
       expect(i.apk, 'https://x/a.apk');
       expect(i.notes, '- Mới');
+      expect(i.sizeBytes, 85486289);
     });
 
     test('không có APK hợp lệ → null', () {

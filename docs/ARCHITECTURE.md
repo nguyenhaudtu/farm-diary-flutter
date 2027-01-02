@@ -168,7 +168,7 @@ lib/
 - **NavPillSurface** (`glass.dart`): viên kính dùng chung (viền, quầng sáng, blur) cho thanh điều hướng, thanh tìm kiếm và nút Home của Cài đặt.
 - **Hôm nay**: `DashTileDef.trim` rút ngắn ô lời chào, thẻ canh giữa.
 - **Nhớ kiểu xem** (`view_memory.dart`): ngoài tab/tab con/Kho còn nhớ chiều tuần + ẩn ngày trống (Nhật ký), loại kỳ + Thống kê con (Tiền), nguồn/nhóm/thứ tự (Thư viện). Không nhớ ngày/kỳ cụ thể.
-- **Trang cập nhật**: toàn trang (`update_dialog.dart`), không còn popup giữa màn.
+- **Cửa sổ cập nhật, Có gì mới (2.36.1)**: `release_window.dart` (`showReleaseWindow`, `ReleaseLayout`), dùng ở `update_dialog.dart` và `changelog_page.dart` (`WhatsNewView`). Điện thoại gần kín màn hình, phần đầu (vòng tròn, tiêu đề) to nhỏ theo chỗ còn dư sau khi đo chiều cao các thẻ. Màn lớn (cạnh ngắn từ 600) cao sát cạnh trên dưới, rộng tối đa 960, hai cột: phần đầu bên trái, nội dung và nút bên phải. Dung lượng APK lấy từ GitHub (`AppUpdateInfo.sizeBytes`). "Có gì mới" tự hiện một lần mỗi bản trên Android và web (`whatsNewEnabledProvider`, `sys.lastSeenBuild`).
 - **Cẩm nang** (`guide_page.dart`, `guide_repository.dart`, `guide_rules.dart`): theo bảng `stage_guides` (stage, anchor `bloom`/`pollination`, fromDay–toDay, task, suggestion). Nạp mẫu lần đầu khi bảng trống hoàn toàn; xóa hỏi xác nhận. 2.22.0: mở từ Cài đặt › Vườn › Cẩm nang (hiện trên thanh công cụ nếu bật). Khối "Hôm nay" hiện giai đoạn + mốc ngày + việc đang/sắp đến hạn trong 7 ngày (`GuideRules.dueSoon`).
 
 ## Widget màn hình chính (bản 2.20.0, build 65 – Android)
